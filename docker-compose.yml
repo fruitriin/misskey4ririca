@@ -31,18 +31,21 @@ services:
       - ./.config:/misskey/.config:ro
     environment:
       # Node.jsのヒープメモリ上限を制限
-      NODE_OPTIONS: "--max-old-space-size=2560"
+      NODE_OPTIONS: "--max-old-space-size=2048"
       JOB_CONCURRENCY: 16
       # 配送制限
-      DELIVER_JOB_CONCURRENCY: 16
+      DELIVER_JOB_CONCURRENCY: 8
       # 受信制限
-      INBOX_JOB_CONCURRENCY: 16
+      INBOX_JOB_CONCURRENCY: 2
+      # 秒間上限
+      inboxJobPerSec: 16
+      deliverJobSec: 64
     healthcheck: # autoheal
       test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost:3000/api/ping || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 5
-      start_period: 60s
+      start_period: 300s
     dns:
       - 8.8.8.8
       - 1.1.1.1 # DNS直指定
