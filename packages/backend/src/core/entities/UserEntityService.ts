@@ -428,8 +428,7 @@ export class UserEntityService implements OnModuleInit {
 		const meId = me ? me.id : null;
 		const isMe = meId === user.id;
 		const meObject = await this.usersRepository.findOneBy({ id: me?.id });
-		const meProfile = await this.userProfilesRepository.findOneBy({ userId: me?.id });
-		const iAmModerator = me ? (await this.roleService.isModerator(me as MiUser)) && !meObject?.isVacation && meProfile?.twoFactorEnabled : false;
+		const iAmModerator = me ? (await this.roleService.isModerator(me as MiUser)) && !meObject?.isVacation : false;
 		if (user.isSuspended && !iAmModerator) throw new IdentifiableError('85ab9bd7-3a41-4530-959d-f07073900109', `User ${user.id} has been suspended.`);
 
 		const profile = isDetailed
