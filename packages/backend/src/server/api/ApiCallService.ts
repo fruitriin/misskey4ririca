@@ -19,7 +19,6 @@ import { createTemp } from '@/misc/create-temp.js';
 import { AttachmentFile } from '@/server/api/endpoint-base.js';
 import { bindThis } from '@/decorators.js';
 import { RoleService } from '@/core/RoleService.js';
-import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import type { Config } from '@/config.js';
 import { MetaService } from '@/core/MetaService.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
@@ -65,7 +64,6 @@ export class ApiCallService implements OnApplicationShutdown {
 		@Inject(DI.userIpsRepository)
 		private userIpsRepository: UserIpsRepository,
 		private metaService: MetaService,
-		private userEntityService: UserEntityService,
 		private authenticateService: AuthenticateService,
 		private rateLimiterService: RateLimiterService,
 		private roleService: RoleService,
@@ -507,17 +505,6 @@ export class ApiCallService implements OnApplicationShutdown {
 			const myRoles = await this.roleService.getUserRoles(user!.id);
 			const isModerator = myRoles.some(r => r.isModerator || r.isAdministrator);
 			const isAdmin = myRoles.some(r => r.isAdministrator);
-			if (this.config.requireModerator2fa) {
-				const userProfile = await this.userEntityService.pack(user!.id, user, { schema: 'MeDetailed' });
-				if (!userProfile.twoFactorEnabled) {
-					throw new ApiError({
-						message: 'You need to enable 2FA to access this endpoint.',
-						code: 'REQUIRES_MFA_ENABLED',
-						kind: 'permission',
-						id: 'abce13fe-1d9f-4e85-8f00-4a5251155470',
-					});
-				}
-			}
 			if (user?.isVacation) {
 				throw new ApiError({
 					message: 'You are on vacation.',

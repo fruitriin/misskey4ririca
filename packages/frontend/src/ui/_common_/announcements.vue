@@ -23,12 +23,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</span>
 		<span :class="$style.title">{{ i18n.tsx.thereIsUnresolvedAbuseReport({ left: unresolvedReportCount }) }}</span>
 	</MkA>
-	<MkA v-if="($i?.isModerator ?? $i?.isAdmin) && !$i?.twoFactorEnabled" :class="$style.item" to="/settings/security">
-		<span :class="$style.icon">
-			<i class="ti ti-circle-key"></i>
-		</span>
-		<span :class="$style.title">{{ i18n.ts.youNeedToEnableTwoFactor }}</span>
-	</MkA>
 	<MkA v-if="($i?.isModerator ?? $i?.isAdmin) && $i?.isVacation && showVacationAlert" :class="$style.item" to="./#" @click.prevent.stop="removeThisAnnouncement()">
 		<span :class="$style.icon">
 			<i class="ti ti-sandbox"></i>

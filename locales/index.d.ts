@@ -5580,10 +5580,6 @@ export interface Locale extends ILocale {
      */
     "mutualLink": string;
     /**
-     * モデレーター権限を利用するには、まず二要素認証を有効にする必要があります。
-     */
-    "youNeedToEnableTwoFactor": string;
-    /**
      * このファイルをドライブに保存する
      */
     "saveThisFile": string;
