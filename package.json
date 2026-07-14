@@ -1,6 +1,7 @@
 {
   "name": "misskey",
-  "version": "2025.4.1-hotomoe.1",
+  "version": "2025.4.1-sylph.patch.1",
+  "basedOn": "2025.4.1-hotomoe.1",
   "codename": "sakamoto",
   "repository": {
     "type": "git",
