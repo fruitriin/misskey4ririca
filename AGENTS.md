@@ -96,7 +96,7 @@
 
 - 必須サービスは PostgreSQL / Redis / FFmpeg（Meilisearch は任意だが一部機能とテストで必要）。
 - `package.json` の `packageManager` が指定する pnpm（現在は 11.25.0）を使用する。`node_modules/.bin/pnpm` に同一バージョンが入るため、lockfile を生成するときはそれを優先する。
-- Node.js は本家と同じく 22.22.2 / 24.17.0 / 26.4.0 以上が必要。
+- Node.js はセキュリティ修正版の 22.23.4 / 24.22.1 / 26.12.1 以上が必要。
 - 初回セットアップは `pnpm install --frozen-lockfile`、`pnpm build`、`pnpm migrate` の順で実行する。ビルドや backend テストの前に `.config/default.yml`（`.config/example.yml` からコピー）と `.config/test.yml`（`.github/misskey/test.yml` からコピー）を用意する。
 - 開発起動は `pnpm dev`。パッケージ名はルートと各 workspace の `package.json` を参照する。
 - 変更したコードにはテストを追加または更新する。

@@ -6,11 +6,12 @@
 
 - `origin`は`https://github.com/digitalsp/misskey-for-moge.git`、`upstream`は`https://github.com/misskey-dev/misskey.git`を指します。
 - 公開用の本線は`mogesky`です。本家追従作業は`upgrade/<本家バージョン>`という専用ブランチで行い、検証後に`mogesky`へマージします。
-- フォークのリリースバージョンは`<本家バージョン>-mogestudio-v<フォークバージョン>`形式を使用します。例は`2026.9.1-mogestudio-v1.0.5`です。
+- フォークのリリースバージョンは`<本家バージョン>-mogestudio-v<フォークバージョン>`形式を使用します。例は`2026.10.0-mogestudio-v1.0.6`です。
 - フォーク固有の変更履歴は`CHANGELOG_moge.md`へ日本語で記録します。本家の`CHANGELOG.md`は本家から取り込んだ内容を尊重し、フォーク固有の説明を混在させません。
 - 現在維持すべき主要な独自差分は、通常のフロントエンドと埋め込みフロントエンドのKaTeX数式表示、frontend-embedのlocale inlinerのフォールバック、frontend-embedのビルドがTypeScriptソースを直接参照する挙動、フォークを示すREADMEとrepository URL、本家専用公開workflowのrepositoryガードです。作業開始時には必ず実際の差分を再確認し、この一覧だけを信用しないでください。
 - 独自差分の一部は本家の後続リリースに取り込まれることがあります。2026.9.1では、frontend-embedの型不整合修正（EmNote、EmPagination、EmReactionsViewer、I18n、custom-emojis、frontend-builderの`assertType`）が本家に取り込まれたため、重複する独自パッチを削除しました。本家側に同等の修正がある場合は、本家実装を採用して独自パッチを減らします。
-- 依存関係は本家と同じバージョンを使用します。2026.9.1ではpnpm 11.25.0、Node.js 22.22.2 / 24.17.0 / 26.4.0以上が要件です。`package.json`の`packageManager`と異なるpnpmでlockfileを生成しないでください。
+- 依存関係は本家のStableを基準にします。Node.jsはセキュリティ修正版へ更新し、2026.10.0への追従ではpnpm 11.25.0、Node.js 22.23.4 / 24.22.1 / 26.12.1以上を要件とします。開発とDockerではNode.js 26.12.1を使用します。`package.json`の`packageManager`と異なるpnpmでlockfileを生成しないでください。
+- Node.jsのメジャーバージョンを変更した環境では、`pnpm install --frozen-lockfile`の後に`pnpm --filter backend rebuild re2`を実行します。以前のNode.jsでビルドしたネイティブモジュールは、新しいNode.jsのABIと一致しない場合があります。
 - PostgreSQL、Redis、FFmpegが必要です。backendテストでは`.config/test.yml`と専用のPostgreSQL、Redis、必要に応じてMeilisearchを使用します。
 
 ## 1. 作業開始前の安全確認
@@ -342,7 +343,7 @@ gh release create <フォークのリリースバージョン> -R digitalsp/miss
 
 2026.7.0以降の本家Stableでは、次の変更が実運用環境に影響します。該当するかどうかを更新前に判断してください。
 
-- Node.jsの最低動作バージョンが22.22.2、24.17.0、26.4.0へ引き上げられ、DockerイメージのベースもNode.js 26.4.0-trixieへ更新されました。`.node-version`とDockerfileの`NODE_VERSION`を確認し、独自にイメージをビルドしている環境ではベースイメージの更新を計画します。
+- 本家ではNode.jsの最低動作バージョンが22.22.2、24.17.0、26.4.0へ引き上げられました。このフォークの2026.10.0追従版では、セキュリティ修正を含む22.23.4、24.22.1、26.12.1以上を必要とし、DockerイメージにはNode.js 26.12.1-trixieを使用します。`.node-version`とDockerfileの`NODE_VERSION`を確認し、独自にイメージをビルドしている環境ではベースイメージの更新を計画します。
 - 画像処理ライブラリsharpのシステム要件が変更され、SSE4.2命令セットを持たないx86_64 CPUでは動作しなくなります。仮想マシンや古いハードウェアで稼働している場合は、更新前にCPUの対応状況を確認します。
 - センシティブメディアの判定が本体同梱のnsfwjsから外部サービス（sensitive-detector）へ分離されました。この機能を利用している場合は、外部サービスを用意し、コントロールパネルの設定で接続先を指定します。未設定の場合、判定は行われません。
 - YAMLパーサーが厳格化されました。`allowedPrivateNetworks`のように配列を`[`と`]`で囲む旧記法は構文エラーになる可能性があるため、ブロック形式へ書き換えます。更新前に`docker compose run --rm --no-deps web pnpm start`などで設定読み込みを確認できると安全です。
