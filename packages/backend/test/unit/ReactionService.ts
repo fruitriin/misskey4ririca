@@ -157,6 +157,7 @@ describe('ReactionService', () => {
 						inserted.push(record);
 					}),
 				} as never,
+				{ exists: vi.fn().mockResolvedValue(false) } as never,
 				{ findOne: vi.fn() } as never,
 				{ toPunyNullable: (host: string | null) => host, isMediaSilencedHost: () => false } as never,
 				{
