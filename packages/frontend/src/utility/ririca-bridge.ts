@@ -15,6 +15,8 @@ type RiricaBridgeAccount = {
 	instanceName?: string | null;
 	instanceIconUrl?: string | null;
 	instanceThemeColor?: string | null;
+	/** 'native'（パスワードログイン）/ 'miauth' / 'manual'（旧シェルでは undefined） */
+	tokenKind?: string | null;
 	active: boolean;
 };
 
@@ -72,6 +74,16 @@ export function listRiricaAccounts(): RiricaBridgeAccount[] | null {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * 使用中アカウントのトークン種別を返す。standalone でない・不明のときは null。
+ * サードパーティトークン（miauth / manual）では /api/i にメール情報などの
+ * シークレットが含まれないため、表示の抑制判断に使う。
+ */
+export function activeRiricaTokenKind(): string | null {
+	const accounts = listRiricaAccounts();
+	return accounts?.find(x => x.active)?.tokenKind ?? null;
 }
 
 /**
