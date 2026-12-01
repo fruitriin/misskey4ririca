@@ -11,6 +11,10 @@ type RiricaBridgeAccount = {
 	name: string | null;
 	instanceUrl: string;
 	avatarUrl: string | null;
+	/** シェルが各サーバーでのブート時に /api/meta から保存した値（旧シェルでは undefined） */
+	instanceName?: string | null;
+	instanceIconUrl?: string | null;
+	instanceThemeColor?: string | null;
 	active: boolean;
 };
 

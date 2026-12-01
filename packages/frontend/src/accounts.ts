@@ -310,15 +310,29 @@ export async function getAccountMenu(opts: {
 			(a === currentInstanceUrl ? 0 : 1) - (b === currentInstanceUrl ? 0 : 1));
 		for (const instanceUrl of instanceUrls) {
 			const instanceHost = new URL(instanceUrl).host;
+			const groupAccounts = byInstance.get(instanceUrl) ?? [];
+			// シェルが保存したサーバー情報（名前・アイコン・テーマ色）があればそれで描画する。
+			// 無い（そのサーバーでまだブートしていない・旧シェル）場合は favicon 推測に退避
+			const savedMeta = groupAccounts.find(x => x.instanceIconUrl != null || x.instanceName != null || x.instanceThemeColor != null);
+			// メニューの他項目と左端を揃える（端に密着しすぎるため 8px の余白を足す）
+			const tickerStyle = 'margin: 0 8px; border-radius: 4px;';
 			menuItems.push({
 				type: 'component',
 				component: MkInstanceTicker,
 				props: instanceUrl === currentInstanceUrl
 					// 接続中のサーバーはローカルインスタンスの情報（名前・テーマ色・アイコン）で描画される
-					? { host: null }
-					: { host: instanceHost, instance: { name: instanceHost, faviconUrl: `${instanceUrl}/favicon.ico` } },
+					? { host: null, style: tickerStyle }
+					: {
+						host: instanceHost,
+						instance: {
+							name: savedMeta?.instanceName ?? instanceHost,
+							faviconUrl: savedMeta?.instanceIconUrl ?? `${instanceUrl}/favicon.ico`,
+							themeColor: savedMeta?.instanceThemeColor ?? null,
+						},
+						style: tickerStyle,
+					},
 			});
-			for (const shellAccount of byInstance.get(instanceUrl) ?? []) {
+			for (const shellAccount of groupAccounts) {
 				// MkAvatar が要求する最小限のユーザー形（台帳が持つのはアバター URL まで）
 				const avatarUser = {
 					id: shellAccount.id,
