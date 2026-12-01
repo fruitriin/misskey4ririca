@@ -295,17 +295,55 @@ export async function getAccountMenu(opts: {
 		}, {
 			type: 'divider',
 		});
+		const MkInstanceTicker = defineAsyncComponent(() => import('@/components/MkInstanceTicker.vue'));
 		const shellAccounts = listRiricaAccounts() ?? [];
-		for (const shellAccount of shellAccounts.filter(x => !x.active)) {
+		const currentInstanceUrl = shellAccounts.find(x => x.active)?.instanceUrl ?? null;
+		// サーバーごとにグルーピングし、ノートのサーバー情報表示（MkInstanceTicker）を
+		// ヘッダーとして置く。接続中のサーバーを先頭にする
+		const byInstance = new Map<string, typeof shellAccounts>();
+		for (const shellAccount of shellAccounts) {
+			const group = byInstance.get(shellAccount.instanceUrl) ?? [];
+			group.push(shellAccount);
+			byInstance.set(shellAccount.instanceUrl, group);
+		}
+		const instanceUrls = [...byInstance.keys()].sort((a, b) =>
+			(a === currentInstanceUrl ? 0 : 1) - (b === currentInstanceUrl ? 0 : 1));
+		for (const instanceUrl of instanceUrls) {
+			const instanceHost = new URL(instanceUrl).host;
 			menuItems.push({
-				type: 'button',
-				text: shellAccount.name ? `${shellAccount.name} (@${shellAccount.username})` : `@${shellAccount.username}`,
-				action: () => {
-					switchRiricaAccount(shellAccount.id);
-				},
+				type: 'component',
+				component: MkInstanceTicker,
+				props: instanceUrl === currentInstanceUrl
+					// 接続中のサーバーはローカルインスタンスの情報（名前・テーマ色・アイコン）で描画される
+					? { host: null }
+					: { host: instanceHost, instance: { name: instanceHost, faviconUrl: `${instanceUrl}/favicon.ico` } },
 			});
+			for (const shellAccount of byInstance.get(instanceUrl) ?? []) {
+				// MkAvatar が要求する最小限のユーザー形（台帳が持つのはアバター URL まで）
+				const avatarUser = {
+					id: shellAccount.id,
+					username: shellAccount.username,
+					host: instanceHost,
+					name: shellAccount.name,
+					avatarUrl: shellAccount.avatarUrl,
+					avatarDecorations: [],
+					avatarBlurhash: null,
+				} as unknown as Misskey.entities.User;
+				menuItems.push({
+					type: 'button',
+					avatar: avatarUser,
+					// standalone 専用ブロックのため日本語直書き（「リリカメニューへ戻る」と同じ扱い）
+					text: (shellAccount.name ? `${shellAccount.name} (@${shellAccount.username})` : `@${shellAccount.username}`)
+						+ (shellAccount.active ? '（使用中）' : ''),
+					action: () => {
+						if (!shellAccount.active) switchRiricaAccount(shellAccount.id);
+					},
+				});
+			}
 		}
 		menuItems.push({
+			type: 'divider',
+		}, {
 			type: 'button',
 			icon: 'ti ti-plus',
 			text: i18n.ts.addAccount,
