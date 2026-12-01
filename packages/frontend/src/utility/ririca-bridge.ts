@@ -18,6 +18,7 @@ type RiricaBridge = {
 	openLauncher?: () => void;
 	listAccounts?: () => RiricaBridgeAccount[];
 	switchAccount?: (id: string) => boolean;
+	openNotificationSettings?: () => void;
 };
 
 /**
@@ -39,6 +40,20 @@ export function openRiricaLauncher(): boolean {
 	if (!ririca?.openLauncher) return false;
 	ririca.openLauncher();
 	return true;
+}
+
+/**
+ * シェル（MissRirica）の通知設定を開く。シェルが古く専用フックを持たないときは
+ * ランチャ表示にフォールバックする。呼べた場合に true を返す。
+ */
+export function openRiricaNotificationSettings(): boolean {
+	if (!isStandaloneServing) return false;
+	const ririca = (window as Window & { __ririca?: RiricaBridge }).__ririca;
+	if (ririca?.openNotificationSettings) {
+		ririca.openNotificationSettings();
+		return true;
+	}
+	return openRiricaLauncher();
 }
 
 /**
