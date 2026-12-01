@@ -5,7 +5,20 @@
 
 import { url } from '@@/js/config.js';
 
-type RiricaBridge = { openLauncher?: () => void };
+type RiricaBridgeAccount = {
+	id: string;
+	username: string;
+	name: string | null;
+	instanceUrl: string;
+	avatarUrl: string | null;
+	active: boolean;
+};
+
+type RiricaBridge = {
+	openLauncher?: () => void;
+	listAccounts?: () => RiricaBridgeAccount[];
+	switchAccount?: (id: string) => boolean;
+};
 
 /**
  * frontend が missRirica シェルから読み込まれているか。
@@ -26,4 +39,29 @@ export function openRiricaLauncher(): boolean {
 	if (!ririca?.openLauncher) return false;
 	ririca.openLauncher();
 	return true;
+}
+
+/**
+ * シェルのアカウント台帳を列挙する。standalone 配信でないとき・フック未提供のときは null。
+ */
+export function listRiricaAccounts(): RiricaBridgeAccount[] | null {
+	if (!isStandaloneServing) return null;
+	const ririca = (window as Window & { __ririca?: RiricaBridge }).__ririca;
+	if (!ririca?.listAccounts) return null;
+	try {
+		return ririca.listAccounts();
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * シェル台帳のアカウントへ切り替える（シェルがリロードで反映する）。
+ * 呼べなかったときは false を返す。
+ */
+export function switchRiricaAccount(id: string): boolean {
+	if (!isStandaloneServing) return false;
+	const ririca = (window as Window & { __ririca?: RiricaBridge }).__ririca;
+	if (!ririca?.switchAccount) return false;
+	return ririca.switchAccount(id) === true;
 }

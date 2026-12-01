@@ -16,6 +16,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { $i } from '@/i.js';
 import { signout } from '@/signout.js';
+import { isStandaloneServing, listRiricaAccounts, switchRiricaAccount, openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 type AccountWithToken = Misskey.entities.MeDetailed & { token: string };
 
@@ -281,6 +282,46 @@ export async function getAccountMenu(opts: {
 	}
 
 	const menuItems: MenuItem[] = [];
+
+	// MissRirica standalone: アカウントの台帳はシェル側が持つ（ririca/token-signin）。
+	// 切り替えはシェル台帳から行い、追加・管理はランチャへ委譲する。
+	// アカウント新規作成の導線はストア規約対応のため出さない
+	if (opts.withExtraOperation && isStandaloneServing) {
+		menuItems.push({
+			type: 'link',
+			text: i18n.ts.profile,
+			to: `/@${$i.username}`,
+			avatar: $i,
+		}, {
+			type: 'divider',
+		});
+		const shellAccounts = listRiricaAccounts() ?? [];
+		for (const shellAccount of shellAccounts.filter(x => !x.active)) {
+			menuItems.push({
+				type: 'button',
+				text: shellAccount.name ? `${shellAccount.name} (@${shellAccount.username})` : `@${shellAccount.username}`,
+				action: () => {
+					switchRiricaAccount(shellAccount.id);
+				},
+			});
+		}
+		menuItems.push({
+			type: 'button',
+			icon: 'ti ti-plus',
+			text: i18n.ts.addAccount,
+			action: () => {
+				openRiricaLauncher();
+			},
+		}, {
+			type: 'button',
+			icon: 'ti ti-users',
+			text: i18n.ts.manageAccounts,
+			action: () => {
+				openRiricaLauncher();
+			},
+		});
+		return menuItems;
+	}
 
 	// TODO: $iのホストも比較したいけど通常null
 	const accountItems = (await getAccounts().then(accounts => accounts.filter(x => x.id !== me.id))).map(a => createItem(a.host, a.id, a.username, a.user, a.token));
