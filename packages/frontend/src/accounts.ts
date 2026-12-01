@@ -314,8 +314,10 @@ export async function getAccountMenu(opts: {
 			},
 		}, {
 			type: 'button',
-			icon: 'ti ti-users',
-			text: i18n.ts.manageAccounts,
+			icon: 'ti ti-arrow-back-up',
+			// シェル（ランチャ）へ戻る明示導線。standalone 専用ブロックのため
+			// アプリの呼称（リリカメニュー）を直書きしている
+			text: 'リリカメニューへ戻る',
 			action: () => {
 				openRiricaLauncher();
 			},
