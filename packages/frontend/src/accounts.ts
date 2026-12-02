@@ -318,15 +318,16 @@ export async function getAccountMenu(opts: {
 		const shellAccounts = listRiricaAccounts() ?? [];
 		const currentInstanceUrl = shellAccounts.find(x => x.active)?.instanceUrl ?? null;
 		// サーバーごとにグルーピングし、ノートのサーバー情報表示（MkInstanceTicker）を
-		// ヘッダーとして置く。接続中のサーバーを先頭にする
+		// ヘッダーとして置く。並び順はシェルの台帳の順で固定する（接続中のサーバーで
+		// 入れ替えると、切り替えるたびに位置が変わって押し間違えるため。並べ替えは
+		// シェルのランチャで行う）
 		const byInstance = new Map<string, typeof shellAccounts>();
 		for (const shellAccount of shellAccounts) {
 			const group = byInstance.get(shellAccount.instanceUrl) ?? [];
 			group.push(shellAccount);
 			byInstance.set(shellAccount.instanceUrl, group);
 		}
-		const instanceUrls = [...byInstance.keys()].sort((a, b) =>
-			(a === currentInstanceUrl ? 0 : 1) - (b === currentInstanceUrl ? 0 : 1));
+		const instanceUrls = [...byInstance.keys()];
 		for (const instanceUrl of instanceUrls) {
 			const instanceHost = new URL(instanceUrl).host;
 			const groupAccounts = byInstance.get(instanceUrl) ?? [];
