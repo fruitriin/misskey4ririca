@@ -200,6 +200,14 @@ function goToMisskey(): void {
 	window.location.href = '/';
 }
 
+// standalone の閉じるボタン: 入力欄にフォーカスが当たったまま遷移すると、WebView の
+// 仮想キーボードが半端な状態で残る（2026-12-02 実機報告）。先にフォーカスを外して
+// キーボードを閉じてから遷移する
+function closeStandalone(): void {
+	if (window.document.activeElement instanceof HTMLElement) window.document.activeElement.blur();
+	window.setTimeout(goToMisskey, 150);
+}
+
 function onPosted(): void {
 	state.value = 'posted';
 	postMessageToParentWindow('misskey:shareForm:shareCompleted');
@@ -211,7 +219,7 @@ const isStandaloneServing = instanceUrl !== window.location.origin;
 const headerActions = computed(() => isStandaloneServing ? [{
 	icon: 'ti ti-x',
 	text: i18n.ts.close,
-	handler: goToMisskey,
+	handler: closeStandalone,
 }] : []);
 
 const headerTabs = computed(() => []);
