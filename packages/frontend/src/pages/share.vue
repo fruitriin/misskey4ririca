@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader :actions="headerActions" :tabs="headerTabs">
+<PageWithHeader :actions="headerActions" :tabs="headerTabs" :class="{ [$style.standalone]: isStandaloneServing }">
 	<div class="_spacer" style="--MI_SPACER-w: 800px;">
 		<MkPostForm
 			v-if="state === 'writing'"
@@ -221,3 +221,15 @@ definePage(() => ({
 	icon: 'ti ti-share',
 }));
 </script>
+
+<style lang="scss" module>
+/*
+standalone（アプリの WebView）では、本文がスクロールコンテナの高さいっぱいの min-height を持つと、
+仮想キーボードの開閉で高さが再計算されるたびにページが微妙にスクロールする。
+このページは投稿フォームだけなので、本文の高さを内容なりにする
+（PageWithHeader の本文 = スクロールコンテナ > ルート > 本文ラッパー > 本文）
+*/
+.standalone > div > [data-sticky-container-header-height] > div {
+	min-height: 0;
+}
+</style>
