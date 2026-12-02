@@ -287,11 +287,30 @@ export async function getAccountMenu(opts: {
 	// 切り替えはシェル台帳から行い、追加・管理はランチャへ委譲する。
 	// アカウント新規作成の導線はストア規約対応のため出さない
 	if (opts.withExtraOperation && isStandaloneServing) {
+		// アプリアイコン（シェルが配信する /ririca-icon.png）を MkAvatar で描くための最小限のユーザー形
+		const riricaIconUser = {
+			id: 'missririca',
+			username: 'missririca',
+			host: null,
+			name: 'MissRirica',
+			avatarUrl: '/ririca-icon.png',
+			avatarDecorations: [],
+			avatarBlurhash: null,
+		} as unknown as Misskey.entities.User;
 		menuItems.push({
 			type: 'link',
 			text: i18n.ts.profile,
 			to: `/@${$i.username}`,
 			avatar: $i,
+		}, {
+			type: 'button',
+			avatar: riricaIconUser,
+			// シェル（ランチャ）へ戻る明示導線。standalone 専用ブロックのため
+			// アプリの呼称（リリカメニュー）を直書きしている
+			text: 'リリカメニューへ戻る',
+			action: () => {
+				openRiricaLauncher();
+			},
 		}, {
 			type: 'divider',
 		});
@@ -361,15 +380,6 @@ export async function getAccountMenu(opts: {
 			type: 'button',
 			icon: 'ti ti-plus',
 			text: i18n.ts.addAccount,
-			action: () => {
-				openRiricaLauncher();
-			},
-		}, {
-			type: 'button',
-			icon: 'ti ti-arrow-back-up',
-			// シェル（ランチャ）へ戻る明示導線。standalone 専用ブロックのため
-			// アプリの呼称（リリカメニュー）を直書きしている
-			text: 'リリカメニューへ戻る',
 			action: () => {
 				openRiricaLauncher();
 			},
