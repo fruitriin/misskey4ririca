@@ -40,6 +40,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
 import { postMessageToParentWindow } from '@/utility/post-message.js';
 import { i18n } from '@/i18n.js';
+import { url as instanceUrl } from '@@/js/config.js';
 
 const urlParams = new URLSearchParams(window.location.search);
 const localOnlyQuery = urlParams.get('localOnly');
@@ -204,7 +205,14 @@ function onPosted(): void {
 	postMessageToParentWindow('misskey:shareForm:shareCompleted');
 }
 
-const headerActions = computed(() => []);
+// standalone 配信（アプリの WebView 等）ではポップアップとして開かれず、ナビゲーションも
+// 無いので、投稿前に抜ける手段が無い。閉じるボタンをヘッダーに出す
+const isStandaloneServing = instanceUrl !== window.location.origin;
+const headerActions = computed(() => isStandaloneServing ? [{
+	icon: 'ti ti-x',
+	text: i18n.ts.close,
+	handler: goToMisskey,
+}] : []);
 
 const headerTabs = computed(() => []);
 
