@@ -41,6 +41,7 @@ import { computed, defineAsyncComponent, inject, ref, watch } from 'vue';
 import { normalizeCustomEmojiName, isLocalCustomEmojiName, getCustomEmojiImagePath, isCustomEmojiImagePath } from '@@/js/emoji-name.js';
 import type { MenuItem } from '@/types/menu.js';
 import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
+import { url as instanceUrl } from '@@/js/config.js';
 import { customEmojisMap } from '@/custom-emojis.js';
 import * as os from '@/os.js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
@@ -96,9 +97,14 @@ const url = computed(() => {
 				false,
 				true,
 			);
-	return prefer.s.disableShowingAnimatedImages
-		? getStaticImageUrl(proxied)
+	// ルート相対の /emoji/ はインスタンス以外のオリジンから配信されている場合は解決できない
+	// (メタ注入が無い通常の配信では instanceUrl === location.origin のため恒等)
+	const resolved = (proxied.startsWith('/emoji/') && instanceUrl !== window.location.origin)
+		? `${instanceUrl}${proxied}`
 		: proxied;
+	return prefer.s.disableShowingAnimatedImages
+		? getStaticImageUrl(resolved)
+		: resolved;
 });
 
 const alt = computed(() => `:${customEmojiName.value}:`);
