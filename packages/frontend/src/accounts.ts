@@ -306,8 +306,8 @@ export async function getAccountMenu(opts: {
 			type: 'button',
 			avatar: riricaIconUser,
 			// シェル（ランチャ）へ戻る明示導線。standalone 専用ブロックのため
-			// アプリの呼称（リリカメニュー）を直書きしている
-			text: 'リリカメニューへ戻る',
+			// アプリの呼称（Riricaメニュー）を直書きしている
+			text: 'Riricaメニューへ戻る',
 			action: () => {
 				openRiricaLauncher();
 			},
@@ -366,7 +366,7 @@ export async function getAccountMenu(opts: {
 				menuItems.push({
 					type: 'button',
 					avatar: avatarUser,
-					// standalone 専用ブロックのため日本語直書き（「リリカメニューへ戻る」と同じ扱い）
+					// standalone 専用ブロックのため日本語直書き（「Riricaメニューへ戻る」と同じ扱い）
 					text: (shellAccount.name ? `${shellAccount.name} (@${shellAccount.username})` : `@${shellAccount.username}`)
 						+ (shellAccount.active ? '（使用中）' : ''),
 					action: () => {
