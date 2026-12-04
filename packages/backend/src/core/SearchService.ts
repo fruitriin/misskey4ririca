@@ -76,7 +76,9 @@ function compileQuery(q: Q): string {
 	}
 }
 
-const PGROONGA_RECENT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const PGROONGA_RECENT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const PGROONGA_CTE_BATCH_MIN = 200;
+const PGROONGA_CTE_BATCH_MULTIPLIER = 20;
 
 @Injectable()
 export class SearchService {
@@ -216,14 +218,13 @@ export class SearchService {
 
 		const isAsc = pagination.sinceId != null && pagination.untilId == null;
 
-		// Narrowly scoped queries (userId/channelId/host/local-only/explicit rangeStartAt/ASC pagination)
+		// Narrowly scoped queries (userId/channelId/host/local-only/ASC pagination)
 		// already use selective B-tree or PGroonga plans without scanning the full primary key.
 		if (
 			q.trim().length === 0
 			|| opts.userId != null
 			|| opts.channelId != null
 			|| opts.host != null
-			|| opts.rangeStartAt != null
 			|| isAsc
 			|| (me == null && this.meta.ugcVisibilityForVisitor === 'local')
 		) {
@@ -231,32 +232,53 @@ export class SearchService {
 		}
 
 		const untilTime = pagination.untilId != null ? this.idService.parse(pagination.untilId).date.getTime() : undefined;
-		const anchorTime = untilTime != null && opts.rangeEndAt != null
-			? Math.min(untilTime, opts.rangeEndAt)
-			: (untilTime ?? opts.rangeEndAt ?? Date.now());
-		const windowStartTime = anchorTime - PGROONGA_RECENT_WINDOW_MS;
+		const hasValidUntilTime = untilTime == null || (Number.isFinite(untilTime) && untilTime > 0);
 
-		// Stage 1: Search within the recent 3-day window.
-		// Adding note.id > rangeStartAt lets PostgreSQL choose BitmapAnd(PGroonga, PK) or PGroonga Index Scan instead of full PK backward scan.
-		const recentNotes = await this.searchNoteByLike(q, me, {
-			...opts,
-			rangeStartAt: windowStartTime,
-		}, pagination);
+		let recentNotes: MiNote[] = [];
+		let cteMaxId: string | null = null;
 
-		if (recentNotes.length >= pagination.limit) {
-			return recentNotes;
+		if (hasValidUntilTime) {
+			const anchorTime = untilTime != null && opts.rangeEndAt != null
+				? Math.min(untilTime, opts.rangeEndAt)
+				: (untilTime ?? opts.rangeEndAt ?? Date.now());
+
+			if (opts.rangeStartAt != null && (anchorTime - opts.rangeStartAt) <= PGROONGA_RECENT_WINDOW_MS) {
+				return this.searchNoteByLike(q, me, opts, pagination);
+			}
+
+			const windowStartTime = anchorTime - PGROONGA_RECENT_WINDOW_MS;
+			if (windowStartTime > 0) {
+				// Stage 1: Search within the recent 30-day window.
+				// Adding note.id > rangeStartAt lets PostgreSQL choose BitmapAnd(PGroonga, PK) or PGroonga Index Scan instead of full PK backward scan.
+				recentNotes = await this.searchNoteByLike(q, me, {
+					...opts,
+					rangeStartAt: windowStartTime,
+				}, pagination);
+
+				if (recentNotes.length >= pagination.limit) {
+					return recentNotes;
+				}
+
+				// Overlap by 1ms and deduplicate via seenIds to avoid boundary misses.
+				cteMaxId = this.idService.gen(windowStartTime);
+			}
 		}
 
-		// Stage 2: If fewer than `limit` notes matched in the recent window, search older notes
-		// with a materialized CTE so PostgreSQL uses the PGroonga index first.
+		// Stage 2: If fewer than `limit` notes matched in the recent window (or untilId predates meid timestamps),
+		// search older notes with two-stage materialized CTEs so PostgreSQL narrows via PGroonga first and joins via PK Nested Loop.
 		const remaining = pagination.limit - recentNotes.length;
-		const cteMaxId = this.idService.gen(windowStartTime - 1);
+		const topIdsLimit = Math.max(remaining * PGROONGA_CTE_BATCH_MULTIPLIER, PGROONGA_CTE_BATCH_MIN);
 
 		const matchedSubQuery = this.notesRepository.createQueryBuilder('matched_note')
 			.select('matched_note.id', 'id')
-			.where('matched_note.text &@~ :q', { q })
-			.andWhere('matched_note.id <= :cteMaxId', { cteMaxId });
+			.where('matched_note.text &@~ :q', { q });
 
+		if (cteMaxId != null) {
+			matchedSubQuery.andWhere('matched_note.id <= :cteMaxId', { cteMaxId });
+		}
+		if (opts.rangeStartAt != null) {
+			matchedSubQuery.andWhere('matched_note.id > :rangeStartAt', { rangeStartAt: this.idService.gen(opts.rangeStartAt - 1) });
+		}
 		if (pagination.sinceId != null) {
 			matchedSubQuery.andWhere('matched_note.id > :sinceId', { sinceId: pagination.sinceId });
 		}
@@ -269,8 +291,9 @@ export class SearchService {
 
 		const query = this.notesRepository.createQueryBuilder('note')
 			.addCommonTableExpression(matchedSubQuery.getQuery(), 'matched', { materialized: true })
+			.addCommonTableExpression(`SELECT "matched"."id" AS "id" FROM "matched" ORDER BY "matched"."id" DESC LIMIT ${topIdsLimit}`, 'top_ids', { materialized: true })
 			.setParameters(matchedSubQuery.getParameters())
-			.innerJoin('matched', 'matched', 'matched.id = note.id')
+			.innerJoin('top_ids', 'top_ids', 'top_ids.id = note.id')
 			.innerJoinAndSelect('note.user', 'user')
 			.leftJoinAndSelect('note.reply', 'reply')
 			.leftJoinAndSelect('note.renote', 'renote')
@@ -296,6 +319,8 @@ export class SearchService {
 				merged.push(note);
 			}
 		}
+
+		merged.sort((a, b) => (a.id > b.id ? -1 : a.id < b.id ? 1 : 0));
 
 		return merged.slice(0, pagination.limit);
 	}
