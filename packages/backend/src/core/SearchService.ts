@@ -77,7 +77,9 @@ function compileQuery(q: Q): string {
 }
 
 const NOTE_TEXT_ID_PGROONGA_INDEX = 'IDX_NOTE_TEXT_ID_PGROONGA';
+const PGROONGA_TABLE_CACHE_TTL_MS = 5 * 60_000;
 const PGROONGA_TABLE_CACHE_RETRY_MS = 60_000;
+// Cap batch fetching at 5 batches (up to 1,000 candidates) to avoid timeouts when recent hits are all filtered out.
 const PGROONGA_SELECT_MAX_BATCHES = 5;
 
 export function escapeGroongaString(value: string): string {
@@ -86,7 +88,14 @@ export function escapeGroongaString(value: string): string {
 
 export function extractGroongaSelectIds(raw: unknown): string[] {
 	const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-	if (!Array.isArray(parsed)) return [];
+	if (!Array.isArray(parsed) || !Array.isArray(parsed[0])) {
+		throw new Error('Unexpected PGroonga select response format');
+	}
+	const returnCode = parsed[0][0];
+	if (typeof returnCode !== 'number' || returnCode !== 0) {
+		const message = typeof parsed[0][3] === 'string' ? parsed[0][3] : 'Unknown Groonga error';
+		throw new Error(`PGroonga select failed (code=${String(returnCode)}): ${message}`);
+	}
 	const resultSet = parsed[1]?.[0];
 	if (!Array.isArray(resultSet) || resultSet.length <= 2) return [];
 	const ids: string[] = [];
@@ -104,7 +113,7 @@ export class SearchService {
 	private readonly meilisearchIndexScope: 'local' | 'global' | string[] = 'local';
 	private readonly meilisearchNoteIndex: Index | null = null;
 	private readonly provider: FulltextSearchProvider;
-	private pgroongaTableNameCache: { value: string | null; retryAt: number } | null = null;
+	private pgroongaTableNameCache: { value: string | null; expiresAt: number } | null = null;
 
 	constructor(
 		@Inject(DI.config)
@@ -227,29 +236,35 @@ export class SearchService {
 
 	private async resolvePgroongaTableName(): Promise<string | null> {
 		const now = Date.now();
-		if (this.pgroongaTableNameCache != null) {
-			if (this.pgroongaTableNameCache.value != null || now < this.pgroongaTableNameCache.retryAt) {
-				return this.pgroongaTableNameCache.value;
-			}
+		if (this.pgroongaTableNameCache != null && now < this.pgroongaTableNameCache.expiresAt) {
+			return this.pgroongaTableNameCache.value;
 		}
 
 		try {
 			const rows = await this.notesRepository.query(
-				`SELECT pgroonga_table_name('"${NOTE_TEXT_ID_PGROONGA_INDEX}"') AS "tableName"`,
+				`SELECT pgroonga_table_name(c.oid::regclass::text) AS "tableName"
+				FROM pg_class c
+				INNER JOIN pg_index i ON i.indexrelid = c.oid
+				WHERE c.relname = $1
+					AND pg_table_is_visible(c.oid)
+					AND i.indisvalid = true
+					AND i.indisready = true
+				LIMIT 1`,
+				[NOTE_TEXT_ID_PGROONGA_INDEX],
 			) as Array<{ tableName?: unknown }>;
 			const tableName = typeof rows?.[0]?.tableName === 'string' && rows[0].tableName.length > 0
 				? rows[0].tableName
 				: null;
 			this.pgroongaTableNameCache = {
 				value: tableName,
-				retryAt: tableName != null ? Number.MAX_SAFE_INTEGER : now + PGROONGA_TABLE_CACHE_RETRY_MS,
+				expiresAt: now + (tableName != null ? PGROONGA_TABLE_CACHE_TTL_MS : PGROONGA_TABLE_CACHE_RETRY_MS),
 			};
 			return tableName;
 		} catch (err) {
 			this.loggerService.getLogger('SearchService').warn(`Failed to resolve PGroonga table for ${NOTE_TEXT_ID_PGROONGA_INDEX}, falling back to SQL query: ${err instanceof Error ? err.message : String(err)}`);
 			this.pgroongaTableNameCache = {
 				value: null,
-				retryAt: now + PGROONGA_TABLE_CACHE_RETRY_MS,
+				expiresAt: now + PGROONGA_TABLE_CACHE_RETRY_MS,
 			};
 			return null;
 		}
@@ -315,6 +330,7 @@ export class SearchService {
 					'table', groongaTableName,
 					'match_columns', 'text',
 					'query', q,
+					'query_flags', 'ALLOW_LEADING_NOT',
 					'sort_keys', isAsc ? 'id' : '-id',
 					'limit', String(batchLimit),
 					'output_columns', 'id',
@@ -372,6 +388,7 @@ export class SearchService {
 
 			return collected.slice(0, pagination.limit);
 		} catch (err) {
+			this.pgroongaTableNameCache = null;
 			this.loggerService.getLogger('SearchService').warn(`PGroonga command search failed, falling back to SQL query: ${err instanceof Error ? err.message : String(err)}`);
 			return this.searchNoteByLike(q, me, opts, pagination);
 		}

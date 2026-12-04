@@ -9,7 +9,7 @@ import type { Index, Meilisearch } from 'meilisearch';
 import { type Config, loadConfig } from '@/config.js';
 import { GlobalModule } from '@/GlobalModule.js';
 import { CoreModule } from '@/core/CoreModule.js';
-import { SearchService } from '@/core/SearchService.js';
+import { escapeGroongaString, extractGroongaSelectIds, SearchService } from '@/core/SearchService.js';
 import { CacheService } from '@/core/CacheService.js';
 import { IdService } from '@/core/IdService.js';
 import { DI } from '@/di-symbols.js';
@@ -520,6 +520,57 @@ describe('SearchService', () => {
 			});
 		});
 	}
+
+	describe('pgroonga helpers', () => {
+		test('escapeGroongaString escapes backslashes and double quotes', () => {
+			expect(escapeGroongaString('abc')).toBe('abc');
+			expect(escapeGroongaString('a\\b"c')).toBe('a\\\\b\\"c');
+		});
+
+		test('extractGroongaSelectIds extracts note IDs from JSON string and parsed array', () => {
+			const payload = [
+				[0, 1700000000.0, 0.001],
+				[
+					[
+						[2],
+						[['id', 'ShortText']],
+						['9a1b2c3d4e'],
+						['9a1b2c3d4f'],
+					],
+				],
+			];
+
+			expect(extractGroongaSelectIds(JSON.stringify(payload))).toEqual(['9a1b2c3d4e', '9a1b2c3d4f']);
+			expect(extractGroongaSelectIds(payload)).toEqual(['9a1b2c3d4e', '9a1b2c3d4f']);
+		});
+
+		test('extractGroongaSelectIds returns empty array when no hits are found', () => {
+			const emptyPayload = [
+				[0, 1700000000.0, 0.001],
+				[
+					[
+						[0],
+						[['id', 'ShortText']],
+					],
+				],
+			];
+
+			expect(extractGroongaSelectIds(emptyPayload)).toEqual([]);
+		});
+
+		test('extractGroongaSelectIds throws on Groonga error return code', () => {
+			const errorPayload = [
+				[-63, 1700000000.0, 0.001, 'Syntax error: <foo>'],
+			];
+
+			expect(() => extractGroongaSelectIds(errorPayload)).toThrow('PGroonga select failed (code=-63): Syntax error: <foo>');
+		});
+
+		test('extractGroongaSelectIds throws on unexpected response shape', () => {
+			expect(() => extractGroongaSelectIds({})).toThrow('Unexpected PGroonga select response format');
+			expect(() => extractGroongaSelectIds([])).toThrow('Unexpected PGroonga select response format');
+		});
+	});
 
 	describe('sqlLike', () => {
 		let ctx: TestContext;
