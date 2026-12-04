@@ -242,7 +242,7 @@ export class SearchService {
 
 		try {
 			const rows = await this.notesRepository.query(
-				`SELECT pgroonga_table_name(c.oid::regclass::text) AS "tableName"
+				`SELECT pgroonga_table_name('"${NOTE_TEXT_ID_PGROONGA_INDEX}"') AS "tableName"
 				FROM pg_class c
 				INNER JOIN pg_index i ON i.indexrelid = c.oid
 				WHERE c.relname = $1
