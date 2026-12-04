@@ -76,44 +76,13 @@ function compileQuery(q: Q): string {
 	}
 }
 
-const NOTE_TEXT_ID_PGROONGA_INDEX = 'IDX_NOTE_TEXT_ID_PGROONGA';
-const PGROONGA_TABLE_CACHE_TTL_MS = 5 * 60_000;
-const PGROONGA_TABLE_CACHE_RETRY_MS = 60_000;
-// Cap batch fetching at 5 batches (up to 1,000 candidates) to avoid timeouts when recent hits are all filtered out.
-const PGROONGA_SELECT_MAX_BATCHES = 5;
-
-export function escapeGroongaString(value: string): string {
-	return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
-}
-
-export function extractGroongaSelectIds(raw: unknown): string[] {
-	const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-	if (!Array.isArray(parsed) || !Array.isArray(parsed[0])) {
-		throw new Error('Unexpected PGroonga select response format');
-	}
-	const returnCode = parsed[0][0];
-	if (typeof returnCode !== 'number' || returnCode !== 0) {
-		const message = typeof parsed[0][3] === 'string' ? parsed[0][3] : 'Unknown Groonga error';
-		throw new Error(`PGroonga select failed (code=${String(returnCode)}): ${message}`);
-	}
-	const resultSet = parsed[1]?.[0];
-	if (!Array.isArray(resultSet) || resultSet.length <= 2) return [];
-	const ids: string[] = [];
-	for (let i = 2; i < resultSet.length; i++) {
-		const row = resultSet[i];
-		if (Array.isArray(row) && typeof row[0] === 'string') {
-			ids.push(row[0]);
-		}
-	}
-	return ids;
-}
+const PGROONGA_RECENT_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class SearchService {
 	private readonly meilisearchIndexScope: 'local' | 'global' | string[] = 'local';
 	private readonly meilisearchNoteIndex: Index | null = null;
 	private readonly provider: FulltextSearchProvider;
-	private pgroongaTableNameCache: { value: string | null; expiresAt: number } | null = null;
 
 	constructor(
 		@Inject(DI.config)
@@ -234,42 +203,6 @@ export class SearchService {
 		}
 	}
 
-	private async resolvePgroongaTableName(): Promise<string | null> {
-		const now = Date.now();
-		if (this.pgroongaTableNameCache != null && now < this.pgroongaTableNameCache.expiresAt) {
-			return this.pgroongaTableNameCache.value;
-		}
-
-		try {
-			const rows = await this.notesRepository.query(
-				`SELECT pgroonga_table_name('"${NOTE_TEXT_ID_PGROONGA_INDEX}"') AS "tableName"
-				FROM pg_class c
-				INNER JOIN pg_index i ON i.indexrelid = c.oid
-				WHERE c.relname = $1
-					AND pg_table_is_visible(c.oid)
-					AND i.indisvalid = true
-					AND i.indisready = true
-				LIMIT 1`,
-				[NOTE_TEXT_ID_PGROONGA_INDEX],
-			) as Array<{ tableName?: unknown }>;
-			const tableName = typeof rows?.[0]?.tableName === 'string' && rows[0].tableName.length > 0
-				? rows[0].tableName
-				: null;
-			this.pgroongaTableNameCache = {
-				value: tableName,
-				expiresAt: now + (tableName != null ? PGROONGA_TABLE_CACHE_TTL_MS : PGROONGA_TABLE_CACHE_RETRY_MS),
-			};
-			return tableName;
-		} catch (err) {
-			this.loggerService.getLogger('SearchService').warn(`Failed to resolve PGroonga table for ${NOTE_TEXT_ID_PGROONGA_INDEX}, falling back to SQL query: ${err instanceof Error ? err.message : String(err)}`);
-			this.pgroongaTableNameCache = {
-				value: null,
-				expiresAt: now + PGROONGA_TABLE_CACHE_RETRY_MS,
-			};
-			return null;
-		}
-	}
-
 	@bindThis
 	private async searchNoteByPgroonga(
 		q: string,
@@ -281,117 +214,90 @@ export class SearchService {
 			return [];
 		}
 
-		// Narrowly scoped queries (userId/channelId/host/local-only) already use selective B-tree or PGroonga plans.
+		const isAsc = pagination.sinceId != null && pagination.untilId == null;
+
+		// Narrowly scoped queries (userId/channelId/host/local-only/explicit rangeStartAt/ASC pagination)
+		// already use selective B-tree or PGroonga plans without scanning the full primary key.
 		if (
 			q.trim().length === 0
 			|| opts.userId != null
 			|| opts.channelId != null
 			|| opts.host != null
+			|| opts.rangeStartAt != null
+			|| isAsc
 			|| (me == null && this.meta.ugcVisibilityForVisitor === 'local')
 		) {
 			return this.searchNoteByLike(q, me, opts, pagination);
 		}
 
-		const groongaTableName = await this.resolvePgroongaTableName();
-		if (groongaTableName == null) {
-			return this.searchNoteByLike(q, me, opts, pagination);
+		const untilTime = pagination.untilId != null ? this.idService.parse(pagination.untilId).date.getTime() : undefined;
+		const anchorTime = untilTime != null && opts.rangeEndAt != null
+			? Math.min(untilTime, opts.rangeEndAt)
+			: (untilTime ?? opts.rangeEndAt ?? Date.now());
+		const windowStartTime = anchorTime - PGROONGA_RECENT_WINDOW_MS;
+
+		// Stage 1: Search within the recent 3-day window.
+		// Adding note.id > rangeStartAt lets PostgreSQL choose BitmapAnd(PGroonga, PK) or PGroonga Index Scan instead of full PK backward scan.
+		const recentNotes = await this.searchNoteByLike(q, me, {
+			...opts,
+			rangeStartAt: windowStartTime,
+		}, pagination);
+
+		if (recentNotes.length >= pagination.limit) {
+			return recentNotes;
 		}
 
-		const isAsc = pagination.sinceId != null && pagination.untilId == null;
-		const rangeStartId = opts.rangeStartAt != null ? this.idService.gen(opts.rangeStartAt - 1) : undefined;
-		const rangeEndId = opts.rangeEndAt != null ? this.idService.gen(opts.rangeEndAt + 1) : undefined;
+		// Stage 2: If fewer than `limit` notes matched in the recent window, search older notes
+		// with a materialized CTE so PostgreSQL uses the PGroonga index first.
+		const remaining = pagination.limit - recentNotes.length;
+		const cteMaxId = this.idService.gen(windowStartTime - 1);
 
-		let cursorMinId = pagination.sinceId != null && rangeStartId != null
-			? (pagination.sinceId > rangeStartId ? pagination.sinceId : rangeStartId)
-			: (pagination.sinceId ?? rangeStartId);
-		let cursorMaxId = pagination.untilId != null && rangeEndId != null
-			? (pagination.untilId < rangeEndId ? pagination.untilId : rangeEndId)
-			: (pagination.untilId ?? rangeEndId);
+		const matchedSubQuery = this.notesRepository.createQueryBuilder('matched_note')
+			.select('matched_note.id', 'id')
+			.where('matched_note.text &@~ :q', { q })
+			.andWhere('matched_note.id <= :cteMaxId', { cteMaxId });
 
-		if (cursorMinId != null && cursorMaxId != null && cursorMinId >= cursorMaxId) {
-			return [];
+		if (pagination.sinceId != null) {
+			matchedSubQuery.andWhere('matched_note.id > :sinceId', { sinceId: pagination.sinceId });
+		}
+		if (pagination.untilId != null) {
+			matchedSubQuery.andWhere('matched_note.id < :untilId', { untilId: pagination.untilId });
+		}
+		if (opts.rangeEndAt != null) {
+			matchedSubQuery.andWhere('matched_note.id < :rangeEndAt', { rangeEndAt: this.idService.gen(opts.rangeEndAt + 1) });
 		}
 
-		try {
-			const batchLimit = Math.min(Math.max(pagination.limit * 4, 50), 200);
-			const collected: MiNote[] = [];
-			const seenIds = new Set<string>();
+		const query = this.notesRepository.createQueryBuilder('note')
+			.addCommonTableExpression(matchedSubQuery.getQuery(), 'matched', { materialized: true })
+			.setParameters(matchedSubQuery.getParameters())
+			.innerJoin('matched', 'matched', 'matched.id = note.id')
+			.innerJoinAndSelect('note.user', 'user')
+			.leftJoinAndSelect('note.reply', 'reply')
+			.leftJoinAndSelect('note.renote', 'renote')
+			.leftJoinAndSelect('reply.user', 'replyUser')
+			.leftJoinAndSelect('renote.user', 'renoteUser');
 
-			for (let batch = 0; batch < PGROONGA_SELECT_MAX_BATCHES; batch++) {
-				const filters: string[] = [];
-				if (cursorMinId != null) {
-					filters.push(`id > "${escapeGroongaString(cursorMinId)}"`);
-				}
-				if (cursorMaxId != null) {
-					filters.push(`id < "${escapeGroongaString(cursorMaxId)}"`);
-				}
+		this.queryService.generateVisibilityQuery(query, me);
+		if (me == null) this.queryService.generateUgcVisibilityQueryForVisitor(query);
+		this.queryService.generateBaseNoteFilteringQuery(query, me);
 
-				const args: string[] = [
-					'table', groongaTableName,
-					'match_columns', 'text',
-					'query', q,
-					'query_flags', 'ALLOW_LEADING_NOT',
-					'sort_keys', isAsc ? 'id' : '-id',
-					'limit', String(batchLimit),
-					'output_columns', 'id',
-				];
-				if (filters.length > 0) {
-					args.push('filter', filters.join(' && '));
-				}
+		query.orderBy('note.id', 'DESC').limit(remaining);
 
-				const selectRows = await this.notesRepository.query(
-					'SELECT pgroonga_command(\'select\', $1::text[]) AS "res"',
-					[args],
-				) as Array<{ res?: unknown }>;
+		const olderNotes = await query.getMany();
+		if (recentNotes.length === 0) {
+			return olderNotes;
+		}
 
-				const candidateIds = extractGroongaSelectIds(selectRows?.[0]?.res);
-				if (candidateIds.length === 0) {
-					break;
-				}
-
-				const query = this.notesRepository.createQueryBuilder('note')
-					.innerJoinAndSelect('note.user', 'user')
-					.leftJoinAndSelect('note.reply', 'reply')
-					.leftJoinAndSelect('note.renote', 'renote')
-					.leftJoinAndSelect('reply.user', 'replyUser')
-					.leftJoinAndSelect('renote.user', 'renoteUser')
-					.where('note.id IN (:...noteIds)', { noteIds: candidateIds });
-
-				this.queryService.generateVisibilityQuery(query, me);
-				if (me == null) this.queryService.generateUgcVisibilityQueryForVisitor(query);
-				this.queryService.generateBaseNoteFilteringQuery(query, me);
-
-				const notes = await query.getMany();
-				for (const note of notes) {
-					if (!seenIds.has(note.id)) {
-						seenIds.add(note.id);
-						collected.push(note);
-					}
-				}
-
-				if (collected.length >= pagination.limit || candidateIds.length < batchLimit) {
-					break;
-				}
-
-				const lastCandidateId = candidateIds[candidateIds.length - 1];
-				if (isAsc) {
-					cursorMinId = lastCandidateId;
-				} else {
-					cursorMaxId = lastCandidateId;
-				}
+		const seenIds = new Set(recentNotes.map(note => note.id));
+		const merged = [...recentNotes];
+		for (const note of olderNotes) {
+			if (!seenIds.has(note.id)) {
+				seenIds.add(note.id);
+				merged.push(note);
 			}
-
-			collected.sort((a, b) => {
-				if (a.id === b.id) return 0;
-				return isAsc ? (a.id < b.id ? -1 : 1) : (a.id > b.id ? -1 : 1);
-			});
-
-			return collected.slice(0, pagination.limit);
-		} catch (err) {
-			this.pgroongaTableNameCache = null;
-			this.loggerService.getLogger('SearchService').warn(`PGroonga command search failed, falling back to SQL query: ${err instanceof Error ? err.message : String(err)}`);
-			return this.searchNoteByLike(q, me, opts, pagination);
 		}
+
+		return merged.slice(0, pagination.limit);
 	}
 
 	@bindThis
