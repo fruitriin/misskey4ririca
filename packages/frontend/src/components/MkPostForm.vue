@@ -15,6 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<header :class="$style.header">
 		<div :class="[$style.headerLeft, {[$style.headerFixedBasis]: fixed}]">
 			<button v-if="!fixed" :class="$style.cancel" class="_button" @click="cancel"><i class="ti ti-x"></i></button>
+			<MkStandaloneServerIcon/>
 			<button ref="accountMenuEl" v-click-anime v-tooltip="i18n.ts.account" class="_button" @click="openAccountMenu">
 				<img :class="$style.avatar" :src="rewriteProxiedImageUrl((postAccount ?? $i).avatarUrl)" style="border-radius: 100%;"/>
 			</button>
@@ -148,6 +149,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { selectFile, chooseDriveFile } from '@/utility/drive.js';
 import { store } from '@/store.js';
 import MkInfo from '@/components/MkInfo.vue';
+import MkStandaloneServerIcon from '@/components/MkStandaloneServerIcon.vue';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import { ensureSignin, notesCount, incNotesCount } from '@/i.js';

@@ -245,7 +245,9 @@ export function getConfig(): UserConfig {
 			outDir: __dirname + '/../../built/_frontend_vite_',
 			assetsDir: '.',
 			emptyOutDir: false,
-			sourcemap: process.env.NODE_ENV === 'development',
+			// FRONTEND_SOURCEMAP=hidden: also emit .map files in production builds, without the sourceMappingURL comment
+			// (for uploading to an error tracker; the maps are not meant to be served). Unset: unchanged.
+			sourcemap: process.env.NODE_ENV === 'development' || (process.env.FRONTEND_SOURCEMAP === 'hidden' ? 'hidden' : false),
 			reportCompressedSize: false,
 
 			// https://vitejs.dev/guide/dep-pre-bundling.html#monorepos-and-linked-dependencies
