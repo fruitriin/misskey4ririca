@@ -264,8 +264,8 @@ export class FileInfoService {
 						{
 							filter: 'scale',
 							options: {
-								w: 299,
-								h: 299,
+								w: 448,
+								h: 448,
 							},
 						},
 					])
@@ -305,14 +305,14 @@ export class FileInfoService {
 		} else if (isMimeImage(mime, 'sharp-convertible-image-with-bmp')) {
 			/*
 			 * 判定サービス側のデコーダは限られた画像形式しか受け付けないため、sharp で PNG に変換する
-			 * せっかくなので内部処理で使われる最大サイズの299x299に事前にリサイズする
+			 * せっかくなので内部処理で使われる最大サイズの448x448に事前にリサイズする
 			 */
 			const png = await (await sharpBmp(source, mime))
-				.resize(299, 299, {
+				.resize(448, 448, {
 					withoutEnlargement: false,
 				})
 				.rotate()
-				.flatten({ background: { r: 119, g: 119, b: 119 } }) // 透過部分を18%グレーで塗りつぶす
+				.flatten({ background: { r: 255, g: 255, b: 255 } }) // 透過部分を白で塗りつぶす（WD-v3仕様）
 				.png()
 				.toBuffer();
 			const result = await this.sensitiveMediaDetectionService.detectSensitive(png);
