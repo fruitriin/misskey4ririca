@@ -65,6 +65,7 @@ import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import MkNumber from '@/components/MkNumber.vue';
 import { openInstanceMenu } from '@/ui/_common_/common.js';
+import { openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
 
@@ -79,6 +80,7 @@ if (instance.clientOptions.showActivitiesForVisitor !== false) {
 }
 
 async function signin() {
+	if (openRiricaLauncher()) return;
 	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkSigninDialog.vue').then((x) => x.default), {
 		autoSet: true,
 	}, {
