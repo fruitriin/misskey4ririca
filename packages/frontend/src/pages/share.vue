@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader :actions="headerActions" :tabs="headerTabs">
+<PageWithHeader :actions="headerActions" :tabs="headerTabs" :class="{ [$style.standalone]: isStandaloneServing }">
 	<div class="_spacer" style="--MI_SPACER-w: 800px;">
 		<MkPostForm
 			v-if="state === 'writing'"
@@ -40,6 +40,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { definePage } from '@/page.js';
 import { postMessageToParentWindow } from '@/utility/post-message.js';
 import { i18n } from '@/i18n.js';
+import { url as instanceUrl } from '@@/js/config.js';
 
 const urlParams = new URLSearchParams(window.location.search);
 const localOnlyQuery = urlParams.get('localOnly');
@@ -199,12 +200,27 @@ function goToMisskey(): void {
 	window.location.href = '/';
 }
 
+// standalone の閉じるボタン: 入力欄にフォーカスが当たったまま遷移すると、WebView の
+// 仮想キーボードが半端な状態で残る（2026-12-02 実機報告）。先にフォーカスを外して
+// キーボードを閉じてから遷移する
+function closeStandalone(): void {
+	if (window.document.activeElement instanceof HTMLElement) window.document.activeElement.blur();
+	window.setTimeout(goToMisskey, 150);
+}
+
 function onPosted(): void {
 	state.value = 'posted';
 	postMessageToParentWindow('misskey:shareForm:shareCompleted');
 }
 
-const headerActions = computed(() => []);
+// standalone 配信（アプリの WebView 等）ではポップアップとして開かれず、ナビゲーションも
+// 無いので、投稿前に抜ける手段が無い。閉じるボタンをヘッダーに出す
+const isStandaloneServing = instanceUrl !== window.location.origin;
+const headerActions = computed(() => isStandaloneServing ? [{
+	icon: 'ti ti-x',
+	text: i18n.ts.close,
+	handler: closeStandalone,
+}] : []);
 
 const headerTabs = computed(() => []);
 
@@ -213,3 +229,15 @@ definePage(() => ({
 	icon: 'ti ti-share',
 }));
 </script>
+
+<style lang="scss" module>
+/*
+standalone（アプリの WebView）では、本文がスクロールコンテナの高さいっぱいの min-height を持つと、
+仮想キーボードの開閉で高さが再計算されるたびにページが微妙にスクロールする。
+このページは投稿フォームだけなので、本文の高さを内容なりにする
+（PageWithHeader の本文 = スクロールコンテナ > ルート > 本文ラッパー > 本文）
+*/
+.standalone > div > [data-sticky-container-header-height] > div {
+	min-height: 0;
+}
+</style>
