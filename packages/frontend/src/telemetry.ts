@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { apiUrl, version } from '@@/js/config.js';
+import { apiUrl, url, version } from '@@/js/config.js';
 import type { App } from 'vue';
 import type * as Misskey from 'misskey-js';
 import { prefer } from '@/preferences.js';
@@ -13,6 +13,12 @@ const PEER_IDENTIFYING_HEADER_SNIPPETS = ['forwarded', '-ip', 'remote-', 'via', 
 
 export async function initTelemetry(instance: Misskey.entities.MetaDetailed, app: App): Promise<void> {
 	if (!instance.sentryForFrontend || prefer.s.optoutStatistics) return;
+
+	// When served standalone (instance_url meta points to another origin, as in
+	// the MissRirica shell), errors originate from third-party client code.
+	// Sending them to the server operator's telemetry would be misleading noise,
+	// so skip the server-configured Sentry entirely in that case.
+	if (url !== window.location.origin) return;
 
 	const Sentry = await import('@sentry/vue');
 
