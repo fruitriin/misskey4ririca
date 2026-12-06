@@ -375,4 +375,11 @@ function removeSplash() {
 			splash.remove();
 		}, 1000);
 	}
+
+	// MissRirica（standalone）: サーバーの HTML（#splash の中の #tty）が無いと、loader の起動ログは
+	// body の直下に作られて画面に残り続ける。#splash の外にできた起動ログはここで消す
+	const tty = window.document.getElementById('tty');
+	if (tty != null && tty.closest('#splash') == null) {
+		tty.remove();
+	}
 }
