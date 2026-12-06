@@ -5,7 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div v-if="$i" :class="$style.root">
-	<MkA v-if="instance.emailRequiredForSignup && !$i.email" :class="$style.item" to="/settings/email">
+	<!-- ririca: サードパーティトークン（MiAuth・手動）では /api/i にメール情報が含まれず
+		常に「未登録」に見えてしまうため、standalone ではネイティブトークンのときだけ出す -->
+	<MkA v-if="instance.emailRequiredForSignup && !$i.email && !(isStandaloneServing && activeRiricaTokenKind() !== 'native')" :class="$style.item" to="/settings/email">
 		<span :class="$style.icon">
 			<i class="ti ti-circle-x" style="color: var(--MI_THEME-error);"></i>
 		</span>
@@ -40,6 +42,7 @@ import { instanceName } from '@@/js/config.js';
 import { instance } from '@/instance.js';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import { isStandaloneServing, activeRiricaTokenKind } from '@/utility/ririca-bridge.js';
 </script>
 
 <style lang="scss" module>
