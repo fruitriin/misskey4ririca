@@ -104,6 +104,9 @@ export async function mainBoot() {
 	}
 
 	if ($i) {
+		// standalone（アプリの WebView など）: 配信元が受け取った共有を、今の画面の上の投稿ダイアログで開く
+		import('@/utility/standalone-share.js').then(m => m.openStandaloneShare());
+
 		for (const announcement of ($i.unreadAnnouncements ?? []).filter(x => x.display === 'dialog')) {
 			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkAnnouncementDialog.vue')), {
 				announcement,
