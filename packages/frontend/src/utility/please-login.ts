@@ -7,6 +7,7 @@ import { $i } from '@/i.js';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { popupAsyncWithDialog } from '@/os.js';
+import { openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 export type OpenOnRemoteOptions = {
 	/**
@@ -50,6 +51,8 @@ export async function pleaseLogin(opts: {
 	openOnRemote?: OpenOnRemoteOptions;
 } = {}) {
 	if ($i) return;
+
+	if (openRiricaLauncher()) return false;
 
 	let _openOnRemote: OpenOnRemoteOptions | undefined = undefined;
 
