@@ -6,7 +6,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div v-if="instance">
 	<XSetup v-if="instance.requireSetup"/>
-	<XEntrance/>
+	<!-- ririca: standalone（MissRirica）では、登録の導線を持つ独自の LP（iframe）の代わりに本家の入口を出す（ストア規約対応） -->
+	<XEntranceClassic v-else-if="isStandaloneServing"/>
+	<XEntrance v-else/>
 </div>
 </template>
 
@@ -14,12 +16,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import XEntrance from './welcome.entrance.hana.vue';
-import { instanceName } from '@@/js/config.js';
+import { instanceName, url } from '@@/js/config.js';
 import XSetup from './welcome.setup.vue';
+import XEntranceClassic from './welcome.entrance.classic.vue';
 // import XEntranceClassic from './welcome.entrance.classic.vue';
 // import XEntranceSimple from './welcome.entrance.simple.vue';
 import { definePage } from '@/page.js';
 import { fetchInstance } from '@/instance.js';
+
+const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
 
 const instance = ref<Misskey.entities.MetaDetailed | null>(null);
 

@@ -376,7 +376,7 @@ export async function mainBoot() {
 			// 個人宛てお知らせが発行されたとき
 			main.on('announcementCreated', onAnnouncementCreated);
 		}
-	} else if (window.location.pathname !== '/' && !instance.disableRegistration) {
+	} else if (!isStandaloneServing && window.location.pathname !== '/' && !instance.disableRegistration) {
 		const { dispose } = popup(defineAsyncComponent(() => import('@/components/HanaVisitorLoginPopup.vue')), {}, {
 			closed: () => dispose(),
 		});
