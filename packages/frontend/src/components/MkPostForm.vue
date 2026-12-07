@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button v-if="!fixed" :class="$style.cancel" class="_button" @click="cancel"><i class="ti ti-x"></i></button>
 			<button ref="accountMenuEl" v-click-anime v-tooltip="i18n.ts.account" :class="$style.account" class="_button" @click="openAccountMenu">
 				<img :class="$style.avatar" :src="(postAccount ?? $i).avatarUrl" style="border-radius: 100%;"/>
-				<MkStandaloneServerIcon badge/>
+				<MkStandaloneServerIcon behind/>
 			</button>
 		</div>
 		<div :class="$style.headerRight">
@@ -1473,6 +1473,7 @@ defineExpose({
 
 .account {
 	position: relative;
+	isolation: isolate;
 }
 
 .avatar {
