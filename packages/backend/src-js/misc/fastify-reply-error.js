@@ -1,0 +1,15 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ // https://www.fastify.io/docs/latest/Reference/Reply/#async-await-and-promises
+export class FastifyReplyError extends Error {
+    message;
+    statusCode;
+    constructor(statusCode, message){
+        super(message);
+        this.message = message;
+        this.statusCode = statusCode;
+    }
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uL3NyYy9taXNjL2Zhc3RpZnktcmVwbHktZXJyb3IudHMiXSwic291cmNlc0NvbnRlbnQiOlsiLypcbiAqIFNQRFgtRmlsZUNvcHlyaWdodFRleHQ6IHN5dWlsbyBhbmQgbWlzc2tleS1wcm9qZWN0XG4gKiBTUERYLUxpY2Vuc2UtSWRlbnRpZmllcjogQUdQTC0zLjAtb25seVxuICovXG5cbi8vIGh0dHBzOi8vd3d3LmZhc3RpZnkuaW8vZG9jcy9sYXRlc3QvUmVmZXJlbmNlL1JlcGx5LyNhc3luYy1hd2FpdC1hbmQtcHJvbWlzZXNcbmV4cG9ydCBjbGFzcyBGYXN0aWZ5UmVwbHlFcnJvciBleHRlbmRzIEVycm9yIHtcblx0cHVibGljIG1lc3NhZ2U6IHN0cmluZztcblx0cHVibGljIHN0YXR1c0NvZGU6IG51bWJlcjtcblxuXHRjb25zdHJ1Y3RvcihzdGF0dXNDb2RlOiBudW1iZXIsIG1lc3NhZ2U6IHN0cmluZykge1xuXHRcdHN1cGVyKG1lc3NhZ2UpO1xuXHRcdHRoaXMubWVzc2FnZSA9IG1lc3NhZ2U7XG5cdFx0dGhpcy5zdGF0dXNDb2RlID0gc3RhdHVzQ29kZTtcblx0fVxufVxuIl0sIm5hbWVzIjpbIkZhc3RpZnlSZXBseUVycm9yIiwiRXJyb3IiLCJtZXNzYWdlIiwic3RhdHVzQ29kZSJdLCJtYXBwaW5ncyI6IkFBQUE7OztDQUdDLEdBRUQsK0VBQStFO0FBQy9FLE9BQU8sTUFBTUEsMEJBQTBCQztJQUMvQkMsUUFBZ0I7SUFDaEJDLFdBQW1CO0lBRTFCLFlBQVlBLFVBQWtCLEVBQUVELE9BQWUsQ0FBRTtRQUNoRCxLQUFLLENBQUNBO1FBQ04sSUFBSSxDQUFDQSxPQUFPLEdBQUdBO1FBQ2YsSUFBSSxDQUFDQyxVQUFVLEdBQUdBO0lBQ25CO0FBQ0QifQ==

@@ -1,0 +1,16 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ export function parse(acct) {
+    if (acct.startsWith('@')) acct = acct.substring(1);
+    const split = acct.split('@', 2);
+    return {
+        username: split[0],
+        host: split[1] ?? null
+    };
+}
+export function toString(acct) {
+    return acct.host == null ? acct.username : `${acct.username}@${acct.host}`;
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uL3NyYy9taXNjL2FjY3QudHMiXSwic291cmNlc0NvbnRlbnQiOlsiLypcbiAqIFNQRFgtRmlsZUNvcHlyaWdodFRleHQ6IHN5dWlsbyBhbmQgbWlzc2tleS1wcm9qZWN0XG4gKiBTUERYLUxpY2Vuc2UtSWRlbnRpZmllcjogQUdQTC0zLjAtb25seVxuICovXG5cbmV4cG9ydCB0eXBlIEFjY3QgPSB7XG5cdHVzZXJuYW1lOiBzdHJpbmc7XG5cdGhvc3Q6IHN0cmluZyB8IG51bGw7XG59O1xuXG5leHBvcnQgZnVuY3Rpb24gcGFyc2UoYWNjdDogc3RyaW5nKTogQWNjdCB7XG5cdGlmIChhY2N0LnN0YXJ0c1dpdGgoJ0AnKSkgYWNjdCA9IGFjY3Quc3Vic3RyaW5nKDEpO1xuXHRjb25zdCBzcGxpdCA9IGFjY3Quc3BsaXQoJ0AnLCAyKTtcblx0cmV0dXJuIHsgdXNlcm5hbWU6IHNwbGl0WzBdLCBob3N0OiBzcGxpdFsxXSA/PyBudWxsIH07XG59XG5cbmV4cG9ydCBmdW5jdGlvbiB0b1N0cmluZyhhY2N0OiBBY2N0KTogc3RyaW5nIHtcblx0cmV0dXJuIGFjY3QuaG9zdCA9PSBudWxsID8gYWNjdC51c2VybmFtZSA6IGAke2FjY3QudXNlcm5hbWV9QCR7YWNjdC5ob3N0fWA7XG59XG4iXSwibmFtZXMiOlsicGFyc2UiLCJhY2N0Iiwic3RhcnRzV2l0aCIsInN1YnN0cmluZyIsInNwbGl0IiwidXNlcm5hbWUiLCJob3N0IiwidG9TdHJpbmciXSwibWFwcGluZ3MiOiJBQUFBOzs7Q0FHQyxHQU9ELE9BQU8sU0FBU0EsTUFBTUMsSUFBWTtJQUNqQyxJQUFJQSxLQUFLQyxVQUFVLENBQUMsTUFBTUQsT0FBT0EsS0FBS0UsU0FBUyxDQUFDO0lBQ2hELE1BQU1DLFFBQVFILEtBQUtHLEtBQUssQ0FBQyxLQUFLO0lBQzlCLE9BQU87UUFBRUMsVUFBVUQsS0FBSyxDQUFDLEVBQUU7UUFBRUUsTUFBTUYsS0FBSyxDQUFDLEVBQUUsSUFBSTtJQUFLO0FBQ3JEO0FBRUEsT0FBTyxTQUFTRyxTQUFTTixJQUFVO0lBQ2xDLE9BQU9BLEtBQUtLLElBQUksSUFBSSxPQUFPTCxLQUFLSSxRQUFRLEdBQUcsR0FBR0osS0FBS0ksUUFBUSxDQUFDLENBQUMsRUFBRUosS0FBS0ssSUFBSSxFQUFFO0FBQzNFIn0=

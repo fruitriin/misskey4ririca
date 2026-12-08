@@ -1,0 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ export function sqlLikeEscape(s) {
+    return s.replace(/([\\%_])/g, '\\$1');
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uL3NyYy9taXNjL3NxbC1saWtlLWVzY2FwZS50cyJdLCJzb3VyY2VzQ29udGVudCI6WyIvKlxuICogU1BEWC1GaWxlQ29weXJpZ2h0VGV4dDogc3l1aWxvIGFuZCBtaXNza2V5LXByb2plY3RcbiAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBBR1BMLTMuMC1vbmx5XG4gKi9cblxuZXhwb3J0IGZ1bmN0aW9uIHNxbExpa2VFc2NhcGUoczogc3RyaW5nKSB7XG5cdHJldHVybiBzLnJlcGxhY2UoLyhbXFxcXCVfXSkvZywgJ1xcXFwkMScpO1xufVxuIl0sIm5hbWVzIjpbInNxbExpa2VFc2NhcGUiLCJzIiwicmVwbGFjZSJdLCJtYXBwaW5ncyI6IkFBQUE7OztDQUdDLEdBRUQsT0FBTyxTQUFTQSxjQUFjQyxDQUFTO0lBQ3RDLE9BQU9BLEVBQUVDLE9BQU8sQ0FBQyxhQUFhO0FBQy9CIn0=

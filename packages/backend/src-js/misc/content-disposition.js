@@ -1,0 +1,13 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ import cd from "content-disposition";
+export function contentDisposition(type, filename) {
+    const fallback = filename.replace(/[^\w.-]/g, '_');
+    return cd(filename, {
+        type,
+        fallback
+    });
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uL3NyYy9taXNjL2NvbnRlbnQtZGlzcG9zaXRpb24udHMiXSwic291cmNlc0NvbnRlbnQiOlsiLypcbiAqIFNQRFgtRmlsZUNvcHlyaWdodFRleHQ6IHN5dWlsbyBhbmQgbWlzc2tleS1wcm9qZWN0XG4gKiBTUERYLUxpY2Vuc2UtSWRlbnRpZmllcjogQUdQTC0zLjAtb25seVxuICovXG5cbmltcG9ydCBjZCBmcm9tICdjb250ZW50LWRpc3Bvc2l0aW9uJztcblxuZXhwb3J0IGZ1bmN0aW9uIGNvbnRlbnREaXNwb3NpdGlvbih0eXBlOiAnaW5saW5lJyB8ICdhdHRhY2htZW50JywgZmlsZW5hbWU6IHN0cmluZyk6IHN0cmluZyB7XG5cdGNvbnN0IGZhbGxiYWNrID0gZmlsZW5hbWUucmVwbGFjZSgvW15cXHcuLV0vZywgJ18nKTtcblx0cmV0dXJuIGNkKGZpbGVuYW1lLCB7IHR5cGUsIGZhbGxiYWNrIH0pO1xufVxuIl0sIm5hbWVzIjpbImNkIiwiY29udGVudERpc3Bvc2l0aW9uIiwidHlwZSIsImZpbGVuYW1lIiwiZmFsbGJhY2siLCJyZXBsYWNlIl0sIm1hcHBpbmdzIjoiQUFBQTs7O0NBR0MsR0FFRCxPQUFPQSxRQUFRLHNCQUFzQjtBQUVyQyxPQUFPLFNBQVNDLG1CQUFtQkMsSUFBNkIsRUFBRUMsUUFBZ0I7SUFDakYsTUFBTUMsV0FBV0QsU0FBU0UsT0FBTyxDQUFDLFlBQVk7SUFDOUMsT0FBT0wsR0FBR0csVUFBVTtRQUFFRDtRQUFNRTtJQUFTO0FBQ3RDIn0=

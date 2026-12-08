@@ -1,0 +1,13 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ import Chart from "../../core.js";
+export const name = 'testUnique';
+export const schema = {
+    'foo': {
+        uniqueIncrement: true
+    }
+};
+export const entity = Chart.schemaToEntity(name, schema);
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uLy4uLy4uLy4uL3NyYy9jb3JlL2NoYXJ0L2NoYXJ0cy9lbnRpdGllcy90ZXN0LXVuaXF1ZS50cyJdLCJzb3VyY2VzQ29udGVudCI6WyIvKlxuICogU1BEWC1GaWxlQ29weXJpZ2h0VGV4dDogc3l1aWxvIGFuZCBtaXNza2V5LXByb2plY3RcbiAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBBR1BMLTMuMC1vbmx5XG4gKi9cblxuaW1wb3J0IENoYXJ0IGZyb20gJy4uLy4uL2NvcmUuanMnO1xuXG5leHBvcnQgY29uc3QgbmFtZSA9ICd0ZXN0VW5pcXVlJztcblxuZXhwb3J0IGNvbnN0IHNjaGVtYSA9IHtcblx0J2Zvbyc6IHsgdW5pcXVlSW5jcmVtZW50OiB0cnVlIH0sXG59IGFzIGNvbnN0O1xuXG5leHBvcnQgY29uc3QgZW50aXR5ID0gQ2hhcnQuc2NoZW1hVG9FbnRpdHkobmFtZSwgc2NoZW1hKTtcbiJdLCJuYW1lcyI6WyJDaGFydCIsIm5hbWUiLCJzY2hlbWEiLCJ1bmlxdWVJbmNyZW1lbnQiLCJlbnRpdHkiLCJzY2hlbWFUb0VudGl0eSJdLCJtYXBwaW5ncyI6IkFBQUE7OztDQUdDLEdBRUQsT0FBT0EsV0FBVyxnQkFBZ0I7QUFFbEMsT0FBTyxNQUFNQyxPQUFPLGFBQWE7QUFFakMsT0FBTyxNQUFNQyxTQUFTO0lBQ3JCLE9BQU87UUFBRUMsaUJBQWlCO0lBQUs7QUFDaEMsRUFBVztBQUVYLE9BQU8sTUFBTUMsU0FBU0osTUFBTUssY0FBYyxDQUFDSixNQUFNQyxRQUFRIn0=

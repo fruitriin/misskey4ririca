@@ -1,0 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ export function checkHttps(url) {
+    return url.startsWith('https://') || url.startsWith('http://') && process.env.NODE_ENV !== 'production';
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uL3NyYy9taXNjL2NoZWNrLWh0dHBzLnRzIl0sInNvdXJjZXNDb250ZW50IjpbIi8qXG4gKiBTUERYLUZpbGVDb3B5cmlnaHRUZXh0OiBzeXVpbG8gYW5kIG1pc3NrZXktcHJvamVjdFxuICogU1BEWC1MaWNlbnNlLUlkZW50aWZpZXI6IEFHUEwtMy4wLW9ubHlcbiAqL1xuXG5leHBvcnQgZnVuY3Rpb24gY2hlY2tIdHRwcyh1cmw6IHN0cmluZyk6IGJvb2xlYW4ge1xuXHRyZXR1cm4gdXJsLnN0YXJ0c1dpdGgoJ2h0dHBzOi8vJykgfHxcblx0XHQodXJsLnN0YXJ0c1dpdGgoJ2h0dHA6Ly8nKSAmJiBwcm9jZXNzLmVudi5OT0RFX0VOViAhPT0gJ3Byb2R1Y3Rpb24nKTtcbn1cbiJdLCJuYW1lcyI6WyJjaGVja0h0dHBzIiwidXJsIiwic3RhcnRzV2l0aCIsInByb2Nlc3MiLCJlbnYiLCJOT0RFX0VOViJdLCJtYXBwaW5ncyI6IkFBQUE7OztDQUdDLEdBRUQsT0FBTyxTQUFTQSxXQUFXQyxHQUFXO0lBQ3JDLE9BQU9BLElBQUlDLFVBQVUsQ0FBQyxlQUNwQkQsSUFBSUMsVUFBVSxDQUFDLGNBQWNDLFFBQVFDLEdBQUcsQ0FBQ0MsUUFBUSxLQUFLO0FBQ3pEIn0=

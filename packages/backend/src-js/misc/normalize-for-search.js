@@ -1,0 +1,11 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ export function normalizeForSearch(tag) {
+    // ref.
+    // - https://analytics-note.xyz/programming/unicode-normalization-forms/
+    // - https://maku77.github.io/js/string/normalize.html
+    return tag.normalize('NFKC').toLowerCase();
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uL3NyYy9taXNjL25vcm1hbGl6ZS1mb3Itc2VhcmNoLnRzIl0sInNvdXJjZXNDb250ZW50IjpbIi8qXG4gKiBTUERYLUZpbGVDb3B5cmlnaHRUZXh0OiBzeXVpbG8gYW5kIG1pc3NrZXktcHJvamVjdFxuICogU1BEWC1MaWNlbnNlLUlkZW50aWZpZXI6IEFHUEwtMy4wLW9ubHlcbiAqL1xuXG5leHBvcnQgZnVuY3Rpb24gbm9ybWFsaXplRm9yU2VhcmNoKHRhZzogc3RyaW5nKTogc3RyaW5nIHtcblx0Ly8gcmVmLlxuXHQvLyAtIGh0dHBzOi8vYW5hbHl0aWNzLW5vdGUueHl6L3Byb2dyYW1taW5nL3VuaWNvZGUtbm9ybWFsaXphdGlvbi1mb3Jtcy9cblx0Ly8gLSBodHRwczovL21ha3U3Ny5naXRodWIuaW8vanMvc3RyaW5nL25vcm1hbGl6ZS5odG1sXG5cdHJldHVybiB0YWcubm9ybWFsaXplKCdORktDJykudG9Mb3dlckNhc2UoKTtcbn1cbiJdLCJuYW1lcyI6WyJub3JtYWxpemVGb3JTZWFyY2giLCJ0YWciLCJub3JtYWxpemUiLCJ0b0xvd2VyQ2FzZSJdLCJtYXBwaW5ncyI6IkFBQUE7OztDQUdDLEdBRUQsT0FBTyxTQUFTQSxtQkFBbUJDLEdBQVc7SUFDN0MsT0FBTztJQUNQLHdFQUF3RTtJQUN4RSxzREFBc0Q7SUFDdEQsT0FBT0EsSUFBSUMsU0FBUyxDQUFDLFFBQVFDLFdBQVc7QUFDekMifQ==

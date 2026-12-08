@@ -1,0 +1,8 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ export function safeForSql(text) {
+    return !/[\0\x08\x09\x1a\n\r"'\\\%]/g.test(text);
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uL3NyYy9taXNjL3NhZmUtZm9yLXNxbC50cyJdLCJzb3VyY2VzQ29udGVudCI6WyIvKlxuICogU1BEWC1GaWxlQ29weXJpZ2h0VGV4dDogc3l1aWxvIGFuZCBtaXNza2V5LXByb2plY3RcbiAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBBR1BMLTMuMC1vbmx5XG4gKi9cblxuZXhwb3J0IGZ1bmN0aW9uIHNhZmVGb3JTcWwodGV4dDogc3RyaW5nKTogYm9vbGVhbiB7XG5cdHJldHVybiAhL1tcXDBcXHgwOFxceDA5XFx4MWFcXG5cXHJcIidcXFxcXFwlXS9nLnRlc3QodGV4dCk7XG59XG4iXSwibmFtZXMiOlsic2FmZUZvclNxbCIsInRleHQiLCJ0ZXN0Il0sIm1hcHBpbmdzIjoiQUFBQTs7O0NBR0MsR0FFRCxPQUFPLFNBQVNBLFdBQVdDLElBQVk7SUFDdEMsT0FBTyxDQUFDLDhCQUE4QkMsSUFBSSxDQUFDRDtBQUM1QyJ9

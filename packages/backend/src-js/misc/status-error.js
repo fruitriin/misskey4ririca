@@ -1,0 +1,19 @@
+/*
+ * SPDX-FileCopyrightText: syuilo and misskey-project
+ * SPDX-License-Identifier: AGPL-3.0-only
+ */ export class StatusError extends Error {
+    statusCode;
+    statusMessage;
+    isClientError;
+    isRetryable;
+    constructor(message, statusCode, statusMessage){
+        super(message);
+        this.name = 'StatusError';
+        this.statusCode = statusCode;
+        this.statusMessage = statusMessage;
+        this.isClientError = typeof this.statusCode === 'number' && this.statusCode >= 400 && this.statusCode < 500;
+        this.isRetryable = !this.isClientError || this.statusCode === 429;
+    }
+}
+
+//# sourceMappingURL=data:application/json;base64,eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uLy4uL3NyYy9taXNjL3N0YXR1cy1lcnJvci50cyJdLCJzb3VyY2VzQ29udGVudCI6WyIvKlxuICogU1BEWC1GaWxlQ29weXJpZ2h0VGV4dDogc3l1aWxvIGFuZCBtaXNza2V5LXByb2plY3RcbiAqIFNQRFgtTGljZW5zZS1JZGVudGlmaWVyOiBBR1BMLTMuMC1vbmx5XG4gKi9cblxuZXhwb3J0IGNsYXNzIFN0YXR1c0Vycm9yIGV4dGVuZHMgRXJyb3Ige1xuXHRwdWJsaWMgc3RhdHVzQ29kZTogbnVtYmVyO1xuXHRwdWJsaWMgc3RhdHVzTWVzc2FnZT86IHN0cmluZztcblx0cHVibGljIGlzQ2xpZW50RXJyb3I6IGJvb2xlYW47XG5cdHB1YmxpYyBpc1JldHJ5YWJsZTogYm9vbGVhbjtcblxuXHRjb25zdHJ1Y3RvcihtZXNzYWdlOiBzdHJpbmcsIHN0YXR1c0NvZGU6IG51bWJlciwgc3RhdHVzTWVzc2FnZT86IHN0cmluZykge1xuXHRcdHN1cGVyKG1lc3NhZ2UpO1xuXHRcdHRoaXMubmFtZSA9ICdTdGF0dXNFcnJvcic7XG5cdFx0dGhpcy5zdGF0dXNDb2RlID0gc3RhdHVzQ29kZTtcblx0XHR0aGlzLnN0YXR1c01lc3NhZ2UgPSBzdGF0dXNNZXNzYWdlO1xuXHRcdHRoaXMuaXNDbGllbnRFcnJvciA9IHR5cGVvZiB0aGlzLnN0YXR1c0NvZGUgPT09ICdudW1iZXInICYmIHRoaXMuc3RhdHVzQ29kZSA+PSA0MDAgJiYgdGhpcy5zdGF0dXNDb2RlIDwgNTAwO1xuXHRcdHRoaXMuaXNSZXRyeWFibGUgPSAhdGhpcy5pc0NsaWVudEVycm9yIHx8IHRoaXMuc3RhdHVzQ29kZSA9PT0gNDI5O1xuXHR9XG59XG4iXSwibmFtZXMiOlsiU3RhdHVzRXJyb3IiLCJFcnJvciIsInN0YXR1c0NvZGUiLCJzdGF0dXNNZXNzYWdlIiwiaXNDbGllbnRFcnJvciIsImlzUmV0cnlhYmxlIiwibWVzc2FnZSIsIm5hbWUiXSwibWFwcGluZ3MiOiJBQUFBOzs7Q0FHQyxHQUVELE9BQU8sTUFBTUEsb0JBQW9CQztJQUN6QkMsV0FBbUI7SUFDbkJDLGNBQXVCO0lBQ3ZCQyxjQUF1QjtJQUN2QkMsWUFBcUI7SUFFNUIsWUFBWUMsT0FBZSxFQUFFSixVQUFrQixFQUFFQyxhQUFzQixDQUFFO1FBQ3hFLEtBQUssQ0FBQ0c7UUFDTixJQUFJLENBQUNDLElBQUksR0FBRztRQUNaLElBQUksQ0FBQ0wsVUFBVSxHQUFHQTtRQUNsQixJQUFJLENBQUNDLGFBQWEsR0FBR0E7UUFDckIsSUFBSSxDQUFDQyxhQUFhLEdBQUcsT0FBTyxJQUFJLENBQUNGLFVBQVUsS0FBSyxZQUFZLElBQUksQ0FBQ0EsVUFBVSxJQUFJLE9BQU8sSUFBSSxDQUFDQSxVQUFVLEdBQUc7UUFDeEcsSUFBSSxDQUFDRyxXQUFXLEdBQUcsQ0FBQyxJQUFJLENBQUNELGFBQWEsSUFBSSxJQUFJLENBQUNGLFVBQVUsS0FBSztJQUMvRDtBQUNEIn0=
