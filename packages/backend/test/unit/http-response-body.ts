@@ -13,6 +13,7 @@ import { discardResponseBody, HttpRequestService } from '@/core/HttpRequestServi
 import { LoggerService } from '@/core/LoggerService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { genRsaKeyPair } from '@/misc/gen-key-pair.js';
+import type * as Redis from 'ioredis';
 import type { Config } from '@/config.js';
 import type { UserKeypairService } from '@/core/UserKeypairService.js';
 import type { MiMeta } from '@/models/Meta.js';
@@ -62,7 +63,8 @@ describe('HTTP response body lifecycle', () => {
 		server.listen(0, '127.0.0.1');
 		await once(server, 'listening');
 		url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-		service = new HttpRequestService(config);
+		// jiskey: HttpRequestService は DNS stale キャッシュ用に Redis を受け取る。テストでは null (永続化なし) で動かす
+		service = new HttpRequestService(config, null as unknown as Redis.Redis);
 		service.httpAgent.maxSockets = 1;
 	});
 
