@@ -165,10 +165,12 @@ async function respondToAsset(request: Request): Promise<Response> {
 }
 
 globalThis.addEventListener('fetch', ev => {
+	if (ev.request.method !== 'GET') return;
+
 	const url = new URL(ev.request.url);
 
-	// same-origin かつ GET の静的アセット (content-hash付き) → CacheFirst
-	if (ev.request.method === 'GET' && url.origin === globalThis.location.origin) {
+	// same-origin の静的アセット (content-hash付き) → CacheFirst
+	if (url.origin === globalThis.location.origin) {
 		if (url.pathname.startsWith('/vite/') || url.pathname.startsWith('/embed_vite/')) {
 			ev.respondWith(respondToAsset(ev.request));
 			return;
