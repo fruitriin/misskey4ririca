@@ -24,7 +24,8 @@ describe('HTTP response body lifecycle', () => {
 	const payload = { message: 'hello' };
 	const gzip = gzipSync(JSON.stringify(payload));
 	const largeGzip = gzipSync(Buffer.alloc(4 * 1024 * 1024, 97));
-	const config = { url: 'https://local.example', userAgent: 'Misskey test' } as Config;
+	// jiskey: keepAlive は outgoingHttpKeepAlive で切り替えるため、loadConfig のデフォルト (true) を明示する
+	const config = { url: 'https://local.example', userAgent: 'Misskey test', outgoingHttpKeepAlive: true } as Config;
 	const utilityService = new UtilityService(config, {} as MiMeta);
 	let keypair: Awaited<ReturnType<typeof genRsaKeyPair>>;
 	let service: HttpRequestService;
