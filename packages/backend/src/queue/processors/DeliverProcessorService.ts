@@ -14,7 +14,6 @@ import { ApRequestService } from '@/core/activitypub/ApRequestService.js';
 import { FederatedInstanceService } from '@/core/FederatedInstanceService.js';
 import { FetchInstanceMetadataService } from '@/core/FetchInstanceMetadataService.js';
 import { MemorySingleCache } from '@/misc/cache.js';
-import type { MiInstance } from '@/models/Instance.js';
 import InstanceChart from '@/core/chart/charts/instance.js';
 import ApRequestChart from '@/core/chart/charts/ap-request.js';
 import FederationChart from '@/core/chart/charts/federation.js';
@@ -72,7 +71,8 @@ type HostCircuitState = {
 @Injectable()
 export class DeliverProcessorService {
 	private logger: Logger;
-	private suspendedHostsCache: MemorySingleCache<MiInstance[]>;
+	private readonly suspendedHostsCache = new MemorySingleCache<Set<string>>(1000 * 60 * 60); // 1h
+	private suspendedHostsRefresh?: Promise<Set<string>>;
 	private latest: string | null;
 
 	// 接続不能なホストへの配送を一時的にfast-failさせるためのホスト単位のサーキットブレーカー
@@ -124,7 +124,6 @@ export class DeliverProcessorService {
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('deliver');
 		this.logger.info(`delivery timing profile: ${FAST ? 'fast (MISSKEY_FAST_DELIVERY_RETRY)' : 'production'} baseCooldown=${CIRCUIT_BASE_COOLDOWN}ms jitter=${CIRCUIT_DELAYED_JITTER}ms idleDrain=${IDLE_DRAIN_INTERVAL}ms gracePeriod=${DEGRADED_GRACE_PERIOD}ms promoteHost=${PROMOTE_HOST_DEBOUNCE}ms promoteGlobal=${PROMOTE_GLOBAL_DEBOUNCE}ms`);
-		this.suspendedHostsCache = new MemorySingleCache<MiInstance[]>(1000 * 60 * 60); // 1h
 
 		// 古くなったサーキットブレーカーのエントリを定期的に掃除する
 		setInterval(() => {
@@ -164,15 +163,20 @@ export class DeliverProcessorService {
 
 		// isSuspendedなら中断
 		let suspendedHosts = this.suspendedHostsCache.get();
-		if (suspendedHosts == null) {
-			suspendedHosts = await this.instancesRepository.find({
-				where: {
-					suspensionState: Not('none'),
-				},
+		if (suspendedHosts === undefined) {
+			// キャッシュ切れの際に並行するジョブがそれぞれDBへ問い合わせないよう、取得を1回にまとめる
+			this.suspendedHostsRefresh ??= this.suspendedHostsCache.fetch(async () => {
+				const instances = await this.instancesRepository.find({
+					where: { suspensionState: Not('none') },
+					select: { host: true },
+				});
+				return new Set(instances.map(instance => instance.host));
+			}).finally(() => {
+				this.suspendedHostsRefresh = undefined;
 			});
-			this.suspendedHostsCache.set(suspendedHosts);
+			suspendedHosts = await this.suspendedHostsRefresh;
 		}
-		if (suspendedHosts.map(x => x.host).includes(this.utilityService.toPuny(host))) {
+		if (suspendedHosts.has(this.utilityService.toPuny(host))) {
 			return 'skip (suspended)';
 		}
 
