@@ -88,6 +88,7 @@ import { miLocalStorage } from '@/local-storage.js';
 import MkNumber from '@/components/MkNumber.vue';
 import XActiveUsersChart from '@/components/MkVisitorDashboard.ActiveUsersChart.vue';
 import { openInstanceMenu } from '@/ui/_common_/common.js';
+import { openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 const kawaiiMode = miLocalStorage.getItem('kawaii') === 'true';
 const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
@@ -101,6 +102,7 @@ if (instance.clientOptions.showActivitiesForVisitor !== false) {
 }
 
 function signin() {
+	if (openRiricaLauncher()) return;
 	os.popup(XSigninDialog, {
 		autoSet: true,
 	}, {}, 'closed');
