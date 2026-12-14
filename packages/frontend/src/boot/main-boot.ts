@@ -96,6 +96,9 @@ export async function mainBoot() {
 	}
 
 	if ($i) {
+		// standalone（アプリの WebView など）: 配信元が受け取った共有を、今の画面の上の投稿ダイアログで開く
+		import('@/utility/standalone-share.js').then(m => m.openStandaloneShare());
+
 		store.loaded.then(async (loaded) => {
 			if (loaded && store.s.accountSetupWizard !== -1) {
 				await popup(defineAsyncComponent(() => import('@/components/MkUserSetupDialog.vue')), {}, {}, 'closed');
