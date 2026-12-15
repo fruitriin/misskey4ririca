@@ -81,6 +81,7 @@ import { useGlobalEvent } from '@/events.js';
 import { isSeparatorNeeded, getSeparatorInfo } from '@/utility/timeline-date-separate.js';
 import { retryWithFibonacciBackoff } from '@/utility/retry.js';
 import { Paginator, SECOND_FETCH_LIMIT } from '@/utility/paginator.js';
+import { isStandaloneServing } from '@/utility/ririca-bridge.js';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';
@@ -569,6 +570,13 @@ const connections = {
 	roleTimeline: null as Misskey.IChannelConnection<Misskey.Channels['roleTimeline']> | null,
 };
 
+// MissRirica のシェル（standalone 配信）では軽量通知（minimize）を使わない。
+// 軽量通知だとノート 1 件ごとに /notes/<id>.json を取りに行き、シェルはそれを CORS 回避のため
+// ネイティブ通信で取るので、カラムの多いデッキでは iOS のメインスレッドが詰まる。
+// minimize を送らなければサーバーが全文を流し、fulfillNoteData はそのまま使う（本家と同じ動き）。
+// undefined にして接続のパラメータから項目ごと外す
+const minimizeStream = isStandaloneServing ? undefined : true;
+
 function connectChannel() {
 	const dimension = props.dimension ?? prefer.r.dimension.value;
 
@@ -576,7 +584,7 @@ function connectChannel() {
 		if (props.antenna == null) return;
 		connections.antenna = stream.useChannel('antenna', {
 			antennaId: props.antenna,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.antenna.on('note', prepend);
 	} else if (props.src === 'home') {
@@ -584,7 +592,7 @@ function connectChannel() {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			dimension,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.main = stream.useChannel('main');
 		connections.homeTimeline.on('note', prepend);
@@ -594,7 +602,7 @@ function connectChannel() {
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
 			dimension,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.localTimeline.on('note', prepend);
 	} else if (props.src === 'media') {
@@ -603,7 +611,7 @@ function connectChannel() {
 			withReplies: props.withReplies,
 			withFiles: true,
 			dimension,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.hybridTimeline.on('note', prepend);
 	} else if (props.src === 'social') {
@@ -612,7 +620,7 @@ function connectChannel() {
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
 			dimension,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.hybridTimeline.on('note', prepend);
 	} else if (props.src === 'global') {
@@ -620,7 +628,7 @@ function connectChannel() {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			dimension,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.globalTimeline.on('note', prepend);
 	} else if (props.src === 'mentions') {
@@ -639,7 +647,7 @@ function connectChannel() {
 			withRenotes: props.withRenotes,
 			withFiles: props.onlyFiles ? true : undefined,
 			listId: props.list,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.userList.on('note', prepend);
 	} else if (props.src === 'channel') {
@@ -647,7 +655,7 @@ function connectChannel() {
 		connections.channel = stream.useChannel('channel', {
 			channelId: props.channel,
 			dimension,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.channel.on('note', prepend);
 	} else if (props.src === 'role') {
@@ -655,7 +663,7 @@ function connectChannel() {
 		connections.roleTimeline = stream.useChannel('roleTimeline', {
 			roleId: props.role,
 			dimension,
-			minimize: true,
+			minimize: minimizeStream,
 		});
 		connections.roleTimeline.on('note', prepend);
 	}
