@@ -13,6 +13,7 @@ import type * as SentryVue from '@sentry/vue';
 import type { RedisOptions as IoRedisRedisOptions } from 'ioredis';
 import type { RedisOptions as BullMqRedisOptions } from 'bullmq';
 import type { AccessLogConfiguration, LogFormat, LogLevelSetting } from './logging/types.js';
+import { parseBannedEmailLocalParts } from './misc/is-banned-email-local-part.js';
 
 type RedisOptionsRequiredFields = {
 	host: string;
@@ -170,6 +171,7 @@ export type Config = {
 	} | undefined;
 	proxy: string | undefined;
 	proxySmtp: string | undefined;
+	bannedEmailLocalParts: string[];
 	proxyBypassHosts: string[] | undefined;
 	allowedPrivateNetworks: string[] | undefined;
 	maxFileSize: number;
@@ -264,6 +266,17 @@ export const path = process.env.MISSKEY_CONFIG_YML
 		? resolve(configDir, 'test.yml')
 		: resolve(configDir, 'default.yml');
 
+/**
+ * Path of the optional email local-part ban list.
+ * If the file does not exist, nothing is banned.
+ */
+const bannedEmailLocalPartsPath = resolve(configDir, 'banned-email-local-parts.yml');
+
+function loadBannedEmailLocalParts(): string[] {
+	if (!fs.existsSync(bannedEmailLocalPartsPath)) return [];
+	return parseBannedEmailLocalParts(loadYaml(fs.readFileSync(bannedEmailLocalPartsPath, 'utf-8')));
+}
+
 export function loadConfig(): Config {
 	const meta = JSON.parse(fs.readFileSync(resolve(projectBuiltDir, 'meta.json'), 'utf-8'));
 
@@ -330,6 +343,7 @@ export function loadConfig(): Config {
 		id: config.id,
 		proxy: config.proxy,
 		proxySmtp: config.proxySmtp,
+		bannedEmailLocalParts: loadBannedEmailLocalParts(),
 		proxyBypassHosts: config.proxyBypassHosts,
 		allowedPrivateNetworks: config.allowedPrivateNetworks,
 		maxFileSize: config.maxFileSize ?? 262144000,
