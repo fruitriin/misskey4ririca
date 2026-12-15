@@ -10,6 +10,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { UtilityService } from '@/core/UtilityService.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
+import { isBannedEmailLocalPart } from '@/misc/is-banned-email-local-part.js';
 import type Logger from '@/logger.js';
 import type { MiMeta, UserProfilesRepository } from '@/models/_.js';
 import { LoggerService } from '@/core/LoggerService.js';
@@ -172,6 +173,13 @@ export class EmailService {
 			return {
 				available: false,
 				reason: 'format',
+			};
+		}
+
+		if (isBannedEmailLocalPart(emailAddress, this.config.bannedEmailLocalParts)) {
+			return {
+				available: false,
+				reason: 'banned',
 			};
 		}
 

@@ -416,6 +416,13 @@ proxyBypassHosts:
 #proxySmtp: socks4://127.0.0.1:1080 # use SOCKS4
 #proxySmtp: socks5://127.0.0.1:1080 # use SOCKS5
 
+# Email local-part ban list
+# Put a YAML list in .config/banned-email-local-parts.yml to reject signups
+# and email changes whose local part (before the last @) exactly matches
+# one of the entries (case-insensitive). Restart is required after editing.
+# Example contents of that file:
+#   - hello
+
 # Media Proxy
 # Reference Implementation: https://github.com/misskey-dev/media-proxy
 # * Deliver a common cache between instances
