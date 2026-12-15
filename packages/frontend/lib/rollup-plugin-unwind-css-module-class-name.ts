@@ -6,7 +6,7 @@
 import { walk } from 'oxc-walker';
 import type { Plugin } from 'vite';
 import type { ESTree } from 'rolldown/utils';
-import { RolldownMagicString } from 'rolldown';
+import MagicString from '../../frontend-builder/magic-string.js';
 
 function isFalsyIdentifier(identifier: Extract<ESTree.Node, { type: 'Identifier' }>): boolean {
 	return identifier.name === 'undefined' || identifier.name === 'NaN';
@@ -184,7 +184,13 @@ function isClassProperty(node: ESTree.Node | null): node is Extract<ESTree.Node,
 	return node?.type === 'Property' && getPropertyName(node.key, node.computed) === 'class';
 }
 
-export function unwindCssModuleClassName(ast: ESTree.Node, magicString: RolldownMagicString): void {
+// MissRirica: RolldownMagicString（テスト）と magic-string（renderChunk）のどちらでも受け取れるよう、使うメソッドだけで型を書く
+type MagicStringLike = {
+	overwrite(start: number, end: number, content: string): unknown;
+	remove(start: number, end: number): unknown;
+};
+
+export function unwindCssModuleClassName(ast: ESTree.Node, magicString: MagicStringLike): void {
 	walk(ast, {
 		enter(node: ESTree.Node, parent: ESTree.Node | null): void {
 			//#region
@@ -501,9 +507,16 @@ export default function pluginUnwindCssModuleClassName(): Plugin {
 		name: 'UnwindCssModuleClassName',
 		renderChunk(code, _chunk, _options, meta) {
 			const ast = ('ast' in meta ? meta.ast ?? this.parse(code) : this.parse(code)) as ESTree.Program;
-			const magicString = meta.magicString ?? new RolldownMagicString(code);
+			// MissRirica: rolldown 1.1.x に RolldownMagicString（meta.magicString）を返すと、
+			// チャンクのソースマップの解像度が大きく落ちて names も空になる（1.2.16 以降では落ちない）。
+			// JS の magic-string で編集し、コードと細かいマップを返す（出力するコードは同じ）。
+			const magicString = new MagicString(code);
 			unwindCssModuleClassName(ast, magicString);
-			return magicString;
+			if (!magicString.hasChanged()) return null;
+			return {
+				code: magicString.toString(),
+				map: magicString.generateMap({ hires: 'boundary' }),
+			};
 		},
 	};
 }

@@ -4,7 +4,7 @@
  */
 
 import { walk } from 'oxc-walker';
-import { RolldownMagicString } from 'rolldown';
+import MagicString from 'magic-string';
 import { assertType } from './utils.js';
 import type { ESTree } from 'rolldown/utils';
 import type { Plugin } from 'vite';
@@ -23,10 +23,13 @@ export function pluginRemoveUnrefI18n(
 	} = {}): Plugin {
 	return {
 		name: 'UnwindCssModuleClassName',
-		renderChunk(code, _chunk, _options, meta) {
+		renderChunk(code) {
 			if (!code.includes('unref(i18n)')) return null;
 			const ast = this.parse(code);
-			const magicString = meta.magicString ?? new RolldownMagicString(code);
+			// MissRirica: rolldown 1.1.x に RolldownMagicString（meta.magicString）を返すと、
+			// チャンクのソースマップの解像度が大きく落ちて names も空になる（1.2.16 以降では落ちない）。
+			// JS の magic-string で編集し、コードと細かいマップを返す（出力するコードは同じ）。
+			const magicString = new MagicString(code);
 			walk(ast, {
 				enter(node: ESTree.Node) {
 					if (node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'unref'
@@ -45,7 +48,11 @@ export function pluginRemoveUnrefI18n(
 				},
 			});
 
-			return magicString;
+			if (!magicString.hasChanged()) return null;
+			return {
+				code: magicString.toString(),
+				map: magicString.generateMap({ hires: 'boundary' }),
+			};
 		},
 	};
 }
