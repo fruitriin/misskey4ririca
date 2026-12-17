@@ -248,7 +248,9 @@ export function getConfig(): UserConfig {
 			outDir: __dirname + '/../../built/_frontend_vite_',
 			assetsDir: '.',
 			emptyOutDir: false,
-			sourcemap: true,
+			// FRONTEND_SOURCEMAP=hidden: emit .map files without the sourceMappingURL comment
+			// (for uploading to an error tracker; the maps are not meant to be served). Unset: unchanged.
+			sourcemap: process.env.FRONTEND_SOURCEMAP === 'hidden' ? 'hidden' : true,
 			reportCompressedSize: false,
 		},
 
