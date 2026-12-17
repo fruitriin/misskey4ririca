@@ -69,6 +69,7 @@ import { instance } from '@/instance.js';
 import MkNumber from '@/components/MkNumber.vue';
 import XActiveUsersChart from '@/components/MkVisitorDashboard.ActiveUsersChart.vue';
 import { openInstanceMenu } from '@/ui/_common_/common.js';
+import { openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
 
@@ -81,6 +82,7 @@ if (instance.clientOptions.showActivitiesForVisitor !== false) {
 }
 
 function signin() {
+	if (openRiricaLauncher()) return;
 	const { dispose } = os.popup(XSigninDialog, {
 		autoSet: true,
 	}, {
