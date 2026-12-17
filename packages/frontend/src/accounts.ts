@@ -16,6 +16,7 @@ import { unisonReload, reloadChannel } from '@/utility/unison-reload.js';
 import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { $i } from '@/i.js';
+import { isStandaloneServing, listRiricaAccounts, switchRiricaAccount, openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 type AccountWithToken = Misskey.entities.MeDetailed & { token: string };
 
@@ -285,6 +286,113 @@ export async function getAccountMenu(opts: {
 				},
 			};
 		}
+	}
+
+	const menuItems: MenuItem[] = [];
+
+	// MissRirica standalone: アカウントの台帳はシェル側が持つ（ririca/token-signin）。
+	// 切り替えはシェル台帳から行い、追加・管理はランチャへ委譲する。
+	// アカウント新規作成の導線はストア規約対応のため出さない
+	if (opts.withExtraOperation && isStandaloneServing) {
+		// アプリアイコン（シェルが配信する /ririca-icon.png）を MkAvatar で描くための最小限のユーザー形
+		const riricaIconUser = {
+			id: 'missririca',
+			username: 'missririca',
+			host: null,
+			name: 'MissRirica',
+			avatarUrl: '/ririca-icon.png',
+			avatarDecorations: [],
+			avatarBlurhash: null,
+		} as unknown as Misskey.entities.User;
+		menuItems.push({
+			type: 'link',
+			text: i18n.ts.profile,
+			to: `/@${$i.username}`,
+			avatar: $i,
+		}, {
+			type: 'button',
+			avatar: riricaIconUser,
+			// シェル（ランチャ）へ戻る明示導線。standalone 専用ブロックのため
+			// アプリの呼称（Riricaメニュー）を直書きしている
+			text: 'Riricaメニューへ戻る',
+			action: () => {
+				openRiricaLauncher();
+			},
+		}, {
+			type: 'divider',
+		});
+		const MkInstanceTicker = defineAsyncComponent(() => import('@/components/MkInstanceTicker.vue'));
+		const shellAccounts = listRiricaAccounts() ?? [];
+		const currentInstanceUrl = shellAccounts.find(x => x.active)?.instanceUrl ?? null;
+		// サーバーごとにグルーピングし、ノートのサーバー情報表示（MkInstanceTicker）を
+		// ヘッダーとして置く。並び順はシェルの台帳の順で固定する（接続中のサーバーで
+		// 入れ替えると、切り替えるたびに位置が変わって押し間違えるため。並べ替えは
+		// シェルのランチャで行う）
+		const byInstance = new Map<string, typeof shellAccounts>();
+		for (const shellAccount of shellAccounts) {
+			const group = byInstance.get(shellAccount.instanceUrl) ?? [];
+			group.push(shellAccount);
+			byInstance.set(shellAccount.instanceUrl, group);
+		}
+		const instanceUrls = [...byInstance.keys()];
+		for (const instanceUrl of instanceUrls) {
+			const instanceHost = new URL(instanceUrl).host;
+			const groupAccounts = byInstance.get(instanceUrl) ?? [];
+			// シェルが保存したサーバー情報（名前・アイコン・テーマ色）があればそれで描画する。
+			// 無い（そのサーバーでまだブートしていない・旧シェル）場合は favicon 推測に退避
+			const savedMeta = groupAccounts.find(x => x.instanceIconUrl != null || x.instanceName != null || x.instanceThemeColor != null);
+			// メニューの他項目と左端を揃える（端に密着しすぎるため 8px の余白を足す）
+			const tickerStyle = 'margin: 0 8px; border-radius: 4px;';
+			menuItems.push({
+				type: 'component',
+				component: MkInstanceTicker,
+				props: instanceUrl === currentInstanceUrl
+					// 接続中のサーバーはローカルインスタンスの情報（名前・テーマ色・アイコン）で描画される
+					? { host: null, style: tickerStyle }
+					: {
+						host: instanceHost,
+						instance: {
+							name: savedMeta?.instanceName ?? instanceHost,
+							faviconUrl: savedMeta?.instanceIconUrl ?? `${instanceUrl}/favicon.ico`,
+							themeColor: savedMeta?.instanceThemeColor ?? null,
+						},
+						style: tickerStyle,
+					},
+			});
+			for (const shellAccount of groupAccounts) {
+				// MkAvatar が要求する最小限のユーザー形（台帳が持つのはアバター URL まで）
+				const avatarUser = {
+					id: shellAccount.id,
+					username: shellAccount.username,
+					host: instanceHost,
+					name: shellAccount.name,
+					avatarUrl: shellAccount.avatarUrl,
+					avatarDecorations: [],
+					avatarBlurhash: null,
+				} as unknown as Misskey.entities.User;
+				menuItems.push({
+					type: 'button',
+					avatar: avatarUser,
+					// standalone 専用ブロックのため日本語直書き（「Riricaメニューへ戻る」と同じ扱い）
+					text: (shellAccount.name ? `${shellAccount.name} (@${shellAccount.username})` : `@${shellAccount.username}`)
+						+ (shellAccount.active ? '（使用中）' : ''),
+					action: () => {
+						if (!shellAccount.active) switchRiricaAccount(shellAccount.id);
+					},
+				});
+			}
+		}
+		menuItems.push({
+			type: 'divider',
+		}, {
+			type: 'button',
+			icon: 'ti ti-plus',
+			text: i18n.ts.addAccount,
+			action: () => {
+				openRiricaLauncher();
+			},
+		});
+		return menuItems;
 	}
 
 	const accountItems = (await getAccounts())
