@@ -14,6 +14,7 @@ import * as os from '@/os.js';
 import { i18n } from '@/i18n.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 import { donateCherryPick } from '@/utility/donate-cherrypick.js';
+import { isStandaloneServing } from '@/utility/ririca-bridge.js';
 
 export const navbarItemDef = reactive({
 	notifications: {
@@ -223,6 +224,8 @@ export const navbarItemDef = reactive({
 		// title: i18n.tsx.supportThisInstance({ name: instance.name ?? host }),
 		title: i18n.tsx.supportThisInstance({ name: 'CherryPick' }),
 		icon: 'ti ti-pig-money',
+		// ririca: standalone（MissRirica シェル）配信では寄付の導線を出さない（ストア規約対応）
+		show: computed(() => !isStandaloneServing),
 		action: (ev) => donateCherryPick(ev),
 	},
 	cacheClear: {

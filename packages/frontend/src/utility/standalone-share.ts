@@ -8,7 +8,7 @@
 // シェルは window.__ririca.takePendingShare() で共有の内容（URLSearchParams の文字列。text / url / title / fileIds）を
 // 一度だけ渡す。シェル側に口が無ければ何もしない（シェルは従来どおり /share へ遷移する）
 
-import type * as Misskey from 'misskey-js';
+import type * as Misskey from 'cherrypick-js';
 import { url as instanceUrl } from '@@/js/config.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
