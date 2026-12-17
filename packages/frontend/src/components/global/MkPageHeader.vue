@@ -6,7 +6,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <template>
 <div v-if="show" ref="el" :class="[$style.root]">
 	<div :class="[$style.upper, { [$style.slim]: narrow, [$style.thin]: thin_ }]">
-		<div v-if="!thin_ && narrow && props.displayMyAvatar && $i" class="_button" @click="openAccountMenu">
+		<div v-if="!thin_ && narrow && props.displayMyAvatar && $i" class="_button" :class="$style.myAvatarButton" @click="openAccountMenu">
+			<MkStandaloneServerIcon :class="$style.serverIcon"/>
 			<MkAvatar :class="$style.avatar" :user="$i"/>
 		</div>
 		<div v-else-if="!thin_ && narrow && !hideTitle" :class="$style.buttons"></div>
@@ -61,6 +62,7 @@ export type PageHeaderProps = {
 import { onMounted, onUnmounted, ref, inject, useTemplateRef, computed } from 'vue';
 import { scrollToTop } from '@@/js/scroll.js';
 import XTabs from './MkPageHeader.tabs.vue';
+import MkStandaloneServerIcon from '@/components/MkStandaloneServerIcon.vue';
 import { getAccountMenu } from '@/accounts.js';
 import { $i } from '@/i.js';
 import { DI } from '@/di.js';
@@ -203,6 +205,17 @@ onUnmounted(() => {
 	&:empty {
 		width: var(--height);
 	}
+}
+
+/* standalone ではサーバーのアイコンとアバターが並ぶので、折り返さずに横に並べる */
+.myAvatarButton {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
+}
+
+.serverIcon {
+	margin-left: 8px;
 }
 
 .avatar {
