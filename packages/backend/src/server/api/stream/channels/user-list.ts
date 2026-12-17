@@ -126,6 +126,7 @@ export class UserListChannel extends Channel {
 
 	@bindThis
 	private async onNote(note: Packed<'Note'>) {
+		if (note.anonymouslySendToUserId || note.anonymousChannelUsername) return;
 		const isMe = this.user!.id === note.userId;
 
 		// チャンネル投稿は無視する
@@ -145,6 +146,8 @@ export class UserListChannel extends Channel {
 				if (!this.membershipsMap[note.userId]?.withReplies) return;
 				if (!this.isNoteVisibleForMe(reply)) return;
 			}
+		} else if (note.replyId != null) {
+			if (!this.membershipsMap[note.userId]?.withReplies && !isMe) return;
 		}
 
 		if (isRenotePacked(note) && !isQuotePacked(note) && !this.withRenotes) return;

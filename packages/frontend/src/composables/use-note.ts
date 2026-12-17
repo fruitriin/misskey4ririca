@@ -56,7 +56,7 @@ export interface UseNoteElements {
 }
 
 export interface UseNoteOptions {
-	inTimeline?: boolean;
+	inTimeline?: ExtractInjectedType<typeof DIType['inTimeline']>;
 	tl_withSensitive?: Ref<boolean>;
 	inChannel?: ExtractInjectedType<typeof DIType['inChannel']>;
 	currentClip?: Ref<Misskey.entities.Clip | null> | null;
@@ -99,7 +99,7 @@ export function useNote(
 	els: UseNoteElements = {},
 	options: UseNoteOptions = {},
 ) {
-	const inTimeline = options.inTimeline ?? false;
+	const inTimeline = options.inTimeline ?? null;
 	const tl_withSensitive = options.tl_withSensitive ?? ref(true);
 	const inChannel = options.inChannel ?? null;
 	const currentClip = options.currentClip ?? null;
@@ -114,7 +114,10 @@ export function useNote(
 		let result: Misskey.entities.Note | null = deepClone(rawNote);
 		for (const interruptor of noteViewInterruptors) {
 			try {
-				result = interruptor.handler(result!) as Misskey.entities.Note | null;
+				// @ts-expect-error
+				let { inTimeline, inChannel, promoted, ...input } = result;
+				// @ts-expect-error
+				result = { ...interruptor.handler({ ...input, inTimeline: inTimeline?.value, inChannel: inChannel?.value }), promoted };
 
 				// nullになった場合（非表示）はこれ以上やることがないのでループを抜ける
 				if (result == null) {
@@ -127,7 +130,9 @@ export function useNote(
 		if (result == null) {
 			hideByPlugin = true;
 		} else {
-			rawNote = result;
+			// @ts-expect-error
+			let { inTimeline, inChannel, ...input } = result;
+			rawNote = input;
 		}
 	}
 
@@ -143,14 +148,14 @@ export function useNote(
 	});
 
 	// 各種フラグ状態
-	const showContent = ref(false);
+	const showContent = ref(appearNote.cw != null && prefer.s.autoOpenCws.some((word) => appearNote.cw!.includes(word)));
 	const isDeleted = ref(false);
 	const translating = ref(false);
 	const translation = ref<Misskey.entities.NotesTranslateResponse | null>(null);
 
 	// ミュート判定
 	// mutedはミュート解除の操作で書き換わるのでrefだが、hardMutedは解除できないのでリアクティブにしない
-	const muted = ref($i ? checkNoteWordMute(appearNote, $i, $i.mutedWords) || checkBuiltinSoftMute(appearNote, inTimeline && !tl_withSensitive.value) : false);
+	const muted = ref($i ? checkNoteWordMute(appearNote, $i, $i.mutedWords) || checkBuiltinSoftMute(appearNote, !!inTimeline && !tl_withSensitive.value) : false);
 	const hardMuted = props.withHardMute && $i ? checkNoteWordMute(appearNote, $i, $i.hardMutedWords) : false;
 
 	// 導出値
@@ -162,7 +167,7 @@ export function useNote(
 	const collapsed = ref(appearNote.cw == null && isLong);
 	const canRenote = ['public', 'home'].includes(appearNote.visibility) || (appearNote.visibility === 'followers' && appearNote.userId === $i?.id);
 	const showTicker = (prefer.s.instanceTicker === 'always') || (prefer.s.instanceTicker === 'remote' && appearNote.user.instance);
-	const renoteCollapsed = ref(prefer.s.collapseRenotes && isRenote && (($i && ($i.id === rawNote.userId || $i.id === appearNote.userId)) || ($appearNote.myReaction != null)));
+	const renoteCollapsed = ref(prefer.s.collapseRenotes && (isRenote || (rawNote as any).promoted) && (($i && ($i.id === rawNote.userId || $i.id === appearNote.userId)) || ($appearNote.myReaction != null)));
 
 	const pleaseLoginContext: OpenOnRemoteOptions = {
 		type: 'lookup',
@@ -225,7 +230,7 @@ export function useNote(
 		if (!isLoggedIn) return;
 		showMovedDialog();
 		if (els.renoteButton == null) return;
-		const { menu } = getRenoteMenu({
+		const { menu } = await getRenoteMenu({
 			note: rawNote,
 			renoteButton: els.renoteButton,
 			mock: props.mock,
@@ -250,6 +255,14 @@ export function useNote(
 		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext });
 		if (!isLoggedIn) return;
 		showMovedDialog();
+		if (appearNote.anonymousChannelUsername) {
+			const { canceled } = await os.confirm({
+				type: 'warning',
+				title: i18n.ts.reactionsAreNotAnonymized,
+				text: i18n.ts.areYouSure,
+			});
+			if (canceled) return;
+		}
 
 		if (appearNote.reactionAcceptance === 'likeOnly') {
 			sound.playMisskeySfx('reaction');
@@ -302,6 +315,14 @@ export function useNote(
 		const isLoggedIn = await pleaseLogin({ openOnRemote: pleaseLoginContext });
 		if (!isLoggedIn) return;
 		showMovedDialog();
+		if (appearNote.anonymousChannelUsername) {
+			const { canceled } = await os.confirm({
+				type: 'warning',
+				title: i18n.ts.reactionsAreNotAnonymized,
+				text: i18n.ts.areYouSure,
+			});
+			if (canceled) return;
+		}
 		sound.playMisskeySfx('reaction');
 		misskeyApi('notes/reactions/create', {
 			noteId: appearNote.id,
@@ -413,7 +434,7 @@ export function useNote(
 			os.popupMenu(menuItems, els.renoteTime?.value);
 		} else {
 			menuItems.push(getAbuseNoteMenu(rawNote, i18n.ts.reportAbuseRenote));
-			if ($i?.isModerator || $i?.isAdmin) {
+			if (rawNote.anonymouslySendToUser || rawNote.anonymousChannelUsername || $i?.isModerator || $i?.isAdmin) {
 				menuItems.push(getUnrenote());
 			}
 

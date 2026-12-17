@@ -44,6 +44,11 @@ export interface BroadcastTypes {
 	announcementCreated: {
 		announcement: Packed<'Announcement'>;
 	};
+	expressionPackPending: {
+		packId: string;
+		versionId: string;
+		userId: string | null;
+	};
 }
 
 export interface MainEventTypes {
@@ -72,6 +77,7 @@ export interface MainEventTypes {
 	unreadAntenna: MiAntenna;
 	newChatMessage: Packed<'ChatMessage'>;
 	readAllAnnouncements: undefined;
+	readAllExpressionPacks: undefined;
 	myTokenRegenerated: undefined;
 	signin: {
 		id: MiSignin['id'];
@@ -213,6 +219,33 @@ export interface ReversiGameEventTypes {
 		userId: MiUser['id'];
 	};
 }
+
+export interface JobEventTypes {
+	jobProgress: {
+		id: string;
+		name: string;
+		state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+		progress: number | null;
+		timestamp: number;
+		completedAt: number | null;
+	};
+	jobCompleted: {
+		id: string;
+		name: string;
+		state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+		progress: number | null;
+		timestamp: number;
+		completedAt: number | null;
+	};
+	jobFailed: {
+		id: string;
+		name: string;
+		state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+		progress: number | null;
+		timestamp: number;
+		completedAt: number | null;
+	};
+}
 //#endregion
 
 // 辞書(interface or type)から{ type, body }ユニオンを定義
@@ -316,6 +349,10 @@ export type GlobalEvents = {
 		name: `adminStream:${MiUser['id']}`;
 		payload: EventTypesToEventPayload<AdminEventTypes>;
 	};
+	circulation: {
+		name: 'circulationStream';
+		payload: Serialized<Packed<'Note'>>;
+	};
 	notes: {
 		name: 'notesStream';
 		payload: Serialized<Packed<'Note'>>;
@@ -335,6 +372,10 @@ export type GlobalEvents = {
 	reversiGame: {
 		name: `reversiGameStream:${MiReversiGame['id']}`;
 		payload: EventTypesToEventPayload<ReversiGameEventTypes>;
+	};
+	job: {
+		name: `jobStream:${MiUser['id']}`;
+		payload: EventTypesToEventPayload<JobEventTypes>;
 	};
 };
 
@@ -425,6 +466,11 @@ export class GlobalEventService {
 	}
 
 	@bindThis
+	public publishCirculationStream(note: Packed<'Note'>): void {
+		this.publish('circulationStream', null, note);
+	}
+
+	@bindThis
 	public publishNotesStream(note: Packed<'Note'>): void {
 		this.publish('notesStream', null, note);
 	}
@@ -452,5 +498,10 @@ export class GlobalEventService {
 	@bindThis
 	public publishReversiGameStream<K extends keyof ReversiGameEventTypes>(gameId: MiReversiGame['id'], type: K, value?: ReversiGameEventTypes[K]): void {
 		this.publish(`reversiGameStream:${gameId}`, type, typeof value === 'undefined' ? null : value);
+	}
+
+	@bindThis
+	public publishJobStream<K extends keyof JobEventTypes>(userId: MiUser['id'], type: K, value?: JobEventTypes[K]): void {
+		this.publish(`jobStream:${userId}`, type, typeof value === 'undefined' ? null : value);
 	}
 }

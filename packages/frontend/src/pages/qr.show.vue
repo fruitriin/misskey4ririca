@@ -67,7 +67,7 @@ const qrSvg = computed(() => {
 		color: tinycolor(`hsl(${qrHsl.value.h}, 100, 18)`).toRgbString(),
 		background: tinycolor(`hsl(${qrHsl.value.h}, 100, 97)`).toRgbString(),
 		logo: {
-			imageUrl: instance.iconUrl ? getStaticImageUrl(instance.iconUrl) : `${url}/favicon.ico`,
+			imageUrl: instance.iconUrl ? getStaticImageUrl(instance.iconUrl) : `${url}/favicon.png`,
 			size: 0.25,
 			margin: 16,
 		},

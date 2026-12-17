@@ -4,6 +4,7 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import * as Redis from 'ioredis';
 import {
 	generateAuthenticationOptions,
@@ -23,6 +24,7 @@ import type {
 	PublicKeyCredentialCreationOptionsJSON,
 	PublicKeyCredentialRequestOptionsJSON,
 	RegistrationResponseJSON,
+	UserVerificationRequirement,
 } from '@simplewebauthn/server';
 
 @Injectable()
@@ -53,7 +55,7 @@ export class WebAuthnService {
 	}
 
 	@bindThis
-	public async initiateRegistration(userId: MiUser['id'], userName: string, userDisplayName?: string): Promise<PublicKeyCredentialCreationOptionsJSON> {
+	public async initiateRegistration(userId: MiUser['id'], userName: string, userDisplayName?: string, conditionalCreateState?: string): Promise<PublicKeyCredentialCreationOptionsJSON> {
 		const relyingParty = this.getRelyingParty();
 		const keys = await this.userSecurityKeysRepository.findBy({
 			userId: userId,
@@ -76,6 +78,10 @@ export class WebAuthnService {
 		});
 
 		await this.redisClient.setex(`webauthn:registrationChallenge:${userId}`, 90, registrationOptions.challenge);
+
+		if (conditionalCreateState) {
+			await this.redisClient.setex(`webauthn:conditionalCreateState:${userId}:${conditionalCreateState}`, 90, '1');
+		}
 
 		return registrationOptions;
 	}
@@ -109,7 +115,7 @@ export class WebAuthnService {
 				expectedChallenge: challenge,
 				expectedOrigin: relyingParty.origin,
 				expectedRPID: relyingParty.rpId,
-				requireUserVerification: true,
+				requireUserVerification: false,
 			});
 		} catch (error) {
 			console.error(error);
@@ -138,7 +144,7 @@ export class WebAuthnService {
 	}
 
 	@bindThis
-	public async initiateAuthentication(userId: MiUser['id']): Promise<PublicKeyCredentialRequestOptionsJSON> {
+	public async initiateAuthentication(userId: MiUser['id'], userVerification?: UserVerificationRequirement): Promise<PublicKeyCredentialRequestOptionsJSON> {
 		const relyingParty = this.getRelyingParty();
 		const keys = await this.userSecurityKeysRepository.findBy({
 			userId: userId,
@@ -152,9 +158,10 @@ export class WebAuthnService {
 			rpID: relyingParty.rpId,
 			allowCredentials: keys.map(key => (<{ id: string; transports?: string[]; }>{
 				id: key.id,
+				type: 'public-key',
 				transports: key.transports ?? undefined,
 			})),
-			userVerification: 'preferred',
+			userVerification,
 		});
 
 		await this.redisClient.setex(`webauthn:authenticationChallenge:${userId}`, 90, authenticationOptions.challenge);
@@ -186,7 +193,7 @@ export class WebAuthnService {
 	 * @returns If the challenge is successful, return the user ID. Otherwise, return null.
 	 */
 	@bindThis
-	public async verifySignInWithPasskeyAuthentication(context: string, response: AuthenticationResponseJSON): Promise<MiUser['id'] | null> {
+	public async verifySignInWithPasskeyAuthentication(context: string, response: AuthenticationResponseJSON): Promise<{ userId: MiUser['id'] | null, finished: boolean }> {
 		const challenge = await this.redisClient.getdel(`webauthn:passkeyChallenge:${context}`);
 
 		if (!challenge) {
@@ -216,7 +223,7 @@ export class WebAuthnService {
 					counter: key.counter,
 					transports: key.transports ?? undefined,
 				},
-				requireUserVerification: true,
+				requireUserVerification: false,
 			});
 		} catch (error) {
 			throw new IdentifiableError('b18c89a7-5b5e-4cec-bb5b-0419f332d430', `verification failed: ${error}`);
@@ -225,7 +232,12 @@ export class WebAuthnService {
 		const { verified, authenticationInfo } = verification;
 
 		if (!verified) {
-			return null;
+			return { userId: null, finished: false };
+		}
+
+		if (!authenticationInfo.userVerified) {
+			await this.redisClient.setex(`webauthn:authenticationChallenge:${key.userId}`, 90, challenge);
+			return { userId: key.userId, finished: false };
 		}
 
 		await this.userSecurityKeysRepository.update({
@@ -237,12 +249,27 @@ export class WebAuthnService {
 			credentialBackedUp: authenticationInfo.credentialBackedUp,
 		});
 
-		return key.userId;
+		return { userId: key.userId, finished: true };
 	}
 
 	@bindThis
-	public async verifyAuthentication(userId: MiUser['id'], response: AuthenticationResponseJSON): Promise<boolean> {
-		const challenge = await this.redisClient.getdel(`webauthn:authenticationChallenge:${userId}`);
+	public async initiateAnonymousAuthentication(): Promise<[string, PublicKeyCredentialRequestOptionsJSON]> {
+		const relyingParty = await this.getRelyingParty();
+		const authenticationOptions = await generateAuthenticationOptions({
+			rpID: relyingParty.rpId,
+			allowCredentials: [],
+			userVerification: 'preferred',
+		});
+		const id = randomUUID();
+
+		await this.redisClient.setex(`webauthn:authenticationChallenge:_${id}`, 300, authenticationOptions.challenge);
+
+		return [id, authenticationOptions];
+	}
+
+	@bindThis
+	public async verifyAuthentication(response: AuthenticationResponseJSON, userId?: MiUser['id'], handle?: string): Promise<[userId: MiUser['id'], uv: boolean] | null> {
+		const challenge = await this.redisClient.getdel(`webauthn:authenticationChallenge:${handle ? `_${handle}` : userId}`);
 
 		if (!challenge) {
 			throw new IdentifiableError('2d16e51c-007b-4edd-afd2-f7dd02c947f6', 'challenge not found');
@@ -250,7 +277,7 @@ export class WebAuthnService {
 
 		const key = await this.userSecurityKeysRepository.findOneBy({
 			id: response.id,
-			userId: userId,
+			userId,
 		});
 
 		if (!key) {
@@ -273,7 +300,7 @@ export class WebAuthnService {
 				const cborPubKey = Buffer.from(isoCBOR.encode(cborMap)).toString('base64url');
 				await this.userSecurityKeysRepository.update({
 					id: response.id,
-					userId: userId,
+					userId: key.userId,
 				}, {
 					publicKey: cborPubKey,
 				});
@@ -296,7 +323,7 @@ export class WebAuthnService {
 					counter: key.counter,
 					transports: key.transports ?? undefined,
 				},
-				requireUserVerification: true,
+				requireUserVerification: false,
 			});
 		} catch (error) {
 			console.error(error);
@@ -306,12 +333,12 @@ export class WebAuthnService {
 		const { verified, authenticationInfo } = verification;
 
 		if (!verified) {
-			return false;
+			return null;
 		}
 
 		await this.userSecurityKeysRepository.update({
 			id: response.id,
-			userId: userId,
+			userId: key.userId,
 		}, {
 			lastUsed: new Date(),
 			counter: authenticationInfo.newCounter,
@@ -319,6 +346,6 @@ export class WebAuthnService {
 			credentialBackedUp: authenticationInfo.credentialBackedUp,
 		});
 
-		return verified;
+		return [key.userId, authenticationInfo.userVerified];
 	}
 }

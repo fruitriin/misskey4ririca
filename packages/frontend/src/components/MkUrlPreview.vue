@@ -45,7 +45,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 <div v-else>
 	<component :is="self ? 'MkA' : 'a'" :class="[$style.link, { [$style.compact]: compact }]" :[attr]="maybeRelativeUrl" rel="nofollow noopener" :target="target" :title="url">
-		<div v-if="thumbnail && !sensitive" :class="$style.thumbnail" :style="prefer.s.dataSaver.urlPreviewThumbnail ? '' : { backgroundImage: `url('${thumbnail}')` }">
+		<img v-if="thumbnailOriginal" :class="$style.thumbnailOriginal" :src="thumbnailOriginal"/>
+		<div v-if="thumbnail" :class="$style.thumbnail" :style="{ backgroundImage: `url('${thumbnail}')` }">
 		</div>
 		<article :class="$style.body">
 			<header :class="$style.header">
@@ -115,14 +116,17 @@ const self = maybeRelativeUrl !== props.url;
 const attr = self ? 'to' : 'href';
 const target = self ? null : '_blank';
 const fetching = ref(true);
-const summalyResult = ref<SummalyResult | null>(null);
-const title = computed(() => summalyResult.value?.title ?? null);
-const description = computed(() => summalyResult.value?.description ?? null);
-const thumbnail = computed(() => summalyResult.value?.thumbnail ?? null);
-const icon = computed(() => summalyResult.value?.icon ?? null);
-const sitename = computed(() => summalyResult.value?.sitename ?? null);
-const sensitive = computed(() => summalyResult.value?.sensitive ?? false);
-const player = computed(() => summalyResult.value?.player ?? { url: null, width: null, height: null });
+const title = ref<string | null>(null);
+const description = ref<string | null>(null);
+const thumbnail = ref<string | null>(null);
+const thumbnailOriginal = ref<string | null>(null);
+const icon = ref<string | null>(null);
+const sitename = ref<string | null>(null);
+const player = ref({
+	url: null,
+	width: null,
+	height: null,
+} as SummalyResult['player']);
 const playerEnabled = ref(false); // 初期値はsummaly取り終わったあとに設定
 const tweetId = ref<string | null>(null);
 const tweetExpanded = ref(false); // 初期値はsummaly取り終わったあとに設定
@@ -183,12 +187,27 @@ window.fetch(`/url?url=${encodeURIComponent(requestUrl.href)}&lang=${versatileLa
 		fetching.value = false;
 		unknownUrl.value = false;
 
-		summalyResult.value = info;
+		title.value = info.title;
+		description.value = info.description;
+		icon.value = info.icon;
+		sitename.value = info.sitename;
+		player.value = info.player;
 
 		if (!info.sensitive) {
 			autoExpandTweet();
 			if (!isDeactivated) {
 				playerEnabled.value = (props.showActions && prefer.s.expandUrlPreviewAutomatically);
+			}
+		}
+
+		if (info.sensitive !== true && info.thumbnail != null) {
+			const isLarge = (info as { large?: boolean }).large === true;
+			if (!prefer.s.dataSaver.urlPreviewThumbnail && isLarge) {
+				const thumbnailUrl = new URL(info.thumbnail);
+				thumbnailUrl.searchParams.delete('preview');
+				thumbnailOriginal.value = thumbnailUrl.href;
+			} else {
+				thumbnail.value = info.thumbnail;
 			}
 		}
 	});
@@ -212,10 +231,11 @@ function adjustTweetHeight(message: MessageEvent) {
 }
 
 function openPlayer(): void {
-	if (!summalyResult.value) return;
-
 	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkYouTubePlayer.vue')), {
-		urlOrSummalyResult: summalyResult.value,
+		urlOrSummalyResult: {
+			title: title.value,
+			player: player.value,
+		} as SummalyResult,
 	}, {
 		closed: () => {
 			dispose();
@@ -306,6 +326,10 @@ onUnmounted(() => {
 		left: 100px;
 		width: calc(100% - 100px);
 	}
+}
+
+.thumbnailOriginal {
+	width: 100%;
 }
 
 .body {

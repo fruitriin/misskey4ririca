@@ -22,7 +22,7 @@ async function loadConfig() {
 
 async function build() {
 	await Promise.all([
-		loadConfig().then(config => config?.publishTarballInsteadOfProvideRepositoryUrl && buildTarball()),
+		buildTarball(),
 	]);
 }
 

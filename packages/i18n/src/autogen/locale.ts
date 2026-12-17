@@ -93,6 +93,22 @@ export interface Locale extends ILocale {
      */
     "renotedBy": ParameterizedString<"user">;
     /**
+     * {user}が{channel}にリノート
+     */
+    "renotedByChannel": ParameterizedString<"user" | "channel">;
+    /**
+     * {user}宛のパブリックレター
+     */
+    "anonymouslySendToUser": ParameterizedString<"user">;
+    /**
+     * サーキュレーション
+     */
+    "circulation": string;
+    /**
+     * {user}によるプロモート
+     */
+    "promotedBecauseOf": ParameterizedString<"user">;
+    /**
      * ノートはありません
      */
     "noNotes": string;
@@ -509,6 +525,14 @@ export interface Locale extends ILocale {
      */
     "renoteToOtherChannel": string;
     /**
+     * チャンネルにリノート
+     */
+    "toChannelRenote": string;
+    /**
+     * チャンネルに引用
+     */
+    "toChannelQuote": string;
+    /**
      * ピン留めされたノート
      */
     "pinnedNote": string;
@@ -572,6 +596,14 @@ export interface Locale extends ILocale {
      * 公開範囲を記憶する
      */
     "rememberNoteVisibility": string;
+    /**
+     * 公開範囲ダイアルを表示
+     */
+    "showNoteVisibilityDial": string;
+    /**
+     * チャンネルページでは現在のチャンネルに投稿
+     */
+    "postFormOnChannelShouldPostToChannel": string;
     /**
      * 添付取り消し
      */
@@ -913,6 +945,10 @@ export interface Locale extends ILocale {
      */
     "version": string;
     /**
+     * 新しい版を作成
+     */
+    "newVersion": string;
+    /**
      * メタデータ
      */
     "metadata": string;
@@ -1044,6 +1080,22 @@ export interface Locale extends ILocale {
      * プレビュー
      */
     "preview": string;
+    /**
+     * 実行中
+     */
+    "running": string;
+    /**
+     * 完了
+     */
+    "completed": string;
+    /**
+     * 失敗
+     */
+    "failed": string;
+    /**
+     * 待機中
+     */
+    "waiting": string;
     /**
      * デフォルト
      */
@@ -1541,6 +1593,10 @@ export interface Locale extends ILocale {
      */
     "today": string;
     /**
+     * 指定期間
+     */
+    "specified": string;
+    /**
      * {day}日
      */
     "dayX": ParameterizedString<"day">;
@@ -1552,6 +1608,26 @@ export interface Locale extends ILocale {
      * {year}年
      */
     "yearX": ParameterizedString<"year">;
+    /**
+     * 日次
+     */
+    "daily": string;
+    /**
+     * 週次
+     */
+    "weekly": string;
+    /**
+     * 月次
+     */
+    "monthly": string;
+    /**
+     * 年次
+     */
+    "yearly": string;
+    /**
+     * 手動
+     */
+    "manual": string;
     /**
      * ページ
      */
@@ -2352,6 +2428,14 @@ export interface Locale extends ILocale {
      * フォローする際、デフォルトで返信をTLに含むようにする
      */
     "withRepliesByDefaultForNewlyFollowed": string;
+    /**
+     * 開いているチャンネルに投稿する
+     */
+    "postToTheChannelYouHaveOpen": string;
+    /**
+     * 自動的に開くCW
+     */
+    "autoOpenCWs": string;
     /**
      * 新しいノートがあります
      */
@@ -3605,6 +3689,14 @@ export interface Locale extends ILocale {
      */
     "emailNotConfiguredWarning": string;
     /**
+     * セキュリティキー・パスキーの設定がされていません。このメッセージが表示されている場合、おそらくあなたが今使っているデバイスはパスキーとして使用できます。
+     */
+    "passkeyNotConfiguredWarning": string;
+    /**
+     * 二要素認証の設定がされていません。
+     */
+    "twoFactorNotConfiguredWarning": string;
+    /**
      * 比率
      */
     "ratio": string;
@@ -3628,6 +3720,14 @@ export interface Locale extends ILocale {
      * アイコンを四角形で表示
      */
     "squareAvatars": string;
+    /**
+     * ローカルの近隣ノート
+     */
+    "localNeighborNotes": string;
+    /**
+     * グローバルの近隣ノート
+     */
+    "globalNeighborNotes": string;
     /**
      * 送信
      */
@@ -3976,6 +4076,14 @@ export interface Locale extends ILocale {
      * システムにより自動で作成・管理されているアカウントです。
      */
     "isSystemAccount": string;
+    /**
+     * パブリックレター
+     */
+    "publicLetter": string;
+    /**
+     * リアクションは匿名化されません
+     */
+    "reactionsAreNotAnonymized": string;
     /**
      * この操作を行うには {x} と入力してください
      */
@@ -4329,6 +4437,10 @@ export interface Locale extends ILocale {
      */
     "thisPostMayBeAnnoyingHome": string;
     /**
+     * 連合して投稿
+     */
+    "thisPostMayBeAnnoyingFederate": string;
+    /**
      * やめる
      */
     "thisPostMayBeAnnoyingCancel": string;
@@ -4336,6 +4448,14 @@ export interface Locale extends ILocale {
      * このまま投稿
      */
     "thisPostMayBeAnnoyingIgnore": string;
+    /**
+     * 強調された MFM を使用しているため、この投稿は迷惑になる可能性があります。
+     */
+    "thisPostMayBeAnnoyingBecauseYouAreUsingEmphasizedMfm": string;
+    /**
+     * 連合されたノートに連合なしでインタラクションしているため、この投稿は迷惑になる可能性があります。
+     */
+    "thisPostMayBeAnnoyingBecauseYouAreInteractingWithoutFederationToFederatedNote": string;
     /**
      * リノートのスマート省略
      */
@@ -4380,6 +4500,10 @@ export interface Locale extends ILocale {
      * 連合なしにする
      */
     "disableFederationOk": string;
+    /**
+     * 連合なし機能は将来的に廃止される予定です。連合なし機能で作成されたノートは将来的に一部機能がご利用いただけなくなる場合があります。
+     */
+    "disableFederationDeprecationWarning": string;
     /**
      * 現在このサーバーは招待制です。招待コードをお持ちの方のみ登録できます。
      */
@@ -4509,13 +4633,25 @@ export interface Locale extends ILocale {
      */
     "showClipButtonInNoteFooter": string;
     /**
+     * ノートのアクションに翻訳を追加
+     */
+    "showTranslateButtonInNoteFooter": string;
+    /**
      * リアクションの表示サイズ
      */
     "reactionsDisplaySize": string;
     /**
+     * 適応型サイズ
+     */
+    "adaptiveReactionsDisplaySize": string;
+    /**
      * リアクションの最大横幅を制限し、縮小して表示する
      */
     "limitWidthOfReaction": string;
+    /**
+     * リアクションしたユーザーのアバターを表示
+     */
+    "showReactedUserAvatars": string;
     /**
      * ノートIDまたはURL
      */
@@ -5510,6 +5646,10 @@ export interface Locale extends ILocale {
      */
     "embed": string;
     /**
+     * 設定を移行しています。しばらくお待ちください...
+     */
+    "settingsMigrating": string;
+    /**
      * 読み取り専用
      */
     "readonly": string;
@@ -6338,6 +6478,14 @@ export interface Locale extends ILocale {
          * 複数のデバイスで同期したい設定項目が存在する場合は、個別に「複数のデバイスで同期」オプションを有効にしてください。
          */
         "useSyncBetweenDevicesOptionIfYouWantToSyncSetting": string;
+        /**
+         * 同じ名前のプロファイルが既に存在します。
+         */
+        "profileNameAlreadyExists": string;
+        /**
+         * プロファイル「{name}」を読み込みますか？現在の設定は上書きされます。
+         */
+        "confirmLoadProfile": ParameterizedString<"name">;
     };
     "_preferencesBackup": {
         /**
@@ -7938,6 +8086,16 @@ export interface Locale extends ILocale {
                  */
                 "description": string;
             };
+            "_aFleetingDream": {
+                /**
+                 * 泡沫夢幻
+                 */
+                "title": string;
+                /**
+                 * 儚く消え去る夢のような体験をした
+                 */
+                "description": string;
+            };
             "_passedSinceAccountCreated1": {
                 /**
                  * 一周年
@@ -8257,9 +8415,21 @@ export interface Locale extends ILocale {
              */
             "canManageAvatarDecorations": string;
             /**
+             * 広告の管理
+             */
+            "canManageAds": string;
+            /**
              * ドライブ容量
              */
             "driveCapacity": string;
+            /**
+             * ドライブアップロード帯域
+             */
+            "driveUploadBandwidth": string;
+            /**
+             * ロール自己アサイン設定
+             */
+            "selfAssignability": string;
             /**
              * アップロード可能な最大ファイルサイズ
              */
@@ -8392,6 +8562,38 @@ export interface Locale extends ILocale {
              * ウォーターマーク機能の使用可否
              */
             "watermarkAvailable": string;
+            /**
+             * エクスプレッションパックの作成
+             */
+            "canCreateExpressionPack": string;
+            /**
+             * エクスプレッションパックの下書きの作成可能数
+             */
+            "expressionPackDraftLimit": string;
+            /**
+             * エクスプレッションパックの版内の絵文字の最大数
+             */
+            "emojiEachExpressionPackVersionsLimit": string;
+            /**
+             * エクスプレッションパックのレビュー
+             */
+            "canReviewExpressionPack": string;
+            /**
+             * エクスプレッションパックのノミネート
+             */
+            "canNominateExpressionPack": string;
+            /**
+             * エクスプレッションパックへのリクエスト
+             */
+            "canRequestExpressionPack": string;
+            /**
+             * エクスプレッションパックへのリクエストの同時作成可能数
+             */
+            "expressionPackRequestLimit": string;
+            /**
+             * リクエストレギュレーションの作成
+             */
+            "canCreateExpressionPackRequestRegulation": string;
         };
         "_condition": {
             /**
@@ -8427,6 +8629,18 @@ export interface Locale extends ILocale {
              */
             "isExplorable": string;
             /**
+             * メールアドレスが確認済み
+             */
+            "isEmailVerified": string;
+            /**
+             * 2要素認証が有効
+             */
+            "isTwoFactorEnabled": string;
+            /**
+             * パスワードレスログインが有効
+             */
+            "isPasswordLessLoginEnabled": string;
+            /**
              * アカウント作成から～以内
              */
             "createdLessThan": string;
@@ -8458,6 +8672,14 @@ export interface Locale extends ILocale {
              * 投稿数が～以上
              */
             "notesMoreThanOrEq": string;
+            /**
+             * レビューの κ 係数が～以上
+             */
+            "expressionReviewKappaMoreThanOrEq": string;
+            /**
+             * レビュー数が～以上
+             */
+            "expressionReviewCountMoreThanOrEq": string;
             /**
              * ～かつ～
              */
@@ -8949,6 +9171,14 @@ export interface Locale extends ILocale {
          * チャンネル外へのリノートと引用リノートを許可する
          */
         "allowRenoteToExternal": string;
+        /**
+         * 公開での投稿アクセスを必須とする
+         */
+        "requirePublicWriteAccess": string;
+        /**
+         * 匿名投稿の戦略
+         */
+        "anonymousStrategy": string;
     };
     "_menuDisplay": {
         /**
@@ -9981,6 +10211,14 @@ export interface Locale extends ILocale {
         "saturday": string;
     };
     "_widgets": {
+        /**
+         * ミリシタイベント情報
+         */
+        "mltdEventInfo": string;
+        /**
+         * ミリシタイベントボーダー
+         */
+        "mltdEventBorder": string;
         /**
          * プロフィール
          */
@@ -11172,6 +11410,14 @@ export interface Locale extends ILocale {
              * エクスポートが完了した
              */
             "exportCompleted": string;
+            /**
+             * エクスプレッションパックのレビュー
+             */
+            "expressionReview": string;
+            /**
+             * エクスプレッションパックへのリクエスト
+             */
+            "expressionRequest": string;
             /**
              * ログイン
              */
@@ -12744,6 +12990,10 @@ export interface Locale extends ILocale {
          * 投稿日時to
          */
         "postTo": string;
+        /**
+         * {range}を検索中
+         */
+        "searchingRange": ParameterizedString<"range">;
     };
     "_serverSetupWizard": {
         /**
@@ -12976,6 +13226,222 @@ export interface Locale extends ILocale {
          * 一部の拡張機能はクライアントの動作に干渉しパフォーマンスに影響を及ぼすことがあります。ブラウザの拡張機能を無効にして改善するか確認してください。
          */
         "makeSureDisabledAddons_description": string;
+    };
+    "_contract": {
+        /**
+         * コントラクト
+         */
+        "title": string;
+        /**
+         * このコントラクトに同意しますか？
+         */
+        "agreeConfirm": string;
+        /**
+         * 同意済み
+         */
+        "agreed": string;
+        /**
+         * この版のロール
+         */
+        "roleOfVersion": string;
+    };
+    "_expressionPack": {
+        /**
+         * エクスプレッションパック
+         */
+        "title": string;
+        /**
+         * 第{number}版
+         */
+        "version": ParameterizedString<"number">;
+        /**
+         * レビュー
+         */
+        "review": string;
+        /**
+         * 適合
+         */
+        "compliant": string;
+        /**
+         * 不適合
+         */
+        "nonCompliant": string;
+        /**
+         * {n}個の絵文字
+         */
+        "emojisCount": ParameterizedString<"n">;
+        /**
+         * コメント
+         */
+        "comment": string;
+        /**
+         * リクエスト
+         */
+        "request": string;
+        /**
+         * チェックリスト
+         */
+        "checklist": string;
+        /**
+         * レギュレーション
+         */
+        "regulation": string;
+        /**
+         * ノミネートに必要なハートの数
+         */
+        "requiredHeartCount": string;
+        /**
+         * 猶予期間
+         */
+        "qualifyPeriod": string;
+        /**
+         * ハートを送ります。
+         */
+        "sendsHeart": string;
+        /**
+         * プラチナハートを送ります。
+         */
+        "sendsPlatinumHeart": string;
+        /**
+         * 指摘を送ります。
+         */
+        "sendsProblem": string;
+        /**
+         * 差し戻す
+         */
+        "revoke": string;
+        /**
+         * {pack} に載っているエクスプレッションです。名前はパックでの code、カテゴリはパックそのものです。
+         */
+        "inUserPack": ParameterizedString<"pack">;
+        /**
+         * パックの現在の版に載っていないため、名前・タグ・ライセンスは変更できません。
+         */
+        "notInCurrentVersion": string;
+        /**
+         * 差し戻し済み
+         */
+        "revoked": string;
+        /**
+         * 「{x}」を削除しますか？このエクスプレッションを含むパックの版は差し戻され、画像も削除されます。
+         */
+        "deleteInUserPackConfirm": ParameterizedString<"x">;
+        "_status": {
+            /**
+             * WIP
+             */
+            "wip": string;
+            /**
+             * Pending
+             */
+            "pending": string;
+            /**
+             * Qualified
+             */
+            "qualified": string;
+            /**
+             * Approved
+             */
+            "approved": string;
+            /**
+             * Alumni
+             */
+            "alumni": string;
+            /**
+             * Graveyard
+             */
+            "graveyard": string;
+        };
+        "_events": {
+            /**
+             * {user} が新しい版を作成しました。これに伴い、{status} になります。
+             */
+            "created": ParameterizedString<"user" | "status">;
+            /**
+             * {user} が新しい版に置き換えました。これに伴い、{status} になります。
+             */
+            "replaced": ParameterizedString<"user" | "status">;
+            /**
+             * {user} が審査を依頼しました。これに伴い、{status} になります。
+             */
+            "submitted": ParameterizedString<"user" | "status">;
+            /**
+             * {user} が審査の依頼を取り消しました。これに伴い、{status} に戻ります。
+             */
+            "unsubmitted": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がハートを付けました。
+             */
+            "hearted": ParameterizedString<"user">;
+            /**
+             * {user} が指摘しました。
+             */
+            "issued": ParameterizedString<"user">;
+            /**
+             * {user} がプラチナハートを付けました。これに伴い、{status} になります。
+             */
+            "platinumHearted": ParameterizedString<"user" | "status">;
+            /**
+             * {user} が指摘しました。これに伴い、ハートはリセットされます。
+             */
+            "heartsResetByReview": ParameterizedString<"user">;
+            /**
+             * {user} がレギュレーションを改訂しました。これに伴い、ハートはリセットされます。
+             */
+            "heartsResetByRegulation": ParameterizedString<"user">;
+            /**
+             * {user} が指摘しました。これに伴い、ハートはリセットされ、{status} に戻ります。
+             */
+            "disqualified": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がチェックリストを改訂しました。これに伴い、ハートはリセットされます。
+             */
+            "revertedByChecklist": ParameterizedString<"user">;
+            /**
+             * {user} がチェックリストを改訂しました。これに伴い、ハートはリセットされ、{status} に戻ります。
+             */
+            "revertedByChecklistToStatus": ParameterizedString<"user" | "status">;
+            /**
+             * 猶予期間が過ぎました。これに伴い、{status} になります。
+             */
+            "approvedByPeriod": ParameterizedString<"status">;
+            /**
+             * {user} がリクエストを完了しました。これに伴い、{status} になります。
+             */
+            "approvedByOwner": ParameterizedString<"user" | "status">;
+            /**
+             * 期限が過ぎました。これに伴い、{status} になります。
+             */
+            "graveyardedByPeriod": ParameterizedString<"status">;
+            /**
+             * 持ち主のアカウントが削除されました。これに伴い、{status} になります。
+             */
+            "graveyardedByAccountDeletion": ParameterizedString<"status">;
+            /**
+             * {user} が {emoji} を差し戻しました。これに伴い、{status} になります。
+             */
+            "graveyardedByRevoke": ParameterizedString<"user" | "emoji" | "status">;
+            /**
+             * {user} がこの版を取り下げました。これに伴い、{status} になります。
+             */
+            "withdrawnByModerator": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がこの版を {status} にしました。
+             */
+            "statusChanged": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がリクエストを取り下げました。これに伴い、{status} になります。
+             */
+            "withdrawnByRequester": ParameterizedString<"user" | "status">;
+            /**
+             * {user} がリクエストを編集しました。
+             */
+            "updated": ParameterizedString<"user">;
+            /**
+             * {user} がリクエストを拒否しました。これに伴い、{status} になります。
+             */
+            "rejected": ParameterizedString<"user" | "status">;
+        };
     };
     "_clip": {
         /**

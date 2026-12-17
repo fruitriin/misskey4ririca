@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <MkTooltip ref="tooltip" :showing="showing" :anchorElement="anchorElement" :maxWidth="250" @closed="emit('closed')">
 	<div :class="$style.root">
 		<div v-for="u in users" :key="u.id" :class="$style.user">
-			<MkAvatar :class="$style.avatar" :user="u"/>
+			<MkAvatar :class="$style.avatar" :user="u" small/>
 			<MkUserName :user="u" :nowrap="true"/>
 		</div>
 		<div v-if="users.length < count">+{{ count - users.length }}</div>

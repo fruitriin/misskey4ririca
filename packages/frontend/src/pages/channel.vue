@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div :class="$style.bannerFade"></div>
 				</div>
 				<div v-if="channel.description" :class="$style.description">
-					<Mfm :text="channel.description" :isNote="false"/>
+					<Mfm :text="channel.description" :isNote="false" :emojiUrls="channel.emojis" :emojiIds="channel.emojiIds"/>
 				</div>
 			</div>
 
@@ -30,6 +30,44 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div v-if="channel.pinnedNotes && channel.pinnedNotes.length > 0" class="_gaps">
 					<MkNote v-for="note in channel.pinnedNotes" :key="note.id" class="_panel" :note="note"/>
 				</div>
+			</MkFoldableSection>
+			<MkFoldableSection :expanded="false">
+				<template #header><i class="ti ti-info-circle ti-fw" style="margin-right: 0.5em;"></i>{{ i18n.ts.info }}</template>
+				<MkSuspense v-slot="{ result: info }" :p="initInfo">
+					<FormSection>
+						<FormSplit>
+							<MkKeyValue>
+								<template #key>{{ i18n.ts.author }}</template>
+								<template #value>
+									<MkA v-if="info.user" :to="userPage(info.user)">
+										<MkUserCardMini :user="info.user"/>
+									</MkA>
+									<MkInfo v-else>{{ i18n.ts.none }}</MkInfo>
+								</template>
+							</MkKeyValue>
+							<MkKeyValue>
+								<template #key>{{ i18n.ts.createdAt }}</template>
+								<template #value><MkTime :time="channel.createdAt" colored/></template>
+							</MkKeyValue>
+							<MkKeyValue>
+								<template #key>{{ i18n.ts.updatedAt }}</template>
+								<template #value><MkTime :time="channel.lastNotedAt" colored/></template>
+							</MkKeyValue>
+							<MkKeyValue>
+								<template #key>{{ i18n.ts._channel.anonymousStrategy }}</template>
+								<template #value>{{ channel.anonymousStrategy === 'daily' ? i18n.ts.daily : channel.anonymousStrategy === 'weekly' ? i18n.ts.weekly : channel.anonymousStrategy === 'monthly' ? i18n.ts.monthly : channel.anonymousStrategy === 'yearly' ? i18n.ts.yearly : channel.anonymousStrategy === 'manual' ? i18n.ts.manual : i18n.ts.none }}</template>
+							</MkKeyValue>
+							<MkKeyValue>
+								<template #key>{{ i18n.ts._channel.requirePublicWriteAccess }}</template>
+								<template #value>{{ channel.requirePublicWriteAccess ? i18n.ts.yes : i18n.ts.no }}</template>
+							</MkKeyValue>
+							<MkKeyValue>
+								<template #key>{{ i18n.ts._channel.allowRenoteToExternal }}</template>
+								<template #value>{{ channel.allowRenoteToExternal ? i18n.ts.yes : i18n.ts.no }}</template>
+							</MkKeyValue>
+						</FormSplit>
+					</FormSection>
+				</MkSuspense>
 			</MkFoldableSection>
 		</div>
 		<div v-if="channel && tab === 'timeline'" class="_gaps">
@@ -80,6 +118,7 @@ import MkPostForm from '@/components/MkPostForm.vue';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
 import XChannelFollowButton from '@/components/MkChannelFollowButton.vue';
 import * as os from '@/os.js';
+import { userPage } from '@@/js/user.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { $i, iAmModerator } from '@/i.js';
 import { i18n } from '@/i18n.js';
@@ -93,6 +132,10 @@ import { prefer } from '@/preferences.js';
 import MkNote from '@/components/MkNote.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
+import FormSection from '@/components/form/section.vue';
+import FormSplit from '@/components/form/split.vue';
+import MkKeyValue from '@/components/MkKeyValue.vue';
+import MkUserCardMini from '@/components/MkUserCardMini.vue';
 import { isSupportShare } from '@/utility/navigator.js';
 import { copyToClipboard } from '@/utility/copy-to-clipboard.js';
 import { notesSearchAvailable } from '@/utility/check-permissions.js';
@@ -119,6 +162,13 @@ const featuredPaginator = markRaw(new Paginator('notes/featured', {
 		channelId: props.channelId,
 	})),
 }));
+const initInfo = () => channel.value?.userId
+	? misskeyApi('users/show', { userId: channel.value?.userId }).then(user => ({
+			user,
+		}))
+	: Promise.resolve({
+			user: null,
+		});
 
 useInterval(() => {
 	if (channel.value == null) return;
@@ -148,6 +198,7 @@ watch(() => props.channelId, async () => {
 	}
 
 	channel.value = _channel;
+	miLocalStorage.setItem(`channel:${props.channelId}`, JSON.stringify(_channel));
 }, { immediate: true });
 
 function edit() {

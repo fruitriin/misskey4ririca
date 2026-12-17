@@ -4,8 +4,9 @@
  */
 
 import { setImmediate } from 'node:timers/promises';
+import crypto from 'node:crypto';
 import * as mfm from 'mfm-js';
-import { In, DataSource, IsNull, LessThan } from 'typeorm';
+import { In, DataSource, EntityManager, IsNull, LessThan, LessThanOrEqual, Not, Or, QueryFailedError } from 'typeorm';
 import * as Redis from 'ioredis';
 import { Inject, Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { extractMentions } from '@/misc/extract-mentions.js';
@@ -13,10 +14,19 @@ import { extractCustomEmojisFromMfm } from '@/misc/extract-custom-emojis-from-mf
 import { extractHashtags } from '@/misc/extract-hashtags.js';
 import type { IMentionedRemoteUsers } from '@/models/Note.js';
 import { MiNote } from '@/models/Note.js';
-import type { BlockingsRepository, ChannelFollowingsRepository, ChannelsRepository, DriveFilesRepository, FollowingsRepository, InstancesRepository, MiFollowing, MiMeta, MutingsRepository, NotesRepository, NoteThreadMutingsRepository, UserListMembershipsRepository, UserProfilesRepository, UsersRepository } from '@/models/_.js';
+import { MiNoteRelation } from '@/models/NoteRelation.js';
+import { MiNoteUri } from '@/models/NoteUri.js';
+import { MiNotePendingParent } from '@/models/NotePendingParent.js';
+import { MiNoteUnlinkedRelation } from '@/models/NoteUnlinkedRelation.js';
+import type { BlockingsRepository, ChannelAnonymousSaltsRepository, ChannelFollowingsRepository, ChannelsRepository, DriveFilesRepository, FollowingsRepository, InstancesRepository, MiFollowing, MiMeta, MutingsRepository, NotesRepository, NoteThreadMutingsRepository, UserListMembershipsRepository, UserProfilesRepository, UsersRepository } from '@/models/_.js';
 import type { MiDriveFile } from '@/models/DriveFile.js';
 import type { MiApp } from '@/models/App.js';
-import { concat } from '@/misc/prelude/array.js';
+import { concat, unique } from '@/misc/prelude/array.js';
+import { findSiblingIds, joinChildrenToParent } from '@/misc/join-pending-children.js';
+import type { PendingChild } from '@/misc/join-pending-children.js';
+import { isDeletedNote, lockNoteRowsInIdOrder } from '@/misc/note-dependents.js';
+import type { LockedNote } from '@/misc/note-dependents.js';
+import { CirculationService } from './CirculationService.js';
 import { IdService } from '@/core/IdService.js';
 import type { MiUser, MiLocalUser, MiRemoteUser } from '@/models/User.js';
 import type { IPoll } from '@/models/Poll.js';
@@ -42,14 +52,18 @@ import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { ApRendererService } from '@/core/activitypub/ApRendererService.js';
 import { ApDeliverManagerService } from '@/core/activitypub/ApDeliverManagerService.js';
+import { normalizeSynonymousUri, synonymousUris } from '@/core/activitypub/misc/check-against-url.js';
 import { RemoteUserResolveService } from '@/core/RemoteUserResolveService.js';
 import { bindThis } from '@/decorators.js';
-import { DB_MAX_NOTE_TEXT_LENGTH } from '@/const.js';
+import { DB_MAX_NOTE_TEXT_LENGTH, UNREFERENCEABLE_NOTE_ID } from '@/const.js';
 import { RoleService } from '@/core/RoleService.js';
 import { SearchService } from '@/core/SearchService.js';
+import { QueryService } from '@/core/QueryService.js';
 import { FeaturedService } from '@/core/FeaturedService.js';
 import { FanoutTimelineService } from '@/core/FanoutTimelineService.js';
 import { UtilityService } from '@/core/UtilityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
+import type { MiEmoji } from '@/models/Emoji.js';
 import { UserBlockingService } from '@/core/UserBlockingService.js';
 import { isReply } from '@/misc/is-reply.js';
 import { trackPromise } from '@/misc/promise-tracker.js';
@@ -60,6 +74,8 @@ import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { extractUrlsForKeyWordCheck } from '@/misc/extract-urls-for-keyword-check.js';
 
 type NotificationType = 'reply' | 'renote' | 'quote' | 'mention';
+
+class DeletedNoteIdError extends Error {}
 
 class NotificationManager {
 	private notifier: { id: MiUser['id']; };
@@ -177,6 +193,8 @@ type Option = {
 	files?: MiDriveFile[] | null;
 	poll?: IPoll | null;
 	localOnly?: boolean | null;
+	anonymouslySendToUser?: MinimumUser | null;
+	anonymousChannelUsername?: string | null;
 	reactionAcceptance?: MiNote['reactionAcceptance'];
 	cw?: string | null;
 	visibility?: string;
@@ -185,9 +203,15 @@ type Option = {
 	apMentions?: MinimumUser[] | null;
 	apMentionRawCount?: number | null;
 	apHashtags?: string[] | null;
-	apEmojis?: string[] | null;
+	apEmojis?: Record<string, MiEmoji['id']> | null;
 	uri?: string | null;
 	url?: string | null;
+	replyFormerId?: MiNote['id'] | null;
+	renoteFormerId?: MiNote['id'] | null;
+	unresolvedReplyUri?: string | null;
+	unresolvedRenoteUri?: string | null;
+	unlinkableReply?: boolean;
+	unlinkableRenote?: boolean;
 	app?: MiApp | null;
 };
 
@@ -230,6 +254,9 @@ export class NoteCreateService implements OnApplicationShutdown {
 		@Inject(DI.channelsRepository)
 		private channelsRepository: ChannelsRepository,
 
+		@Inject(DI.channelAnonymousSaltsRepository)
+		private channelAnonymousSaltsRepository: ChannelAnonymousSaltsRepository,
+
 		@Inject(DI.noteThreadMutingsRepository)
 		private noteThreadMutingsRepository: NoteThreadMutingsRepository,
 
@@ -247,6 +274,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 		private userEntityService: UserEntityService,
 		private noteEntityService: NoteEntityService,
+		private circulationService: CirculationService,
 		private idService: IdService,
 		private globalEventService: GlobalEventService,
 		private queueService: QueueService,
@@ -268,8 +296,10 @@ export class NoteCreateService implements OnApplicationShutdown {
 		private activeUsersChart: ActiveUsersChart,
 		private instanceChart: InstanceChart,
 		private utilityService: UtilityService,
+		private customEmojiService: CustomEmojiService,
 		private userBlockingService: UserBlockingService,
 		private cacheService: CacheService,
+		private queryService: QueryService,
 	) {
 		this.updateNotesCountQueue = new CollapsedQueue(process.env.NODE_ENV !== 'test' ? 60 * 1000 * 5 : 0, this.collapseNotesCount, this.performUpdateNotesCount);
 	}
@@ -285,6 +315,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		createdAt: Date;
 		replyId: MiNote['id'] | null;
 		renoteId: MiNote['id'] | null;
+		anonymouslySendToUserId: MiUser['id'] | null;
 		fileIds: MiDriveFile['id'][];
 		text: string | null;
 		cw: string | null;
@@ -296,7 +327,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 		poll: IPoll | null;
 		apMentions?: MinimumUser[] | null;
 		apHashtags?: string[] | null;
-		apEmojis?: string[] | null;
+		apEmojis?: Record<string, MiEmoji['id']> | null;
 	}): Promise<MiNote> {
 		const visibleUsers = data.visibleUserIds.length > 0 ? await this.usersRepository.findBy({
 			id: In(data.visibleUserIds),
@@ -325,10 +356,9 @@ export class NoteCreateService implements OnApplicationShutdown {
 				where: { id: data.renoteId },
 				relations: {
 					user: true,
-					renote: true,
-					reply: true,
 				},
 			});
+			if (renote != null) await this.queryService.attachReplyAndRenote([renote]);
 
 			if (renote == null) {
 				throw new IdentifiableError('53983c56-e163-45a6-942f-4ddc485d4290', 'No such renote target');
@@ -337,7 +367,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			}
 
 			// Check blocking
-			if (renote.userId !== user.id) {
+			if (renote.userId !== user.id && !renote.anonymouslySendToUserId && !renote.anonymousChannelUsername) {
 				const blockExist = await this.blockingsRepository.exists({
 					where: {
 						blockerId: renote.userId,
@@ -390,10 +420,31 @@ export class NoteCreateService implements OnApplicationShutdown {
 			}
 
 			// Check blocking
-			if (reply.userId !== user.id) {
+			if (reply.userId !== user.id && !reply.anonymouslySendToUserId && !reply.anonymousChannelUsername) {
 				const blockExist = await this.blockingsRepository.exists({
 					where: {
 						blockerId: reply.userId,
+						blockeeId: user.id,
+					},
+				});
+				if (blockExist) {
+					throw new IdentifiableError('b0df6025-f2e8-44b4-a26a-17ad99104612', 'You have been blocked by the user');
+				}
+			}
+		}
+
+		let anonymouslySendToUser: MiUser | null = null;
+		if (data.anonymouslySendToUserId != null) {
+			anonymouslySendToUser = await this.usersRepository.findOneBy({ id: data.anonymouslySendToUserId });
+
+			if (anonymouslySendToUser == null) {
+				throw new IdentifiableError('60142edb-1519-408e-926d-4f108d27bee0', 'No such reply target');
+			}
+
+			if (anonymouslySendToUser.id !== user.id) {
+				const blockExist = await this.blockingsRepository.exists({
+					where: {
+						blockerId: anonymouslySendToUser.id,
 						blockeeId: user.id,
 					},
 				});
@@ -411,9 +462,10 @@ export class NoteCreateService implements OnApplicationShutdown {
 			}
 		}
 
+		const channelId = reply?.channelId ?? data.channelId;
 		let channel: MiChannel | null = null;
-		if (data.channelId != null) {
-			channel = await this.channelsRepository.findOneBy({ id: data.channelId, isArchived: false });
+		if (channelId != null) {
+			channel = await this.channelsRepository.findOneBy({ id: channelId, isArchived: false });
 
 			if (channel == null) {
 				throw new IdentifiableError('bfa3905b-25f5-4894-b430-da331a490e4b', 'No such channel');
@@ -433,6 +485,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			visibility: data.visibility,
 			visibleUsers,
 			channel,
+			anonymouslySendToUser,
 			apMentions: data.apMentions,
 			apHashtags: data.apHashtags,
 			apEmojis: data.apEmojis,
@@ -447,6 +500,25 @@ export class NoteCreateService implements OnApplicationShutdown {
 		isBot: MiUser['isBot'];
 		isCat: MiUser['isCat'];
 	}, data: Option, silent = false): Promise<MiNote> {
+		let localOnlyAllowed = false;
+		if (data.anonymouslySendToUser) {
+			localOnlyAllowed = true;
+			data.files = null; // file オブジェクトを照会すると送信元を特定できるため
+			data.localOnly = true;
+			data.visibility = 'public';
+			data.visibleUsers = null;
+			data.channel = null;
+			if (data.anonymouslySendToUser.host != null) {
+				throw new Error('anonymouslySendToUser.host must be null');
+			}
+			if (user.host != null) {
+				throw new Error('user.host must be null');
+			}
+			if (!data.text || !data.text.startsWith(`@${data.anonymouslySendToUser.username} `)) {
+				throw new Error('text must start with `@username `');
+			}
+		}
+
 		// チャンネル外にリプライしたら対象のスコープに合わせる
 		// (クライアントサイドでやっても良い処理だと思うけどとりあえずサーバーサイドで)
 		if (data.reply && data.channel && data.reply.channelId !== data.channel.id) {
@@ -466,9 +538,16 @@ export class NoteCreateService implements OnApplicationShutdown {
 		if (data.createdAt == null) data.createdAt = new Date();
 		if (data.visibility == null) data.visibility = 'public';
 		if (data.localOnly == null) data.localOnly = false;
-		if (data.channel != null) data.visibility = 'public';
-		if (data.channel != null) data.visibleUsers = [];
-		if (data.channel != null) data.localOnly = true;
+		if (data.channel != null) {
+			localOnlyAllowed = true;
+			data.visibility = 'public';
+			data.visibleUsers = [];
+			data.localOnly = true;
+		}
+
+		if (data.channel?.anonymousStrategy && data.anonymousChannelUsername == null) {
+			data.anonymousChannelUsername = await this.genAnonymousChannelUsername(data.channel, user.id, data.createdAt);
+		}
 
 		if (data.visibility === 'public' && data.channel == null) {
 			const sensitiveWords = this.meta.sensitiveWords;
@@ -478,6 +557,14 @@ export class NoteCreateService implements OnApplicationShutdown {
 			} else if ((await this.roleService.getUserPolicies(user.id)).canPublicNote === false) {
 				data.visibility = 'home';
 			}
+		}
+
+		if (data.channel?.requirePublicWriteAccess && !(await this.roleService.getUserPolicies(user.id)).canPublicNote) {
+			throw new Error('channel requires public write access');
+		}
+
+		if (data.anonymousChannelUsername) {
+			data.files = null; // file オブジェクトを照会すると送信元を特定できるため
 		}
 
 		const hasProhibitedWords = this.checkProhibitedWordsContain({
@@ -510,7 +597,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 				case 'followers':
 					// 他人のfollowers noteはreject
 					if (data.renote.userId !== user.id) {
-						throw new Error('Renote target is not public or home');
+						throw new IdentifiableError('90b9d6f0-893a-4fef-b0f1-e9a33989f71a', 'Renote target is not public or home');
 					}
 
 					// followers noteはfollowers以下にrenote可能
@@ -520,12 +607,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 					break;
 				case 'specified':
 					// specified / direct noteはreject
-					throw new Error('Renote target is not public or home');
-			}
-
-			// ローカルのみをRenoteしたらローカルのみにする
-			if (data.renote.localOnly && data.channel == null) {
-				data.localOnly = true;
+					throw new IdentifiableError('48d7a997-da5c-4716-b3c3-92db3f37bf7d', 'Renote target is not public or home');
 			}
 		}
 
@@ -565,11 +647,14 @@ export class NoteCreateService implements OnApplicationShutdown {
 					}
 					break;
 			}
+		}
 
-			// ローカルのみにリプライしたらローカルのみにする
-			if (data.reply.localOnly && data.channel == null) {
-				data.localOnly = true;
-			}
+		if (data.localOnly && data.visibility === 'specified') {
+			throw new Error('Cannot set visibility to specified when localOnly is true');
+		}
+
+		if (data.localOnly && !localOnlyAllowed) {
+			throw new Error('Cannot set localOnly to true when it is not necessary');
 		}
 
 		if (data.text) {
@@ -577,11 +662,15 @@ export class NoteCreateService implements OnApplicationShutdown {
 				data.text = data.text.slice(0, DB_MAX_NOTE_TEXT_LENGTH);
 			}
 			data.text = data.text.trim();
-			if (data.text === '') {
+			if (!data.text) {
 				data.text = null;
 			}
 		} else {
 			data.text = null;
+		}
+
+		if (data.text == null && data.files == null && data.poll == null && data.renote == null && data.renoteFormerId == null && data.unresolvedRenoteUri == null && !data.unlinkableRenote) {
+			throw new Error('text or files or poll or renote is required');
 		}
 
 		let tags = data.apHashtags;
@@ -600,13 +689,13 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 			tags = data.apHashtags ?? extractHashtags(combinedTokens);
 
-			emojis = data.apEmojis ?? extractCustomEmojisFromMfm(combinedTokens);
+			emojis = data.apEmojis ?? await this.customEmojiService.resolveEmojiCodes(user.id, extractCustomEmojisFromMfm(combinedTokens));
 
 			mentionedUsers = data.apMentions ?? (await this.extractMentionedUsers(user, combinedTokens));
 		}
 
 		// if the host is media-silenced, custom emojis are not allowed
-		if (this.utilityService.isMediaSilencedHost(this.meta.mediaSilencedHosts, user.host)) emojis = [];
+		if (this.utilityService.isMediaSilencedHost(this.meta.mediaSilencedHosts, user.host)) emojis = {};
 
 		tags = tags.filter(tag => Array.from(tag).length <= 128).splice(0, 32);
 
@@ -633,10 +722,14 @@ export class NoteCreateService implements OnApplicationShutdown {
 			throw new IdentifiableError('9f466dab-c856-48cd-9e65-ff90ff750580', 'Note contains too many mentions');
 		}
 
-		const note = await this.insertNote(user, data, tags, emojis, mentionedUsers);
+		if (data.anonymouslySendToUser && data.visibility !== 'public') {
+			throw new Error('cannot send anonymously to non-public note');
+		}
+
+		const { note, waitingParentUris } = await this.insertNote(user, data, tags, emojis, mentionedUsers);
 
 		setImmediate('post created', { signal: this.#shutdownController.signal }).then(
-			() => this.postNoteCreated(note, user, data, silent, tags!, mentionedUsers!),
+			() => this.postNoteCreated(note, user, data, silent, tags!, mentionedUsers!, waitingParentUris),
 			() => { /* aborted, ignore this */ },
 		);
 
@@ -644,24 +737,99 @@ export class NoteCreateService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private async insertNote(user: { id: MiUser['id']; host: MiUser['host']; }, data: Option, tags: string[], emojis: string[], mentionedUsers: MinimumUser[]) {
+	private async genNoteId(data: Option, generated: Set<MiNote['id']>): Promise<MiNote['id']> {
+		const time = data.createdAt?.getTime();
+		if (time != null && !this.idService.isSafeT(time)) {
+			throw new IdentifiableError('d450b8a9-48e4-4dab-ae36-f4db763fda7c', 'invalid Note: published timestamp is malformed');
+		}
+
+		const parentIds = [data.reply?.id, data.renote?.id, data.replyFormerId, data.renoteFormerId]
+			.filter((parentId): parentId is MiNote['id'] => parentId != null);
+		const id = this.idService.gen(time);
+		if (generated.has(id)) throw new Error('Failed to generate a note id that was not deleted');
+		generated.add(id);
+
+		const ties = parentIds.filter(parentId => parentId >= id && this.idService.isSameTime(parentId, id));
+		if (ties.length > 0) {
+			const after = ties.reduce((a, b) => (a > b ? a : b));
+			const [{ maxId }]: { maxId: MiNote['id'] | null }[] = await this.db.query(
+				'SELECT GREATEST((SELECT max("id") FROM "note" WHERE "id" > $1 AND "id" <= $2), (SELECT max("id") FROM "deleted_note" WHERE "id" > $1 AND "id" <= $2)) AS "maxId"',
+				[after, this.idService.lastWithinTime(after)],
+			);
+			const successor = this.idService.successorWithinTime(maxId ?? after);
+			if (successor != null) return successor;
+		}
+
+		return id;
+	}
+
+	@bindThis
+	private parentIdOf(id: MiNote['id'], parent: MiNote | null | undefined, formerId: MiNote['id'] | null | undefined, unresolvedUri: string | null | undefined, unlinkable: boolean | undefined): MiNote['id'] | null {
+		const parentId = parent?.id ?? formerId ?? null;
+		if (parentId != null) return id > parentId ? parentId : UNREFERENCEABLE_NOTE_ID;
+		return unresolvedUri != null || unlinkable ? UNREFERENCEABLE_NOTE_ID : null;
+	}
+
+	@bindThis
+	private uriOf(note: MiNote): string | null {
+		return note.userHost == null ? `${this.config.url}/notes/${note.id}` : note.uri;
+	}
+
+	@bindThis
+	public pendingUriOf(uri: string): string | null {
+		if (!/^https?:/.test(uri) || uri.includes('#')) return null;
+		const normalized = normalizeSynonymousUri(uri);
+		if (normalized == null || normalized.length > 512 || this.utilityService.isSynonymousUriLocal(uri)) return null;
+		return normalized;
+	}
+
+	@bindThis
+	private async isFormerParent(transactionalEntityManager: EntityManager, parent: MiNote): Promise<boolean> {
+		if (parent.uri == null) return await isDeletedNote(transactionalEntityManager, parent.id);
+		const rows: unknown[] = await transactionalEntityManager.query('SELECT 1 FROM "note_uri" WHERE "uri" = $1 AND "noteId" = $2', [parent.uri, parent.id]);
+		return rows.length > 0;
+	}
+
+	@bindThis
+	private async isPrimaryKeyViolation(e: unknown): Promise<boolean> {
+		if (!(e instanceof QueryFailedError) || !isDuplicateKeyValueError(e)) return false;
+		const constraints: unknown[] = await this.db.query(
+			'SELECT 1 FROM "pg_constraint" c JOIN "pg_namespace" n ON n."oid" = c."connamespace" WHERE n."nspname" = $1 AND c."conname" = $2 AND c."contype" = \'p\'',
+			[e.driverError.schema, e.driverError.constraint],
+		);
+		return constraints.length > 0;
+	}
+
+	@bindThis
+	private async insertNote(user: { id: MiUser['id']; host: MiUser['host']; }, data: Option, tags: string[], emojis: Record<string, MiEmoji['id']>, mentionedUsers: MinimumUser[]): Promise<{ note: MiNote; waitingParentUris: string[] }> {
+		const generated = new Set<MiNote['id']>();
+		for (;;) {
+			const inserted = await this.tryInsertNote(await this.genNoteId(data, generated), user, data, tags, emojis, mentionedUsers);
+			if (inserted != null) return inserted;
+		}
+	}
+
+	@bindThis
+	private async tryInsertNote(id: MiNote['id'], user: { id: MiUser['id']; host: MiUser['host']; }, data: Option, tags: string[], emojis: Record<string, MiEmoji['id']>, mentionedUsers: MinimumUser[]): Promise<{ note: MiNote; waitingParentUris: string[] } | null> {
+		const replyId = this.parentIdOf(id, data.reply, data.replyFormerId, data.unresolvedReplyUri, data.unlinkableReply);
+		const renoteId = this.parentIdOf(id, data.renote, data.renoteFormerId, data.unresolvedRenoteUri, data.unlinkableRenote);
+
 		const insert = new MiNote({
-			id: this.idService.gen(data.createdAt?.getTime()),
+			id,
 			fileIds: data.files ? data.files.map(file => file.id) : [],
-			replyId: data.reply ? data.reply.id : null,
-			renoteId: data.renote ? data.renote.id : null,
+			replyId,
+			renoteId,
 			channelId: data.channel ? data.channel.id : null,
-			threadId: data.reply
-				? data.reply.threadId
-					? data.reply.threadId
-					: data.reply.id
-				: null,
+			threadId: null,
+			anonymouslySendToUserId: data.anonymouslySendToUser ? data.anonymouslySendToUser.id : null,
+			anonymousChannelUsername: data.anonymousChannelUsername ?? null,
 			name: data.name,
 			text: data.text,
 			hasPoll: data.poll != null,
 			cw: data.cw ?? null,
 			tags: tags.map(tag => normalizeTag(tag)),
-			emojis,
+			emojis: Object.keys(emojis),
+			emojiIds: emojis,
 			userId: user.id,
 			localOnly: data.localOnly!,
 			reactionAcceptance: data.reactionAcceptance ?? null,
@@ -702,13 +870,119 @@ export class NoteCreateService implements OnApplicationShutdown {
 			}));
 		}
 
+		const linkedParents = new Map<MiNote['id'], MiNote>();
+		for (const parent of [data.reply, data.renote]) {
+			if (parent != null && (parent.id === replyId || parent.id === renoteId)) linkedParents.set(parent.id, parent);
+		}
+		let unresolvedReplyUri = data.unresolvedReplyUri ?? null;
+		let unresolvedRenoteUri = data.unresolvedRenoteUri ?? null;
+		const waitingParentUris: string[] = [];
+
+		const lowersNoteIdFloor = user.host != null && insert.id < user.id;
+		const userIds = unique([user.id, insert.anonymouslySendToUserId].filter(id => id != null)).sort();
+		let failedInsertion: unknown = null;
+
 		// 投稿を作成
 		try {
-			if (insert.hasPoll) {
-				// Start transaction
-				await this.db.transaction(async transactionalEntityManager => {
-					await transactionalEntityManager.insert(MiNote, insert);
+			// Start transaction
+			await this.db.transaction('READ COMMITTED', async transactionalEntityManager => {
+				for (const userId of userIds) {
+					const users: unknown[] = await transactionalEntityManager.query('SELECT 1 FROM "user" WHERE "id" = $1 FOR KEY SHARE', [userId]);
+					if (users.length === 0 && userId === user.id) throw new IdentifiableError('e3e4eb00-3a45-49d7-bf8d-959a02f5d2eb', 'No such user');
+					if (users.length === 0) throw new IdentifiableError('60142edb-1519-408e-926d-4f108d27bee0', 'No such reply target');
+				}
 
+				const lockedParents = new Map<MiNote['id'], LockedNote>();
+				let formerReplyId = data.replyFormerId != null && insert.replyId === data.replyFormerId ? data.replyFormerId : null;
+				let siblingIds = formerReplyId != null ? await findSiblingIds(transactionalEntityManager, formerReplyId, formerReplyId, []) : [];
+				let sibling: LockedNote | undefined;
+				const lockSiblingsBefore = async (bound: MiNote['id'] | null) => {
+					while (formerReplyId != null && sibling == null && siblingIds.length > 0 && (bound == null || siblingIds[0] < bound)) {
+						const siblingId = siblingIds[0];
+						siblingIds.shift();
+						sibling = (await lockNoteRowsInIdOrder(transactionalEntityManager, [siblingId], 'KEY SHARE')).at(0);
+						if (sibling == null && siblingIds.length === 0) siblingIds = await findSiblingIds(transactionalEntityManager, formerReplyId, siblingId, []);
+					}
+				};
+				for (const parent of [...linkedParents.values()].sort((a, b) => (a.id < b.id ? -1 : 1))) {
+					await lockSiblingsBefore(parent.id);
+					const locked = (await lockNoteRowsInIdOrder(transactionalEntityManager, [parent.id], 'KEY SHARE')).at(0);
+					if (locked != null) {
+						lockedParents.set(parent.id, locked);
+					} else if (await this.isFormerParent(transactionalEntityManager, parent)) {
+						if (insert.replyId === parent.id) {
+							formerReplyId = parent.id;
+							siblingIds = await findSiblingIds(transactionalEntityManager, parent.id, parent.id, []);
+						}
+					} else {
+						if (insert.replyId === parent.id) {
+							insert.replyId = UNREFERENCEABLE_NOTE_ID;
+							unresolvedReplyUri = parent.uri;
+						}
+						if (insert.renoteId === parent.id) {
+							insert.renoteId = UNREFERENCEABLE_NOTE_ID;
+							unresolvedRenoteUri = parent.uri;
+						}
+					}
+				}
+				await lockSiblingsBefore(null);
+
+				const replyParent = insert.replyId != null ? lockedParents.get(insert.replyId) : undefined;
+				if (replyParent != null) {
+					insert.threadId = replyParent.threadId ?? replyParent.id;
+				} else if (formerReplyId != null) {
+					insert.threadId = sibling?.threadId ?? formerReplyId;
+				}
+
+				const relations: Partial<MiNoteRelation>[] = [];
+				if (insert.replyId != null && insert.replyId !== UNREFERENCEABLE_NOTE_ID) {
+					relations.push({ childId: insert.id, parentId: insert.replyId, kind: 0 });
+				}
+				if (insert.renoteId != null && insert.renoteId !== UNREFERENCEABLE_NOTE_ID && isRenote(insert)) {
+					const renoteParent = lockedParents.get(insert.renoteId);
+					relations.push({
+						childId: insert.id,
+						parentId: insert.renoteId,
+						kind: isQuote(insert) ? 1 : 2,
+						parentReplyUserId: renoteParent?.replyUserId ?? null,
+						parentReplyUserHost: renoteParent?.replyUserHost ?? null,
+						parentRenoteUserId: renoteParent?.renoteUserId ?? null,
+						parentRenoteUserHost: renoteParent?.renoteUserHost ?? null,
+					});
+				}
+
+				const pendings: MiNotePendingParent[] = [];
+				const replyPendingUri = unresolvedReplyUri != null ? this.pendingUriOf(unresolvedReplyUri) : null;
+				if (replyPendingUri != null) {
+					pendings.push({ parentUri: replyPendingUri, childId: insert.id, kind: 0 });
+				}
+				const renotePendingUri = unresolvedRenoteUri != null ? this.pendingUriOf(unresolvedRenoteUri) : null;
+				if (renotePendingUri != null && isRenote(insert)) {
+					pendings.push({ parentUri: renotePendingUri, childId: insert.id, kind: isQuote(insert) ? 1 : 2 });
+				}
+
+				const unlinkedReplyId = insert.replyId === UNREFERENCEABLE_NOTE_ID ? data.reply?.id ?? data.replyFormerId ?? null : null;
+				const unlinkedRenoteId = insert.renoteId === UNREFERENCEABLE_NOTE_ID ? data.renote?.id ?? data.renoteFormerId ?? null : null;
+				const unlinkedReplyUri = insert.replyId === UNREFERENCEABLE_NOTE_ID && data.reply != null ? this.uriOf(data.reply) : null;
+				const unlinkedRenoteUri = insert.renoteId === UNREFERENCEABLE_NOTE_ID && data.renote != null ? this.uriOf(data.renote) : null;
+
+				try {
+					await transactionalEntityManager.insert(MiNote, insert);
+				} catch (err) {
+					failedInsertion = err;
+					throw err;
+				}
+
+				if (await isDeletedNote(transactionalEntityManager, insert.id)) throw new DeletedNoteIdError();
+
+				if (lowersNoteIdFloor) {
+					await transactionalEntityManager.query(
+						'UPDATE "user" SET "noteIdFloor" = $2 WHERE "id" = $1 AND COALESCE("noteIdFloor", "id") > $2',
+						[user.id, insert.id],
+					);
+				}
+
+				if (insert.hasPoll) {
 					const poll = new MiPoll({
 						noteId: insert.id,
 						choices: data.poll!.choices,
@@ -722,17 +996,37 @@ export class NoteCreateService implements OnApplicationShutdown {
 					});
 
 					await transactionalEntityManager.insert(MiPoll, poll);
-				});
-			} else {
-				await this.notesRepository.insert(insert);
-			}
+				}
+
+				if (relations.length > 0) {
+					await transactionalEntityManager.insert(MiNoteRelation, relations);
+				}
+
+				if (insert.uri != null) {
+					await transactionalEntityManager.insert(MiNoteUri, { uri: insert.uri, noteId: insert.id });
+				}
+
+				if (pendings.length > 0) {
+					await transactionalEntityManager.insert(MiNotePendingParent, pendings);
+					waitingParentUris.push(...pendings.map(pending => pending.parentUri));
+				}
+
+				if (user.host == null && (unlinkedReplyId != null || unlinkedRenoteId != null)) {
+					await transactionalEntityManager.insert(MiNoteUnlinkedRelation, { noteId: insert.id, replyId: unlinkedReplyId, renoteId: unlinkedRenoteId, replyUri: unlinkedReplyUri, renoteUri: unlinkedRenoteUri });
+				}
+			});
 
 			return {
-				...insert,
-				reply: data.reply ?? null,
-				renote: data.renote ?? null,
+				note: {
+					...insert,
+					reply: data.reply != null && insert.replyId === data.reply.id ? data.reply : null,
+					renote: data.renote != null && insert.renoteId === data.renote.id ? data.renote : null,
+				},
+				waitingParentUris,
 			};
 		} catch (e) {
+			if (e instanceof DeletedNoteIdError || (e === failedInsertion && await this.isPrimaryKeyViolation(e))) return null;
+
 			// duplicate key error
 			if (isDuplicateKeyValueError(e)) {
 				const err = new Error('Duplicated note');
@@ -747,14 +1041,52 @@ export class NoteCreateService implements OnApplicationShutdown {
 	}
 
 	@bindThis
+	private async joinPendingChildren(parent: MiNote) {
+		const parentUri = parent.uri != null ? this.pendingUriOf(parent.uri) : null;
+		if (parentUri == null) return;
+
+		const waiting: PendingChild[] = await this.db.query(
+			'SELECT "childId", "kind" FROM "note_pending_parent" WHERE "parentUri" = $1',
+			[parentUri],
+		);
+		if (waiting.length === 0) return;
+
+		await joinChildrenToParent(this.db, this.idService, parent, parentUri, waiting);
+	}
+
+	@bindThis
+	private async joinWaitingParent(parentUri: string) {
+		if (this.pendingUriOf(parentUri) == null) return;
+
+		const uriRows: { noteId: MiNote['id'] }[] = await this.db.query('SELECT "noteId" FROM "note_uri" WHERE "uri" = ANY($1)', [synonymousUris(parentUri)]);
+
+		for (const uriRow of uriRows) {
+			const parent = await this.notesRepository.findOneBy({ id: uriRow.noteId });
+			if (parent != null) await this.joinPendingChildren(parent);
+		}
+	}
+
+	@bindThis
 	private async postNoteCreated(note: MiNote, user: {
 		id: MiUser['id'];
 		username: MiUser['username'];
 		host: MiUser['host'];
 		isBot: MiUser['isBot'];
-	}, data: Option, silent: boolean, tags: string[], mentionedUsers: MinimumUser[]) {
+	}, data: Option, silent: boolean, tags: string[], mentionedUsers: MinimumUser[], waitingParentUris: string[]) {
+		try {
+			await this.joinPendingChildren(note);
+			for (const parentUri of unique(waitingParentUris)) {
+				await this.joinWaitingParent(parentUri);
+			}
+		} catch (e) {
+			console.error(e);
+		}
+
+		const reply = data.reply != null && note.replyId === data.reply.id ? data.reply : null;
+		const renote = data.renote != null && note.renoteId === data.renote.id ? data.renote : null;
+
 		this.notesChart.update(note, true);
-		if (note.visibility !== 'specified' && (this.meta.enableChartsForRemoteUser || (user.host == null))) {
+		if (note.visibility !== 'specified' && (this.meta.enableChartsForRemoteUser || (user.host == null)) && !note.anonymouslySendToUserId && !note.anonymousChannelUsername) {
 			this.perUserNotesChart.update(user, note, true);
 		}
 
@@ -776,7 +1108,9 @@ export class NoteCreateService implements OnApplicationShutdown {
 		}
 
 		// Increment notes count (user)
-		this.incNotesCountOfUser(user);
+		if (!note.anonymouslySendToUserId && !note.anonymousChannelUsername) {
+			this.incNotesCountOfUser(user);
+		}
 
 		this.pushToTl(note, user);
 
@@ -785,18 +1119,18 @@ export class NoteCreateService implements OnApplicationShutdown {
 			channel: data.channel ?? null,
 		}, user);
 
-		if (data.reply) {
-			this.saveReply(data.reply, note);
+		if (reply) {
+			this.saveReply(reply, note);
 		}
 
-		if (data.reply == null) {
+		if (note.replyId == null && note.anonymouslySendToUserId == null && note.anonymousChannelUsername == null) {
 			// TODO: キャッシュ
 			this.followingsRepository.findBy({
 				followeeId: user.id,
 				notify: 'normal',
 			}).then(async followings => {
 				if (note.visibility !== 'specified') {
-					const isPureRenote = this.isRenote(data) && !this.isQuote(data) ? true : false;
+					const isPureRenote = isRenote(note) && !isQuote(note);
 					for (const following of followings) {
 						// TODO: ワードミュート考慮
 						let isRenoteMuted = false;
@@ -814,8 +1148,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 			});
 		}
 
-		if (data.renote && data.renote.userId !== user.id && !user.isBot) {
-			this.incRenoteCount(data.renote);
+		if (renote && (data.anonymouslySendToUser || data.channel?.anonymousStrategy || renote.userId !== user.id && !user.isBot)) {
+			this.incRenoteCount(renote);
 		}
 
 		if (data.poll && data.poll.expiresAt) {
@@ -843,7 +1177,17 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 			this.globalEventService.publishNotesStream(noteObj);
 
-			this.roleService.addNoteToRoleTimeline(noteObj);
+			if (!note.anonymouslySendToUserId) {
+				this.roleService.addNoteToRoleTimeline(noteObj);
+				this.webhookService.getActiveWebhooks().then(webhooks => {
+					webhooks = webhooks.filter(x => x.userId === user.id && x.on.includes('note'));
+					for (const webhook of webhooks) {
+						this.queueService.userWebhookDeliver(webhook, 'note', {
+							note: noteObj,
+						});
+					}
+				});
+			}
 
 			matchedAntennas.then(antennas => {
 				for (const antenna of antennas) {
@@ -852,37 +1196,36 @@ export class NoteCreateService implements OnApplicationShutdown {
 			});
 
 			this.webhookService.enqueueUserWebhook(user.id, 'note', { note: noteObj });
+			const nm = new NotificationManager(this.mutingsRepository, this.notificationService, this.followingsRepository, noteObj.user, note);
 
-			const nm = new NotificationManager(this.mutingsRepository, this.notificationService, this.followingsRepository, user, note);
+			await this.createMentionedEvents(mentionedUsers, note, data.reply ?? null, nm);
 
-			await this.createMentionedEvents(mentionedUsers, note, nm);
-
-			// If has in reply to note
-			if (data.reply) {
+		// If has in reply to note
+		if (reply) {
 				// 通知
-				if (data.reply.userHost === null) {
+				if (reply.userHost === null) {
 					const isThreadMuted = await this.noteThreadMutingsRepository.exists({
 						where: {
-							userId: data.reply.userId,
-							threadId: data.reply.threadId ?? data.reply.id,
+							userId: reply.userId,
+							threadId: note.threadId ?? note.id,
 						},
 					});
 
 					if (!isThreadMuted) {
-						nm.push(data.reply.userId, 'reply');
+						nm.push(reply.userId, 'reply');
 
 						// noteObj は skipHide で pack されているため、受信者向けに pack し直す
-						const packedForReplyUser = await this.noteEntityService.pack(note, { id: data.reply.userId }, { detail: true });
+						const packedForReplyUser = await this.noteEntityService.pack(note, { id: reply.userId }, { detail: true });
 						if (!packedForReplyUser.isHidden) {
-							this.globalEventService.publishMainStream(data.reply.userId, 'reply', packedForReplyUser);
-							this.webhookService.enqueueUserWebhook(data.reply.userId, 'reply', { note: packedForReplyUser });
+							this.globalEventService.publishMainStream(reply.userId, 'reply', packedForReplyUser);
+							this.webhookService.enqueueUserWebhook(reply.userId, 'reply', { note: packedForReplyUser });
 						}
 					}
 				}
 			}
 
 			// If it is renote
-			if (this.isRenote(data)) {
+			if (renote && this.isRenote(data)) {
 				const type = this.isQuote(data) ? 'quote' : 'renote';
 
 				// Notify
@@ -947,13 +1290,16 @@ export class NoteCreateService implements OnApplicationShutdown {
 				lastNotedAt: new Date(),
 			});
 
-			this.notesRepository.countBy({
-				userId: user.id,
-				channelId: data.channel.id,
-			}).then(count => {
+			const otherChannelNotesQuery = this.notesRepository.createQueryBuilder('note')
+				.where('note.userId = :userId', { userId: user.id })
+				.andWhere('note.channelId = :channelId', { channelId: data.channel.id })
+				.andWhere('note.id != :noteId', { noteId: note.id })
+				.orderBy('note.id', 'DESC');
+
+			this.queryService.fetchPaginationQueryAcrossPartitions(otherChannelNotesQuery, {}, 1, { floorKey: data.channel.id }).then(otherChannelNotes => {
 				// この処理が行われるのはノート作成後なので、ノートが一つしかなかったら最初の投稿だと判断できる
 				// TODO: とはいえノートを削除して何回も投稿すればその分だけインクリメントされる雑さもあるのでどうにかしたい
-				if (count === 1) {
+				if (otherChannelNotes.length === 0) {
 					this.channelsRepository.increment({ id: data.channel!.id }, 'usersCount', 1);
 				}
 			});
@@ -961,6 +1307,11 @@ export class NoteCreateService implements OnApplicationShutdown {
 
 		// Register to search database
 		this.index(note);
+
+		const actualUser = await this.usersRepository.findOneBy({ id: note.userId });
+		if (actualUser) {
+			this.circulationService.onNote(note, actualUser);
+		}
 	}
 
 	@bindThis
@@ -989,8 +1340,8 @@ export class NoteCreateService implements OnApplicationShutdown {
 			.where('id = :id', { id: renote.id })
 			.execute();
 
-		// 30%の確率、3日以内に投稿されたノートの場合ハイライト用ランキング更新
-		if (Math.random() < 0.3 && (Date.now() - this.idService.parse(renote.id).date.getTime()) < 1000 * 60 * 60 * 24 * 3) {
+		// 3日以内に投稿されたノートの場合ハイライト用ランキング更新
+		if ((Date.now() - this.idService.parse(renote.id).date.getTime()) < 1000 * 60 * 60 * 24 * 3) {
 			if (renote.channelId != null) {
 				if (renote.replyId == null) {
 					this.featuredService.updateInChannelNotesRanking(renote.channelId, renote.id, 5);
@@ -998,19 +1349,24 @@ export class NoteCreateService implements OnApplicationShutdown {
 			} else {
 				if (renote.visibility === 'public' && renote.userHost == null && renote.replyId == null) {
 					this.featuredService.updateGlobalNotesRanking(renote.id, 5);
-					this.featuredService.updatePerUserNotesRanking(renote.userId, renote.id, 5);
+					if (!renote.anonymouslySendToUserId) {
+						this.featuredService.updatePerUserNotesRanking(renote.userId, renote.id, 5);
+					}
 				}
 			}
 		}
 	}
 
 	@bindThis
-	private async createMentionedEvents(mentionedUsers: MinimumUser[], note: MiNote, nm: NotificationManager) {
+	private async createMentionedEvents(mentionedUsers: MinimumUser[], note: MiNote, reply: MiNote | null, nm: NotificationManager) {
+		const threadIds = [note.threadId ?? note.id];
+		if (note.replyId === UNREFERENCEABLE_NOTE_ID && reply != null) threadIds.push(reply.threadId ?? reply.id);
+
 		for (const u of mentionedUsers.filter(u => this.userEntityService.isLocalUser(u))) {
 			const isThreadMuted = await this.noteThreadMutingsRepository.exists({
 				where: {
 					userId: u.id,
-					threadId: note.threadId ?? note.id,
+					threadId: In(threadIds),
 				},
 			});
 
@@ -1090,7 +1446,10 @@ export class NoteCreateService implements OnApplicationShutdown {
 		if (note.channelId) {
 			this.fanoutTimelineService.push(`channelTimeline:${note.channelId}`, note.id, this.config.perChannelMaxNoteCacheCount, r);
 
-			this.fanoutTimelineService.push(`userTimelineWithChannel:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax, r);
+			if (!note.anonymousChannelUsername) {
+				// 匿名化戦略が有効なチャンネルのノートは、その外のタイムラインに流すと、どのチャンネル由来かが分かりづらいため、流さない
+				this.fanoutTimelineService.push(`userTimelineWithChannel:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax, r);
+			}
 
 			const channelFollowings = await this.channelFollowingsRepository.find({
 				where: {
@@ -1105,7 +1464,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 					this.fanoutTimelineService.push(`homeTimelineWithFiles:${channelFollowing.followerId}`, note.id, this.meta.perUserHomeTimelineCacheMax / 2, r);
 				}
 			}
-		} else {
+		} else if (!note.anonymouslySendToUserId) {
 			// TODO: キャッシュ？
 			// eslint-disable-next-line prefer-const
 			let [followings, userListMemberships] = await Promise.all([
@@ -1141,6 +1500,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 			for (const following of followings) {
 				// 基本的にvisibleUserIdsには自身のidが含まれている前提であること
 				if (note.visibility === 'specified' && !note.visibleUserIds.some(v => v === following.followerId)) continue;
+				if (note.anonymousChannelUsername) continue;
 
 				// 「自分自身への返信 or そのフォロワーへの返信」のどちらでもない場合
 				if (isReply(note, following.followerId)) {
@@ -1160,6 +1520,7 @@ export class NoteCreateService implements OnApplicationShutdown {
 					note.userId !== userListMembership.userListUserId &&
 					!note.visibleUserIds.some(v => v === userListMembership.userListUserId)
 				) continue;
+				if (note.anonymousChannelUsername) continue;
 
 				// 「自分自身への返信 or そのリストの作成者への返信」のどちらでもない場合
 				if (isReply(note, userListMembership.userListUserId)) {
@@ -1193,9 +1554,11 @@ export class NoteCreateService implements OnApplicationShutdown {
 					}
 				}
 			} else {
-				this.fanoutTimelineService.push(`userTimeline:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax, r);
-				if (note.fileIds.length > 0) {
-					this.fanoutTimelineService.push(`userTimelineWithFiles:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax / 2 : this.meta.perRemoteUserUserTimelineCacheMax / 2, r);
+				if (!note.anonymousChannelUsername) {
+					this.fanoutTimelineService.push(`userTimeline:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax : this.meta.perRemoteUserUserTimelineCacheMax, r);
+					if (note.fileIds.length > 0) {
+						this.fanoutTimelineService.push(`userTimelineWithFiles:${user.id}`, note.id, note.userHost == null ? this.meta.perLocalUserUserTimelineCacheMax / 2 : this.meta.perRemoteUserUserTimelineCacheMax / 2, r);
+					}
 				}
 
 				if (note.visibility === 'public' && note.userHost == null) {
@@ -1252,6 +1615,75 @@ export class NoteCreateService implements OnApplicationShutdown {
 				isFollowerHibernated: true,
 			});
 		}
+	}
+
+	@bindThis
+	private async genAnonymousChannelUsername(channel: MiChannel, userId: MiUser['id'], createdAt: Date): Promise<string> {
+		if (!channel.anonymousStrategy) {
+			throw new Error('channel.anonymousStrategy is not enabled');
+		}
+
+		let since: Date | null = new Date(Math.floor(createdAt.valueOf() / 864e5) * 864e5);
+		switch (channel.anonymousStrategy) {
+			case 'weekly':
+				since = new Date(since.valueOf() - since.getDay() * 864e5);
+				break;
+			case 'monthly':
+				since = new Date(since.valueOf() - (since.getDate() - 1) * 864e5);
+				break;
+			case 'yearly':
+				since = new Date(since.valueOf() - (since.getDate() - 1) * 864e5);
+				since.setMonth(0);
+				break;
+			case 'manual':
+				since = null;
+				break;
+		}
+
+		let until: Date | null = since && new Date(since.valueOf());
+		/* eslint-disable @typescript-eslint/no-non-null-assertion */
+		switch (channel.anonymousStrategy) {
+			case 'daily':
+				until = new Date(until!.valueOf() + 864e5);
+				break;
+			case 'weekly':
+				until = new Date(until!.valueOf() + 7 * 864e5);
+				break;
+			case 'monthly':
+				until!.setMonth(until!.getMonth() + 1);
+				break;
+			case 'yearly':
+				until!.setFullYear(until!.getFullYear() + 1);
+				break;
+		}
+		/* eslint-enable @typescript-eslint/no-non-null-assertion */
+
+		const nowId = this.idService.gen(createdAt.valueOf(), true);
+		const currentSaltModel = await this.channelAnonymousSaltsRepository.findOne({
+			where: {
+				channelId: channel.id,
+				since: LessThanOrEqual(nowId),
+				until: Or(Not(LessThanOrEqual(nowId)), IsNull()),
+			},
+			order: {
+				since: 'DESC',
+				until: {
+					direction: 'ASC',
+					nulls: 'LAST',
+				},
+			},
+		});
+
+		const saltModel = currentSaltModel ?? await this.channelAnonymousSaltsRepository.insert({
+			id: this.idService.gen(createdAt.valueOf()),
+			channelId: channel.id,
+			since: this.idService.gen(since ? since.valueOf() : 0, true),
+			until: until && this.idService.gen(until.valueOf(), true),
+			salt: crypto.getRandomValues(new BigInt64Array(1))[0].toString(),
+		}).then(x => this.channelAnonymousSaltsRepository.findOneByOrFail(x.identifiers[0]));
+
+		const salt = BigInt(saltModel!.salt);
+		return `${channel.anonymousStrategy === 'manual' ? 'x' : channel.anonymousStrategy[0]}.${crypto.createHash('shake256').update(userId + salt.toString(16).padStart(16, '0'), 'utf-8').copy({ outputLength: 6 }).digest('base64url')}`;
 	}
 
 	public checkProhibitedWordsContain(content: Parameters<UtilityService['concatNoteContentsForKeyWordCheck']>[0], prohibitedWords?: string[]) {

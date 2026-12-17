@@ -32,6 +32,7 @@ export type MfmBaseProps = {
 	author?: Misskey.entities.UserLite;
 	isNote?: boolean;
 	emojiUrls?: Record<string, string>;
+	emojiIds?: Record<string, string>;
 	rootScale?: number;
 	nyaize?: boolean | 'respect';
 	parsedNodes?: mfm.MfmNode[] | null;
@@ -459,7 +460,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 				}
 
 				case 'emojiCode': {
-					if (props.author?.host == null) {
+					if (props.author?.host == null && props.emojiUrls == null) {
 						return [h(CustomEmoji, {
 							name: token.props.name,
 							normal: props.plain,
@@ -476,11 +477,14 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 							return [h(CustomEmoji, {
 								name: token.props.name,
 								url: props.emojiUrls && props.emojiUrls[token.props.name],
+								emojiId: props.emojiIds?.[token.props.name],
 								normal: props.plain,
-								host: props.author.host,
+								host: props.author?.host ?? null,
 								useOriginalSize: scale >= 2.5,
-								// リモートの絵文字はリアクションできないので menuReaction は常に false
-								...(supportsEmojiMenu ? { menu: props.enableEmojiMenu, menuReaction: false } : {}),
+								...(props.author?.host == null
+									? emojiMenuProps
+									// リモートの絵文字はリアクションできないので menuReaction は常に false
+									: supportsEmojiMenu ? { menu: props.enableEmojiMenu, menuReaction: false } : {}),
 							})];
 						}
 					}

@@ -106,7 +106,11 @@ export class ApiCallService implements OnApplicationShutdown {
 		}, 1000 * 60 * 60);
 	}
 
-	#sendApiError(reply: FastifyReply, err: ApiError): void {
+	#sendApiError(reply: FastifyReply, err: ApiError | AuthenticationError): void {
+		if (err instanceof AuthenticationError) {
+			this.#sendAuthenticationError(reply, err);
+			return;
+		}
 		let statusCode = err.httpStatusCode;
 		if (err.httpStatusCode === 401) {
 			reply.header('WWW-Authenticate', 'Bearer realm="Misskey"');

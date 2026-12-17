@@ -9,10 +9,13 @@ import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
 import { baseQueueOptions, QUEUE } from '@/queue/const.js';
 import { allSettled } from '@/misc/promise-tracker.js';
+import { GlobalEventService } from '@/core/GlobalEventService.js';
 import {
 	DeliverJobData,
 	EndedPollNotificationJobData,
 	InboxJobData,
+	DbJobData,
+	DbJobMap,
 	RelationshipJobData,
 	UserWebhookDeliverJobData,
 	SystemWebhookDeliverJobData,
@@ -25,7 +28,7 @@ export type EndedPollNotificationQueue = Bull.Queue<EndedPollNotificationJobData
 export type PostScheduledNoteQueue = Bull.Queue<PostScheduledNoteJobData>;
 export type DeliverQueue = Bull.Queue<DeliverJobData>;
 export type InboxQueue = Bull.Queue<InboxJobData>;
-export type DbQueue = Bull.Queue;
+export type DbQueue = Bull.Queue<DbJobData<keyof DbJobMap>>;
 export type RelationshipQueue = Bull.Queue<RelationshipJobData>;
 export type ObjectStorageQueue = Bull.Queue;
 export type UserWebhookDeliverQueue = Bull.Queue<UserWebhookDeliverJobData>;
@@ -99,6 +102,7 @@ const $systemWebhookDeliver: Provider = {
 	imports: [
 	],
 	providers: [
+		GlobalEventService,
 		$system,
 		$endedPollNotification,
 		$postScheduledNote,
@@ -124,7 +128,15 @@ const $systemWebhookDeliver: Provider = {
 	],
 })
 export class QueueModule implements OnApplicationShutdown {
+	private queueEventListeners: Bull.QueueEvents[] = [];
+	private jobCache: Map<string, Bull.Job> = new Map();
+
 	constructor(
+		@Inject(DI.config)
+		private config: Config,
+
+		private globalEventService: GlobalEventService,
+
 		@Inject('queue:system') public systemQueue: SystemQueue,
 		@Inject('queue:endedPollNotification') public endedPollNotificationQueue: EndedPollNotificationQueue,
 		@Inject('queue:postScheduledNote') public postScheduledNoteQueue: PostScheduledNoteQueue,
@@ -137,9 +149,104 @@ export class QueueModule implements OnApplicationShutdown {
 		@Inject('queue:systemWebhookDeliver') public systemWebhookDeliverQueue: SystemWebhookDeliverQueue,
 	) {}
 
+	public startQueueEventListeners(): void {
+		if (this.queueEventListeners.length > 0) return;
+		this.initQueueEventListeners();
+	}
+
+	private getJobCacheKey(queueName: string, jobId: string): string {
+		return `${queueName}:${jobId}`;
+	}
+
+	private async getJobFromCache(jobId: string, queue: Bull.Queue, queueName: string): Promise<Bull.Job | undefined> {
+		const cacheKey = this.getJobCacheKey(queueName, jobId);
+		let job = this.jobCache.get(cacheKey);
+		if (!job) {
+			job = await queue.getJob(jobId);
+			if (job) {
+				this.jobCache.set(cacheKey, job);
+			}
+		}
+		return job;
+	}
+
+	private setupQueueEvents(queueName: string, queue: Bull.Queue) {
+		const queueEvents = new Bull.QueueEvents(queueName, baseQueueOptions(this.config, queueName));
+		this.queueEventListeners.push(queueEvents);
+
+		queueEvents.on('progress', async ({ jobId, data }) => {
+			const job = await this.getJobFromCache(jobId, queue, queueName);
+			if (job?.data?.user?.id && job.id) {
+				const state = await job.getState();
+				const progress = typeof data === 'number'
+					? data
+					: typeof job.progress === 'number'
+						? job.progress
+						: null;
+
+				this.globalEventService.publishJobStream(job.data.user.id, 'jobProgress', {
+					id: job.id,
+					name: job.name,
+					state,
+					progress,
+					timestamp: job.timestamp,
+					completedAt: job.finishedOn ?? null,
+				});
+			}
+		});
+
+		queueEvents.on('completed', async ({ jobId }) => {
+			const job = await this.getJobFromCache(jobId, queue, queueName);
+			if (job?.data?.user?.id && job.id) {
+				const state = await job.getState();
+				this.globalEventService.publishJobStream(job.data.user.id, 'jobCompleted', {
+					id: job.id,
+					name: job.name,
+					state,
+					progress: typeof job.progress === 'number' ? job.progress : null,
+					timestamp: job.timestamp,
+					completedAt: job.finishedOn ?? null,
+				});
+			}
+			this.jobCache.delete(this.getJobCacheKey(queueName, jobId));
+		});
+
+		queueEvents.on('failed', async ({ jobId }) => {
+			const job = await this.getJobFromCache(jobId, queue, queueName);
+			if (job?.data?.user?.id && job.id) {
+				const state = await job.getState();
+				this.globalEventService.publishJobStream(job.data.user.id, 'jobFailed', {
+					id: job.id,
+					name: job.name,
+					state,
+					progress: typeof job.progress === 'number' ? job.progress : null,
+					timestamp: job.timestamp,
+					completedAt: job.finishedOn ?? null,
+				});
+			}
+			this.jobCache.delete(this.getJobCacheKey(queueName, jobId));
+		});
+	}
+
+	private initQueueEventListeners() {
+		this.setupQueueEvents(QUEUE.SYSTEM, this.systemQueue);
+		this.setupQueueEvents(QUEUE.ENDED_POLL_NOTIFICATION, this.endedPollNotificationQueue);
+		this.setupQueueEvents(QUEUE.POST_SCHEDULED_NOTE, this.postScheduledNoteQueue);
+		this.setupQueueEvents(QUEUE.DELIVER, this.deliverQueue);
+		this.setupQueueEvents(QUEUE.INBOX, this.inboxQueue);
+		this.setupQueueEvents(QUEUE.DB, this.dbQueue);
+		this.setupQueueEvents(QUEUE.RELATIONSHIP, this.relationshipQueue);
+		this.setupQueueEvents(QUEUE.OBJECT_STORAGE, this.objectStorageQueue);
+		this.setupQueueEvents(QUEUE.USER_WEBHOOK_DELIVER, this.userWebhookDeliverQueue);
+		this.setupQueueEvents(QUEUE.SYSTEM_WEBHOOK_DELIVER, this.systemWebhookDeliverQueue);
+	}
+
 	public async dispose(): Promise<void> {
 		// Wait for all potential queue jobs
 		await allSettled();
+		this.jobCache.clear();
+		await Promise.all(this.queueEventListeners.map(qe => qe.close()));
+		this.queueEventListeners = [];
 		// And then close all queues
 		await Promise.all([
 			this.systemQueue.close(),
@@ -155,7 +262,7 @@ export class QueueModule implements OnApplicationShutdown {
 		]);
 	}
 
-	async onApplicationShutdown(signal: string): Promise<void> {
+	async onApplicationShutdown(_signal: string): Promise<void> {
 		await this.dispose();
 	}
 }

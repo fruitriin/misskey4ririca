@@ -53,6 +53,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const emojis = await this.emojisRepository.find({
 				where: {
 					host: IsNull(),
+					hidden: false,
 				},
 				order: {
 					category: 'ASC',

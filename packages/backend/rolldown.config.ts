@@ -78,6 +78,7 @@ export default defineConfig((args) => {
 				'./src/boot/cli.ts',
 				'./src/config.ts',
 				'./src/postgres.ts',
+				'./src/misc/partition-copies.ts',
 				'./src/server/api/openapi/gen-spec.ts',
 			],
 			platform: 'node',

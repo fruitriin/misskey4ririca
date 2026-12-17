@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import isChromatic from 'chromatic/isChromatic';
 import { computed } from 'vue';
 import { i18n } from '@/i18n.js';
-import { dateTimeFormat } from '@@/js/intl-const.js';
+import { dateTimeFormat, dateTimeWithWeekdayFormat } from '@@/js/intl-const.js';
 import { parseTime, formatRelativeTime } from '@@/js/relative-time.js';
 import { useLowresTime } from '@@/js/use-lowres-time.js';
 
@@ -25,15 +25,19 @@ const props = withDefaults(defineProps<{
 	origin?: Date | null;
 	mode?: 'relative' | 'absolute' | 'detail';
 	colored?: boolean;
+	showWeekday?: boolean;
 }>(), {
 	origin: isChromatic() ? () => new Date('2023-04-01T00:00:00Z') : null,
 	mode: 'relative',
+	showWeekday: false,
 });
 
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss
 const _time = computed(() => parseTime(props.time));
 const invalid = computed(() => Number.isNaN(_time.value));
-const absolute = computed(() => (!invalid.value ? dateTimeFormat.format(_time.value) : i18n.ts._ago.invalid));
+const absolute = computed(() => (!invalid.value
+	? (props.showWeekday ? dateTimeWithWeekdayFormat : dateTimeFormat).format(_time.value)
+	: i18n.ts._ago.invalid));
 
 // 10秒ごとの再計算のたびに作り直さないよう、インスタンスごとに一度だけ作る
 const relativeTimeLocale = {

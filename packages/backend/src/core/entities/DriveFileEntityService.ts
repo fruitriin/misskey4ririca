@@ -4,9 +4,10 @@
  */
 
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
-import { In } from 'typeorm';
+import * as Redis from 'ioredis';
+import { DataSource, In, Repository } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { DriveFilesRepository, MiMeta } from '@/models/_.js';
+import type { DriveFilesRepository, UserDriveUsagesRepository, MiMeta } from '@/models/_.js';
 import type { Config } from '@/config.js';
 import type { Packed } from '@/misc/json-schema.js';
 import { awaitAll } from '@/misc/prelude/await-all.js';
@@ -31,6 +32,8 @@ type PackOptions = {
 
 @Injectable()
 export class DriveFileEntityService {
+	private chartPerUserDrivesRepository: Repository<never>;
+
 	constructor(
 		@Inject(DI.config)
 		private config: Config,
@@ -38,8 +41,17 @@ export class DriveFileEntityService {
 		@Inject(DI.meta)
 		private meta: MiMeta,
 
+		@Inject(DI.db)
+		private db: DataSource,
+
+		@Inject(DI.redis)
+		private redisClient: Redis.Redis,
+
 		@Inject(DI.driveFilesRepository)
 		private driveFilesRepository: DriveFilesRepository,
+
+		@Inject(DI.userDriveUsagesRepository)
+		private userDriveUsagesRepository: UserDriveUsagesRepository,
 
 		// 循環参照のため / for circular dependency
 		@Inject(forwardRef(() => UserEntityService))
@@ -50,6 +62,7 @@ export class DriveFileEntityService {
 		private videoProcessingService: VideoProcessingService,
 		private idService: IdService,
 	) {
+		this.chartPerUserDrivesRepository = db.getRepository('__chart__per_user_drive');
 	}
 
 	@bindThis
@@ -141,14 +154,9 @@ export class DriveFileEntityService {
 	public async calcDriveUsageOf(user: MiUser['id'] | { id: MiUser['id'] }): Promise<number> {
 		const id = typeof user === 'object' ? user.id : user;
 
-		const { sum } = await this.driveFilesRepository
-			.createQueryBuilder('file')
-			.where('file.userId = :id', { id: id })
-			.andWhere('file.isLink = FALSE')
-			.select('SUM(file.size)', 'sum')
-			.getRawOne();
+		const row = await this.userDriveUsagesRepository.findOneBy({ userId: id });
 
-		return parseInt(sum, 10) || 0;
+		return row?.usage ?? 0;
 	}
 
 	@bindThis
@@ -161,6 +169,22 @@ export class DriveFileEntityService {
 			.getRawOne();
 
 		return parseInt(sum, 10) || 0;
+	}
+
+	@bindThis
+	public async calcDriveBandwidthOf(user: MiUser['id'] | { id: MiUser['id'] }, durationHr: number): Promise<number> {
+		const id = typeof user === 'object' ? user.id : user;
+
+		const { sum } = await this.chartPerUserDrivesRepository
+			.createQueryBuilder('chart')
+			.where('chart.group = :id', { id })
+			.andWhere('chart.date >= :date', { date: Math.floor(Date.now() / 36e5 - durationHr) * 36e2 })
+			.select('SUM(chart.___incSize)', 'sum')
+			.getRawOne();
+
+		const add = await this.redisClient.get(`driveubh:${id}`);
+
+		return parseInt(sum || '0', 10) * 1024 + parseInt(add || '0', 10);
 	}
 
 	@bindThis

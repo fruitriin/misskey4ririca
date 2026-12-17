@@ -73,6 +73,7 @@ export class SigninApiService {
 				password?: string;
 				token?: string;
 				credential?: AuthenticationResponseJSON;
+				capableConditionalCreate?: boolean;
 				'hcaptcha-response'?: string;
 				'g-recaptcha-response'?: string;
 				'turnstile-response'?: string;
@@ -95,6 +96,16 @@ export class SigninApiService {
 			return { error };
 		}
 
+		if (typeof username !== 'string') {
+			reply.code(400);
+			return;
+		}
+
+		if (token != null && typeof token !== 'string') {
+			reply.code(400);
+			return;
+		}
+
 		// not more than 1 attempt per second and not more than 10 attempts per hour
 		if (this.config.enableIpRateLimit) {
 			if (process.env.NODE_ENV === 'production' && (request.ip === '::1' || request.ip === '127.0.0.1')) {
@@ -111,16 +122,6 @@ export class SigninApiService {
 					},
 				};
 			}
-		}
-
-		if (typeof username !== 'string') {
-			reply.code(400);
-			return;
-		}
-
-		if (token != null && typeof token !== 'string') {
-			reply.code(400);
-			return;
 		}
 
 		// Fetch user
@@ -183,30 +184,60 @@ export class SigninApiService {
 		if (!profile.twoFactorEnabled) {
 			if (process.env.NODE_ENV !== 'test') {
 				if (this.meta.enableHcaptcha && this.meta.hcaptchaSecretKey) {
+					if (!body['hcaptcha-response']) {
+						return {
+							finished: false,
+							next: 'captcha',
+						} satisfies Misskey.entities.SigninFlowResponse;
+					}
 					await this.captchaService.verifyHcaptcha(this.meta.hcaptchaSecretKey, body['hcaptcha-response']).catch(err => {
 						throw new FastifyReplyError(400, err);
 					});
 				}
 
 				if (this.meta.enableMcaptcha && this.meta.mcaptchaSecretKey && this.meta.mcaptchaSitekey && this.meta.mcaptchaInstanceUrl) {
+					if (!body['m-captcha-response']) {
+						return {
+							finished: false,
+							next: 'captcha',
+						} satisfies Misskey.entities.SigninFlowResponse;
+					}
 					await this.captchaService.verifyMcaptcha(this.meta.mcaptchaSecretKey, this.meta.mcaptchaSitekey, this.meta.mcaptchaInstanceUrl, body['m-captcha-response']).catch(err => {
 						throw new FastifyReplyError(400, err);
 					});
 				}
 
 				if (this.meta.enableRecaptcha && this.meta.recaptchaSecretKey) {
+					if (!body['g-recaptcha-response']) {
+						return {
+							finished: false,
+							next: 'captcha',
+						} satisfies Misskey.entities.SigninFlowResponse;
+					}
 					await this.captchaService.verifyRecaptcha(this.meta.recaptchaSecretKey, body['g-recaptcha-response']).catch(err => {
 						throw new FastifyReplyError(400, err);
 					});
 				}
 
 				if (this.meta.enableTurnstile && this.meta.turnstileSecretKey) {
+					if (!body['turnstile-response']) {
+						return {
+							finished: false,
+							next: 'captcha',
+						} satisfies Misskey.entities.SigninFlowResponse;
+					}
 					await this.captchaService.verifyTurnstile(this.meta.turnstileSecretKey, body['turnstile-response']).catch(err => {
 						throw new FastifyReplyError(400, err);
 					});
 				}
 
 				if (this.meta.enableTestcaptcha) {
+					if (!body['testcaptcha-response']) {
+						return {
+							finished: false,
+							next: 'captcha',
+						} satisfies Misskey.entities.SigninFlowResponse;
+					}
 					await this.captchaService.verifyTestcaptcha(body['testcaptcha-response']).catch(err => {
 						throw new FastifyReplyError(400, err);
 					});
@@ -214,7 +245,7 @@ export class SigninApiService {
 			}
 
 			if (same) {
-				return this.signinService.signin(request, reply, user);
+				return await this.signinService.signin(request, reply, user, body.capableConditionalCreate);
 			} else {
 				return await fail(403, {
 					id: '932c904e-9460-45b7-9ce6-7ed33be7eb2c',
@@ -237,31 +268,25 @@ export class SigninApiService {
 				});
 			}
 
-			return this.signinService.signin(request, reply, user);
+			return await this.signinService.signin(request, reply, user, body.capableConditionalCreate);
 		} else if (body.credential) {
-			if (!same && !profile.usePasswordLessLogin) {
-				return await fail(403, {
-					id: '932c904e-9460-45b7-9ce6-7ed33be7eb2c',
-				});
-			}
+			const authorized = await this.webAuthnService.verifyAuthentication(body.credential, user.id);
 
-			const authorized = await this.webAuthnService.verifyAuthentication(user.id, body.credential);
-
-			if (authorized) {
-				return this.signinService.signin(request, reply, user);
+			if (authorized?.[0] === user.id) {
+				if (authorized[1] || same) {
+					return await this.signinService.signin(request, reply, user, body.capableConditionalCreate);
+				} else {
+					return await fail(403, {
+						id: '932c904e-9460-45b7-9ce6-7ed33be7eb2c',
+					});
+				}
 			} else {
 				return await fail(403, {
 					id: '93b86c4b-72f9-40eb-9815-798928603d1e',
 				});
 			}
-		} else if (securityKeysAvailable) {
-			if (!same && !profile.usePasswordLessLogin) {
-				return await fail(403, {
-					id: '932c904e-9460-45b7-9ce6-7ed33be7eb2c',
-				});
-			}
-
-			const authRequest = await this.webAuthnService.initiateAuthentication(user.id);
+		} else if (securityKeysAvailable && profile.usePasswordLessLogin) {
+			const authRequest = await this.webAuthnService.initiateAuthentication(user.id, 'discouraged');
 
 			reply.code(200);
 			return {
@@ -275,10 +300,12 @@ export class SigninApiService {
 					id: '932c904e-9460-45b7-9ce6-7ed33be7eb2c',
 				});
 			} else {
+				const authRequest = securityKeysAvailable ? await this.webAuthnService.initiateAuthentication(user.id, 'discouraged') : undefined;
 				reply.code(200);
 				return {
 					finished: false,
 					next: 'totp',
+					authRequest,
 				} satisfies Misskey.entities.SigninFlowResponse;
 			}
 		}

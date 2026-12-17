@@ -15,12 +15,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.headerLeft">
 			<button v-if="!fixed" :class="$style.cancel" class="_button" @click="cancel"><i class="ti ti-x"></i></button>
 			<button ref="accountMenuEl" v-click-anime v-tooltip="i18n.ts.account" class="_button" @click="openAccountMenu">
-				<img :class="$style.avatar" :src="(postAccount ?? $i).avatarUrl" style="border-radius: 100%;"/>
+				<img :class="$style.avatar" :src="(postAccount ?? $i).avatarUrl" :alt="(postAccount ?? $i).username" style="border-radius: 100%;"/>
 			</button>
 		</div>
 		<div :class="$style.headerRight">
 			<template v-if="!(targetChannel != null && fixed)">
-				<button v-if="targetChannel == null" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" @click="setVisibility">
+				<button v-if="anonymouslySendToUser" class="_button" :class="[$style.headerRightItem, $style.visibility]" disabled>
+					<span :class="$style.headerRightButtonText">
+						<I18n :src="i18n.ts.anonymouslySendToUser" tag="span">
+							<template #user>
+								<MkA v-user-preview="anonymouslySendToUser.id" :to="userPage(anonymouslySendToUser)">
+									<MkUserName :user="anonymouslySendToUser"/>
+								</MkA>
+							</template>
+						</I18n>
+					</span>
+				</button>
+				<button v-else-if="targetChannel == null" ref="visibilityButton" v-tooltip="i18n.ts.visibility" :class="['_button', $style.headerRightItem, $style.visibility]" @click="setVisibility">
 					<span v-if="visibility === 'public'"><i class="ti ti-world"></i></span>
 					<span v-if="visibility === 'home'"><i class="ti ti-home"></i></span>
 					<span v-if="visibility === 'followers'"><i class="ti ti-lock"></i></span>
@@ -32,7 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="$style.headerRightButtonText">{{ targetChannel.name }}</span>
 				</button>
 			</template>
-			<button v-if="visibility !== 'specified'" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null" @click="toggleLocalOnly">
+			<button v-if="visibility !== 'specified' && !anonymouslySendToUser" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null" @click="toggleLocalOnly">
 				<span v-if="!localOnly"><i class="ti ti-rocket"></i></span>
 				<span v-else><i class="ti ti-rocket-off"></i></span>
 			</button>
@@ -71,12 +82,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</I18n> - <button class="_textButton" @click="cancelSchedule()">{{ i18n.ts.cancel }}</button>
 	</MkInfo>
 	<MkInfo v-if="hasNotSpecifiedMentions" warn :class="$style.hasNotSpecifiedMentions">{{ i18n.ts.notSpecifiedMentionWarning }} - <button class="_textButton" @click="addMissingMention()">{{ i18n.ts.add }}</button></MkInfo>
+	<MkInfo v-if="localOnly && !targetChannel && !anonymouslySendToUser" warn>{{ i18n.ts.disableFederationDeprecationWarning }}</MkInfo>
 	<div v-show="useCw" :class="$style.cwOuter">
 		<input ref="cwInputEl" v-model="cw" :class="$style.cw" :placeholder="i18n.ts.annotation" @keydown="onKeydown" @keyup="onKeyup" @compositionend="onCompositionEnd">
 		<div v-if="maxCwTextLength - cwTextLength < 20" :class="['_acrylic', $style.cwTextCount, { [$style.cwTextOver]: cwTextLength > maxCwTextLength }]">{{ maxCwTextLength - cwTextLength }}</div>
 	</div>
 	<div :class="[$style.textOuter, { [$style.withCw]: useCw }]">
 		<div v-if="targetChannel" :class="$style.colorBar" :style="{ background: targetChannel.color }"></div>
+		<div v-if="visibility === 'followers'" :class="$style.followersBar"></div>
+		<div v-if="visibility === 'specified'" :class="$style.specifiedBar"></div>
 		<textarea ref="textareaEl" v-model="text" :class="[$style.text]" :disabled="posting || posted" :readonly="textAreaReadOnly" :placeholder="placeholder" data-testid="post-form-text" @keydown="onKeydown" @keyup="onKeyup" @paste="onPaste" @compositionupdate="onCompositionUpdate" @compositionend="onCompositionEnd"></textarea>
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
@@ -94,14 +108,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<footer ref="footerEl" :class="$style.footer">
 		<div :class="$style.footerLeft">
-			<button v-tooltip="i18n.ts.attachFile + ' (' + i18n.ts.upload + ')'" class="_button" :class="$style.footerButton" @click="chooseFileFromPc"><i class="ti ti-photo-plus"></i></button>
-			<button v-tooltip="i18n.ts.attachFile + ' (' + i18n.ts.fromDrive + ')'" class="_button" :class="$style.footerButton" @click="chooseFileFromDrive"><i class="ti ti-cloud-download"></i></button>
+			<button v-tooltip="i18n.ts.attachFile + ' (' + i18n.ts.upload + ')'" class="_button" :class="$style.footerButton" :disabled="isAnonymouslySending" @click="chooseFileFromPc"><i class="ti ti-photo-plus"></i></button>
+			<button v-tooltip="i18n.ts.attachFile + ' (' + i18n.ts.fromDrive + ')'" class="_button" :class="$style.footerButton" :disabled="isAnonymouslySending" @click="chooseFileFromDrive"><i class="ti ti-cloud-download"></i></button>
 			<button v-tooltip="i18n.ts.poll" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: poll }]" @click="togglePoll"><i class="ti ti-chart-arrows"></i></button>
 			<button v-tooltip="i18n.ts.useCw" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: useCw }]" @click="useCw = !useCw"><i class="ti ti-eye-off"></i></button>
 			<button v-tooltip="i18n.ts.hashtags" class="_button" :class="[$style.footerButton, { [$style.footerButtonActive]: withHashtags }]" @click="withHashtags = !withHashtags"><i class="ti ti-hash"></i></button>
 			<button v-tooltip="i18n.ts.mention" class="_button" :class="$style.footerButton" @click="insertMention"><i class="ti ti-at"></i></button>
 			<button v-if="showAddMfmFunction" v-tooltip="i18n.ts.addMfmFunction" :class="['_button', $style.footerButton]" @click="insertMfmFunction"><i class="ti ti-palette"></i></button>
 			<button v-if="postFormActions.length > 0" v-tooltip="i18n.ts.plugins" class="_button" :class="$style.footerButton" @click="showActions"><i class="ti ti-plug"></i></button>
+			<button v-tooltip="i18n.ts.publicLetter" class="_button" :class="$style.footerButton" :disabled="hasTargetChannel" @click="setASUT"><i class="ti" :class="anonymouslySendToUser ? 'ti-eyeglass-off' : 'ti-eyeglass'"></i></button>
 		</div>
 		<div :class="$style.footerRight">
 			<button v-tooltip="i18n.ts.emoji" :class="['_button', $style.footerButton]" @click="insertEmoji"><i class="ti ti-mood-happy"></i></button>
@@ -131,6 +146,7 @@ import XPostFormAttaches from '@/components/MkPostFormAttaches.vue';
 import XTextCounter from '@/components/MkPostForm.TextCounter.vue';
 import MkPollEditor from '@/components/MkPollEditor.vue';
 import MkNoteSimple from '@/components/MkNoteSimple.vue';
+import { userPage } from '@@/js/user.js';
 import { erase, unique } from '@/utility/array.js';
 import { extractMentions } from '@/utility/extract-mentions.js';
 import { formatTimeString } from '@/utility/format-time-string.js';
@@ -210,6 +226,7 @@ const visibleUsers = ref<Misskey.entities.UserLite[]>([]);
 if (props.initialVisibleUsers) {
 	props.initialVisibleUsers.forEach(u => pushVisibleUser(u));
 }
+const anonymouslySendToUser = ref<Misskey.entities.UserLite | null>(props.initialAnonymouslySendToUser ?? null);
 const reactionAcceptance = ref(store.s.reactionAcceptance);
 const scheduledAt = ref<number | null>(null);
 const draghover = ref(false);
@@ -223,6 +240,8 @@ const justEndedComposition = ref(false);
 const renoteTargetNote: ShallowRef<PostFormProps['renote'] | null> = shallowRef(props.renote);
 const replyTargetNote: ShallowRef<PostFormProps['reply'] | null> = shallowRef(props.reply);
 const targetChannel = shallowRef(props.channel);
+const isAnonymouslySending = computed((): boolean => anonymouslySendToUser.value !== null);
+const hasTargetChannel = computed((): boolean => targetChannel.value != null);
 
 const serverDraftId = ref<string | null>(null);
 const postFormActions = getPluginHandlers('post_form_action');
@@ -325,6 +344,7 @@ const canPost = computed((): boolean => {
 				) : true
 		) &&
 		(files.value.length <= 16) &&
+		(!anonymouslySendToUser.value || (!anonymouslySendToUser.value.host && !$i.isSilenced && visibility.value === 'public' && !files.value.length && text.value.startsWith(`@${anonymouslySendToUser.value.username} `))) &&
 		(!poll.value || poll.value.choices.length >= 2);
 });
 
@@ -350,12 +370,18 @@ watch(visibleUsers, () => {
 	deep: true,
 });
 
+watch([prefer.r.rememberNoteVisibility, store.r.visibility], ([rememberNoteVisibilityValue, visibilityValue]) => {
+	if (rememberNoteVisibilityValue) {
+		visibility.value = visibilityValue;
+	}
+});
+
 if (props.mention) {
 	text.value = props.mention.host ? `@${props.mention.username}@${toASCII(props.mention.host)}` : `@${props.mention.username}`;
 	text.value += ' ';
 }
 
-if (replyTargetNote.value && (replyTargetNote.value.user.username !== $i.username || (replyTargetNote.value.user.host != null && replyTargetNote.value.user.host !== host))) {
+if (replyTargetNote.value && (replyTargetNote.value.user.username !== $i.username && !replyTargetNote.value.user.username.includes('.') || (replyTargetNote.value.user.host != null && replyTargetNote.value.user.host !== host))) {
 	text.value = `@${replyTargetNote.value.user.username}${replyTargetNote.value.user.host != null ? '@' + toASCII(replyTargetNote.value.user.host) : ''} `;
 }
 
@@ -436,6 +462,8 @@ function watchForDraft() {
 	watch(quoteId, () => saveDraft());
 	watch(reactionAcceptance, () => saveDraft());
 	watch(scheduledAt, () => saveDraft());
+	watch(visibleUsers, () => saveDraft(), { deep: true });
+	watch(anonymouslySendToUser, () => saveDraft(), { deep: true });
 }
 
 function checkMissingMention() {
@@ -712,11 +740,17 @@ function removeVisibleUser(id: string) {
 
 function clear() {
 	text.value = '';
+	imeText.value = '';
 	cw.value = null;
 	files.value = [];
 	poll.value = null;
 	quoteId.value = null;
 	scheduledAt.value = null;
+	if (anonymouslySendToUser.value) {
+		localOnly.value = props.initialLocalOnly ?? prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly;
+		visibility.value = props.initialVisibility ?? prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility;
+		anonymouslySendToUser.value = null;
+	}
 	uploader.reset();
 }
 
@@ -886,6 +920,7 @@ function saveDraft() {
 	draftsData[draftKey.value] = {
 		updatedAt: new Date().toISOString(),
 		data: {
+			id: props.initialNote?.id,
 			text: text.value,
 			useCw: useCw.value,
 			cw: cw.value,
@@ -897,6 +932,7 @@ function saveDraft() {
 			quoteId: quoteId.value,
 			reactionAcceptance: reactionAcceptance.value,
 			scheduledAt: scheduledAt.value,
+			anonymouslySendToUserId: anonymouslySendToUser.value?.id,
 		},
 	};
 
@@ -951,6 +987,10 @@ async function uploadFiles() {
 }
 
 async function post(ev?: PointerEvent) {
+	textareaEl.value?.blur();
+	cwInputEl.value?.blur();
+	hashtagsInputEl.value?.blur();
+
 	if (ev != null) {
 		const el = (ev.currentTarget ?? ev.target) as HTMLElement | null;
 
@@ -987,7 +1027,7 @@ async function post(ev?: PointerEvent) {
 	)) {
 		const { canceled, result } = await os.actions({
 			type: 'warning',
-			text: i18n.ts.thisPostMayBeAnnoying,
+			text: i18n.ts.thisPostMayBeAnnoyingBecauseYouAreUsingEmphasizedMfm,
 			actions: [{
 				value: 'home',
 				text: i18n.ts.thisPostMayBeAnnoyingHome,
@@ -998,6 +1038,7 @@ async function post(ev?: PointerEvent) {
 			}, {
 				value: 'ignore',
 				text: i18n.ts.thisPostMayBeAnnoyingIgnore,
+				danger: true,
 			}],
 		});
 
@@ -1005,6 +1046,31 @@ async function post(ev?: PointerEvent) {
 		if (result === 'cancel') return;
 		if (result === 'home') {
 			visibility.value = 'home';
+		}
+	}
+
+	if (localOnly.value && !targetChannel.value && !anonymouslySendToUser.value && (replyTargetNote.value && !replyTargetNote.value.localOnly || renoteTargetNote.value && !renoteTargetNote.value.localOnly)) {
+		const { canceled, result } = await os.actions({
+			type: 'warning',
+			text: i18n.ts.thisPostMayBeAnnoyingBecauseYouAreInteractingWithoutFederationToFederatedNote,
+			actions: [{
+				value: 'federate',
+				text: i18n.ts.thisPostMayBeAnnoyingFederate,
+				primary: true,
+			}, {
+				value: 'cancel',
+				text: i18n.ts.thisPostMayBeAnnoyingCancel,
+			}, {
+				value: 'ignore',
+				text: i18n.ts.thisPostMayBeAnnoyingIgnore,
+				danger: true,
+			}],
+		});
+
+		if (canceled) return;
+		if (result === 'cancel') return;
+		if (result === 'federate') {
+			localOnly.value = false;
 		}
 	}
 
@@ -1029,10 +1095,11 @@ async function post(ev?: PointerEvent) {
 		visibility: visibility.value,
 		visibleUserIds: visibility.value === 'specified' ? visibleUsers.value.map(u => u.id) : undefined,
 		reactionAcceptance: reactionAcceptance.value,
+		anonymouslySendToUserId: anonymouslySendToUser.value?.id,
 	};
 
 	if (withHashtags.value && hashtags.value && hashtags.value.trim() !== '') {
-		const hashtags_ = hashtags.value.trim().split(' ').map(x => x.startsWith('#') ? x : '#' + x).join(' ');
+		const hashtags_ = hashtags.value.split(/\s+/).filter(x => x).map(x => x.startsWith('#') ? x : '#' + x).join(' ');
 		if (!postData.text) {
 			postData.text = hashtags_;
 		} else {
@@ -1136,6 +1203,9 @@ async function post(ev?: PointerEvent) {
 			if (m === 0 && s === 0) {
 				claimAchievement('postedAt0min0sec');
 			}
+			if (postData.anonymouslySendToUserId) {
+				os.pageWindow(`/notes/${res.createdNote.id}`);
+			}
 
 			if (serverDraftId.value != null) {
 				misskeyApi('notes/drafts/delete', { draftId: serverDraftId.value });
@@ -1143,9 +1213,10 @@ async function post(ev?: PointerEvent) {
 		});
 	}).catch(err => {
 		posting.value = false;
+		const errId = typeof err === 'object' && err !== null && 'id' in err ? String(err.id) : '';
 		os.alert({
 			type: 'error',
-			text: err.message + '\n' + (err as any).id,
+			text: err.message + '\n' + errId,
 		});
 	});
 }
@@ -1167,6 +1238,25 @@ function insertMention() {
 		if (textareaEl.value == null) return;
 		insertTextAtCursor(textareaEl.value, '@' + Misskey.acct.toString(user) + ' ');
 	});
+}
+
+function setASUT() {
+	if (anonymouslySendToUser.value) {
+		localOnly.value = props.initialLocalOnly ?? (prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly);
+		visibility.value = props.initialVisibility ?? (prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility);
+		anonymouslySendToUser.value = null;
+	} else {
+		os.selectUser().then(user => {
+			const prefix = `@${Misskey.acct.toString(user)} `;
+			if (!text.value.startsWith(prefix)) {
+				text.value = prefix + text.value;
+			}
+			files.value = [];
+			visibility.value = 'public';
+			localOnly.value = true;
+			anonymouslySendToUser.value = user;
+		});
+	}
 }
 
 async function insertEmoji(ev: PointerEvent) {
@@ -1415,7 +1505,7 @@ onMounted(() => {
 				text.value = draft.data.text;
 				useCw.value = draft.data.useCw;
 				cw.value = draft.data.cw;
-				visibility.value = draft.data.visibility;
+				visibility.value = draft.data.id || !prefer.s.rememberNoteVisibility ? draft.data.visibility : store.s.visibility;
 				localOnly.value = draft.data.localOnly;
 				files.value = (draft.data.files || []).filter(draftFile => draftFile);
 				if (draft.data.poll) {
@@ -1429,6 +1519,11 @@ onMounted(() => {
 				quoteId.value = draft.data.quoteId;
 				reactionAcceptance.value = draft.data.reactionAcceptance;
 				scheduledAt.value = draft.data.scheduledAt ?? null;
+				if (draft.data.anonymouslySendToUserId) {
+					misskeyApi('users/show', { userId: draft.data.anonymouslySendToUserId }).then(res => {
+						anonymouslySendToUser.value = res;
+					});
+				}
 			}
 		}
 
@@ -1583,9 +1678,28 @@ defineExpose({
 	top: 0px;
 	left: 12px;
 	width: 5px;
-	height: 100% ;
+	height: 100%;
 	border-radius: 999px;
 	pointer-events: none;
+}
+
+.followersBar {
+	position: absolute;
+	top: 0px;
+	right: 12px;
+	height: 100%;
+	pointer-events: none;
+	border-right: 5px dotted;
+}
+
+.specifiedBar {
+	position: absolute;
+	top: 0px;
+	right: 12px;
+	height: 100%;
+	pointer-events: none;
+	border-right: 5px solid;
+	border-radius: 2.5px;
 }
 
 .submitInner {

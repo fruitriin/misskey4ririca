@@ -25,14 +25,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 					<div v-if="$i.twoFactorEnabled" class="_gaps_s">
 						<div>{{ i18n.ts._2fa.alreadyRegistered }}</div>
-						<template v-if="$i.securityKeysList!.length > 0">
-							<MkButton @click="renewTOTP">{{ i18n.ts._2fa.renewTOTP }}</MkButton>
-							<MkInfo>{{ i18n.ts._2fa.whyTOTPOnlyRenew }}</MkInfo>
-						</template>
-						<MkButton v-else danger @click="unregisterTOTP">{{ i18n.ts.unregister }}</MkButton>
+						<MkButton @click="renewTOTP">{{ i18n.ts._2fa.renewTOTP }}</MkButton>
+						<MkButton danger @click="unregisterTOTP">{{ i18n.ts.unregister }}</MkButton>
 					</div>
-
-					<div v-else-if="!$i.twoFactorEnabled" class="_gaps_s">
+					<div v-else class="_gaps_s">
 						<MkButton primary gradate @click="registerTOTP">{{ i18n.ts._2fa.registerTOTP }}</MkButton>
 						<MkLink url="https://misskey-hub.net/docs/for-users/stepped-guides/how-to-enable-2fa/" target="_blank"><i class="ti ti-help-circle"></i> {{ i18n.ts.learnMore }}</MkLink>
 					</div>
@@ -48,12 +44,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							{{ i18n.ts._2fa.securityKeyInfo }}
 						</MkInfo>
 
-						<MkInfo v-if="!browserSupportsWebAuthn()" warn>
+						<MkInfo v-if="!webAuthnSupported()" warn>
 							{{ i18n.ts._2fa.securityKeyNotSupported }}
-						</MkInfo>
-
-						<MkInfo v-else-if="browserSupportsWebAuthn() && !$i.twoFactorEnabled" warn>
-							{{ i18n.ts._2fa.registerTOTPBeforeKey }}
 						</MkInfo>
 
 						<template v-else>
@@ -72,7 +64,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</SearchMarker>
 
 			<SearchMarker :keywords="['password', 'less', 'key', 'passkey', 'login', 'signin']">
-				<MkSwitch :disabled="!$i.twoFactorEnabled || $i.securityKeysList!.length === 0" :modelValue="usePasswordLessLogin" @update:modelValue="v => updatePasswordLessLogin(v)">
+				<MkSwitch :disabled="!$i.securityKeysList?.length" :modelValue="usePasswordLessLogin" @update:modelValue="v => updatePasswordLessLogin(v)">
 					<template #label><SearchLabel>{{ i18n.ts.passwordLessLogin }}</SearchLabel></template>
 					<template #caption><SearchText>{{ i18n.ts.passwordLessLoginDescription }}</SearchText></template>
 				</MkSwitch>
@@ -83,8 +75,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed } from 'vue';
-import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
+import { computed, onMounted } from 'vue';
+import { browserSupportsWebAuthn as webAuthnSupported, startRegistration } from '@simplewebauthn/browser';
 import * as Misskey from 'misskey-js';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
@@ -95,19 +87,30 @@ import MkLink from '@/components/MkLink.vue';
 import * as os from '@/os.js';
 import { ensureSignin } from '@/i.js';
 import { i18n } from '@/i18n.js';
+import { nameKey } from '@/utility/client-name.js';
 import { updateCurrentAccount } from '@/accounts.js';
 
 const $i = ensureSignin();
 
 // メモ: 各エンドポイントはmeUpdatedを発行するため、refreshAccountは不要
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
 	first?: boolean;
+	action?: 'register-key';
 }>(), {
 	first: false,
+	action: undefined,
 });
 
 const usePasswordLessLogin = computed(() => $i.usePasswordLessLogin ?? false);
+
+onMounted(() => {
+	switch (props.action) {
+		case 'register-key':
+			addSecurityKey();
+			break;
+	}
+});
 
 async function registerTOTP(): Promise<void> {
 	const auth = await os.authenticateDialog();
@@ -193,40 +196,56 @@ async function renameKey(key: NonNullable<Misskey.entities.MeDetailedOnly['secur
 }
 
 async function addSecurityKey() {
-	const auth = await os.authenticateDialog();
-	if (auth.canceled) return;
+	try {
+		const defaultName = nameKey();
+		const auth = await os.authenticateDialog();
+		if (auth.canceled) return;
 
-	const registrationOptions = await os.apiWithDialog('i/2fa/register-key', {
-		password: auth.result.password,
-		token: auth.result.token,
-	});
+		const registrationOptions = await os.apiWithDialog('i/2fa/register-key', {
+			password: auth.result.password,
+			token: auth.result.token,
+		});
 
-	const name = await os.inputText({
-		title: i18n.ts._2fa.registerSecurityKey,
-		text: i18n.ts._2fa.securityKeyName,
-		type: 'text',
-		minLength: 1,
-		maxLength: 30,
-	});
-	if (name.canceled) return;
+		const name = await os.inputText({
+			title: i18n.ts._2fa.registerSecurityKey,
+			text: i18n.ts._2fa.securityKeyName,
+			type: 'text',
+			minLength: 1,
+			maxLength: 30,
+			default: await defaultName,
+		});
+		if (name.canceled) return;
 
-	const credential = await os.promiseDialog(
-		startRegistration({ optionsJSON: registrationOptions }),
-		null,
-		() => {}, // ユーザーのキャンセルはrejectなのでエラーダイアログを出さない
-		i18n.ts._2fa.tapSecurityKey,
-	);
-	if (!credential) return;
+		const credential = await os.promiseDialog(
+			startRegistration({ optionsJSON: registrationOptions }).then(created => {
+				if (!created) throw new Error(i18n.ts.somethingHappened);
+				return created;
+			}),
+			null,
+			(error: unknown) => {
+				if (error instanceof Error && error.name === 'AbortError') return;
+				throw error;
+			},
+			i18n.ts._2fa.tapSecurityKey,
+		);
+		if (!credential) return;
 
-	const auth2 = await os.authenticateDialog();
-	if (auth2.canceled) return;
+		const auth2 = await os.authenticateDialog();
+		if (auth2.canceled) return;
+		const keyName = name.result || 'Security Key';
 
-	await os.apiWithDialog('i/2fa/key-done', {
-		password: auth2.result.password,
-		token: auth2.result.token,
-		name: name.result,
-		credential: credential,
-	});
+		await os.apiWithDialog('i/2fa/key-done', {
+			password: auth2.result.password,
+			token: auth2.result.token,
+			name: keyName,
+			credential: credential,
+		});
+	} catch (error) {
+		os.alert({
+			type: 'error',
+			text: error instanceof Error ? error.message : JSON.stringify(error),
+		});
+	}
 }
 
 async function updatePasswordLessLogin(value: boolean) {

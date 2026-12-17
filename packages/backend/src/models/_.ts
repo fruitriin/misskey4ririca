@@ -21,6 +21,7 @@ import { MiAvatarDecoration } from '@/models/AvatarDecoration.js';
 import { MiBlocking } from '@/models/Blocking.js';
 import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
 import { MiChannel } from '@/models/Channel.js';
+import { MiChannelAnonymousSalt } from '@/models/ChannelAnonymousSalt.js';
 import { MiChannelFavorite } from '@/models/ChannelFavorite.js';
 import { MiChannelFollowing } from '@/models/ChannelFollowing.js';
 import { MiChannelMuting } from "@/models/ChannelMuting.js";
@@ -32,9 +33,26 @@ import { MiChatRoomMembership } from '@/models/ChatRoomMembership.js';
 import { MiClip } from '@/models/Clip.js';
 import { MiClipFavorite } from '@/models/ClipFavorite.js';
 import { MiClipNote } from '@/models/ClipNote.js';
+import { MiDeletedNote } from '@/models/DeletedNote.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
+import { MiDriveFileAccessKey } from '@/models/DriveFileAccessKey.js';
+import { MiDriveFileMd5 } from '@/models/DriveFileMd5.js';
 import { MiDriveFolder } from '@/models/DriveFolder.js';
 import { MiEmoji } from '@/models/Emoji.js';
+import { MiExpression } from '@/models/Expression.js';
+import { MiExpressionPack } from '@/models/ExpressionPack.js';
+import { MiExpressionPackVersion } from '@/models/ExpressionPackVersion.js';
+import { MiExpressionPackVersionItem } from '@/models/ExpressionPackVersionItem.js';
+import { MiExpressionPackVersionEmoji } from '@/models/ExpressionPackVersionEmoji.js';
+import { MiExpressionPackSubscription } from '@/models/ExpressionPackSubscription.js';
+import { MiExpressionPackVersionRead } from '@/models/ExpressionPackVersionRead.js';
+import { MiExpressionCode } from '@/models/ExpressionCode.js';
+import { MiContractVersion } from '@/models/ContractVersion.js';
+import { MiExpressionChecklistVersion } from '@/models/ExpressionChecklistVersion.js';
+import { MiExpressionReviewerRecord } from '@/models/ExpressionReview.js';
+import { MiExpressionRequestRegulation } from '@/models/ExpressionRequest.js';
+import { MiExpressionRequestRegulationVersion } from '@/models/ExpressionRequest.js';
+import { MiExpressionDiscussionPost } from '@/models/ExpressionDiscussion.js';
 import { MiFlash } from '@/models/Flash.js';
 import { MiFlashLike } from '@/models/FlashLike.js';
 import { MiFollowing } from '@/models/Following.js';
@@ -49,10 +67,16 @@ import { MiMuting } from '@/models/Muting.js';
 import { MiNote } from '@/models/Note.js';
 import { MiNoteDraft } from '@/models/NoteDraft.js';
 import { MiNoteFavorite } from '@/models/NoteFavorite.js';
+import { MiNotePendingParent } from '@/models/NotePendingParent.js';
 import { MiNoteReaction } from '@/models/NoteReaction.js';
+import { MiNoteReactionLocator } from '@/models/NoteReactionLocator.js';
+import { MiNoteRelation } from '@/models/NoteRelation.js';
 import { MiNoteThreadMuting } from '@/models/NoteThreadMuting.js';
+import { MiNoteUnlinkedRelation } from '@/models/NoteUnlinkedRelation.js';
+import { MiNoteUri } from '@/models/NoteUri.js';
 import { MiPage } from '@/models/Page.js';
 import { MiPageLike } from '@/models/PageLike.js';
+import { MiPartitionMigrationState } from '@/models/PartitionMigrationState.js';
 import { MiPasswordResetRequest } from '@/models/PasswordResetRequest.js';
 import { MiPoll } from '@/models/Poll.js';
 import { MiPollVote } from '@/models/PollVote.js';
@@ -72,6 +96,7 @@ import { MiSystemAccount } from '@/models/SystemAccount.js';
 import { MiSystemWebhook } from '@/models/SystemWebhook.js';
 import { MiUsedUsername } from '@/models/UsedUsername.js';
 import { MiUser } from '@/models/User.js';
+import { MiUserDriveUsage } from '@/models/UserDriveUsage.js';
 import { MiUserIp } from '@/models/UserIp.js';
 import { MiUserKeypair } from '@/models/UserKeypair.js';
 import { MiUserList } from '@/models/UserList.js';
@@ -108,6 +133,7 @@ export {
 	MiAvatarDecoration,
 	MiAuthSession,
 	MiBlocking,
+	MiChannelAnonymousSalt,
 	MiChannelFollowing,
 	MiChannelFavorite,
 	MiChannelMuting,
@@ -115,8 +141,25 @@ export {
 	MiClipNote,
 	MiClipFavorite,
 	MiDriveFile,
+	MiDriveFileAccessKey,
+	MiDriveFileMd5,
+	MiUserDriveUsage,
 	MiDriveFolder,
 	MiEmoji,
+	MiExpression,
+	MiExpressionPack,
+	MiExpressionPackVersion,
+	MiExpressionPackVersionItem,
+	MiExpressionPackVersionEmoji,
+	MiExpressionPackSubscription,
+	MiExpressionPackVersionRead,
+	MiExpressionCode,
+	MiContractVersion,
+	MiExpressionChecklistVersion,
+	MiExpressionReviewerRecord,
+	MiExpressionRequestRegulation,
+	MiExpressionRequestRegulationVersion,
+	MiExpressionDiscussionPost,
 	MiFollowing,
 	MiFollowRequest,
 	MiGalleryLike,
@@ -131,9 +174,16 @@ export {
 	MiNoteDraft,
 	MiNoteFavorite,
 	MiNoteReaction,
+	MiNoteReactionLocator,
+	MiNoteRelation,
 	MiNoteThreadMuting,
+	MiNoteUri,
+	MiNotePendingParent,
+	MiNoteUnlinkedRelation,
+	MiDeletedNote,
 	MiPage,
 	MiPageLike,
+	MiPartitionMigrationState,
 	MiPasswordResetRequest,
 	MiPoll,
 	MiPollVote,
@@ -188,6 +238,7 @@ export type AppsRepository = Repository<MiApp> & MiRepository<MiApp>;
 export type AvatarDecorationsRepository = Repository<MiAvatarDecoration> & MiRepository<MiAvatarDecoration>;
 export type AuthSessionsRepository = Repository<MiAuthSession> & MiRepository<MiAuthSession>;
 export type BlockingsRepository = Repository<MiBlocking> & MiRepository<MiBlocking>;
+export type ChannelAnonymousSaltsRepository = Repository<MiChannelAnonymousSalt> & MiRepository<MiChannelAnonymousSalt>;
 export type ChannelFollowingsRepository = Repository<MiChannelFollowing> & MiRepository<MiChannelFollowing>;
 export type ChannelFavoritesRepository = Repository<MiChannelFavorite> & MiRepository<MiChannelFavorite>;
 export type ChannelMutingRepository = Repository<MiChannelMuting> & MiRepository<MiChannelMuting>;
@@ -195,8 +246,25 @@ export type ClipsRepository = Repository<MiClip> & MiRepository<MiClip>;
 export type ClipNotesRepository = Repository<MiClipNote> & MiRepository<MiClipNote>;
 export type ClipFavoritesRepository = Repository<MiClipFavorite> & MiRepository<MiClipFavorite>;
 export type DriveFilesRepository = Repository<MiDriveFile> & MiRepository<MiDriveFile>;
+export type DriveFileAccessKeysRepository = Repository<MiDriveFileAccessKey> & MiRepository<MiDriveFileAccessKey>;
+export type DriveFileMd5sRepository = Repository<MiDriveFileMd5> & MiRepository<MiDriveFileMd5>;
+export type UserDriveUsagesRepository = Repository<MiUserDriveUsage> & MiRepository<MiUserDriveUsage>;
 export type DriveFoldersRepository = Repository<MiDriveFolder> & MiRepository<MiDriveFolder>;
 export type EmojisRepository = Repository<MiEmoji> & MiRepository<MiEmoji>;
+export type ExpressionsRepository = Repository<MiExpression> & MiRepository<MiExpression>;
+export type ExpressionPacksRepository = Repository<MiExpressionPack> & MiRepository<MiExpressionPack>;
+export type ExpressionPackVersionsRepository = Repository<MiExpressionPackVersion> & MiRepository<MiExpressionPackVersion>;
+export type ExpressionPackVersionItemsRepository = Repository<MiExpressionPackVersionItem> & MiRepository<MiExpressionPackVersionItem>;
+export type ExpressionPackVersionEmojisRepository = Repository<MiExpressionPackVersionEmoji> & MiRepository<MiExpressionPackVersionEmoji>;
+export type ExpressionPackSubscriptionsRepository = Repository<MiExpressionPackSubscription> & MiRepository<MiExpressionPackSubscription>;
+export type ExpressionPackVersionReadsRepository = Repository<MiExpressionPackVersionRead> & MiRepository<MiExpressionPackVersionRead>;
+export type ExpressionCodesRepository = Repository<MiExpressionCode> & MiRepository<MiExpressionCode>;
+export type ContractVersionsRepository = Repository<MiContractVersion> & MiRepository<MiContractVersion>;
+export type ExpressionChecklistVersionsRepository = Repository<MiExpressionChecklistVersion> & MiRepository<MiExpressionChecklistVersion>;
+export type ExpressionReviewerRecordsRepository = Repository<MiExpressionReviewerRecord> & MiRepository<MiExpressionReviewerRecord>;
+export type ExpressionRequestRegulationsRepository = Repository<MiExpressionRequestRegulation> & MiRepository<MiExpressionRequestRegulation>;
+export type ExpressionRequestRegulationVersionsRepository = Repository<MiExpressionRequestRegulationVersion> & MiRepository<MiExpressionRequestRegulationVersion>;
+export type ExpressionDiscussionPostsRepository = Repository<MiExpressionDiscussionPost> & MiRepository<MiExpressionDiscussionPost>;
 export type FollowingsRepository = Repository<MiFollowing> & MiRepository<MiFollowing>;
 export type FollowRequestsRepository = Repository<MiFollowRequest> & MiRepository<MiFollowRequest>;
 export type GalleryLikesRepository = Repository<MiGalleryLike> & MiRepository<MiGalleryLike>;
@@ -211,9 +279,16 @@ export type NotesRepository = Repository<MiNote> & MiRepository<MiNote>;
 export type NoteDraftsRepository = Repository<MiNoteDraft> & MiRepository<MiNoteDraft>;
 export type NoteFavoritesRepository = Repository<MiNoteFavorite> & MiRepository<MiNoteFavorite>;
 export type NoteReactionsRepository = Repository<MiNoteReaction> & MiRepository<MiNoteReaction>;
+export type NoteReactionLocatorsRepository = Repository<MiNoteReactionLocator> & MiRepository<MiNoteReactionLocator>;
+export type NoteRelationsRepository = Repository<MiNoteRelation> & MiRepository<MiNoteRelation>;
 export type NoteThreadMutingsRepository = Repository<MiNoteThreadMuting> & MiRepository<MiNoteThreadMuting>;
+export type NoteUrisRepository = Repository<MiNoteUri> & MiRepository<MiNoteUri>;
+export type NotePendingParentsRepository = Repository<MiNotePendingParent> & MiRepository<MiNotePendingParent>;
+export type NoteUnlinkedRelationsRepository = Repository<MiNoteUnlinkedRelation> & MiRepository<MiNoteUnlinkedRelation>;
+export type DeletedNotesRepository = Repository<MiDeletedNote> & MiRepository<MiDeletedNote>;
 export type PagesRepository = Repository<MiPage> & MiRepository<MiPage>;
 export type PageLikesRepository = Repository<MiPageLike> & MiRepository<MiPageLike>;
+export type PartitionMigrationStatesRepository = Repository<MiPartitionMigrationState> & MiRepository<MiPartitionMigrationState>;
 export type PasswordResetRequestsRepository = Repository<MiPasswordResetRequest> & MiRepository<MiPasswordResetRequest>;
 export type PollsRepository = Repository<MiPoll> & MiRepository<MiPoll>;
 export type PollVotesRepository = Repository<MiPollVote> & MiRepository<MiPollVote>;

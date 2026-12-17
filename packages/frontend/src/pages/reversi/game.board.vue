@@ -69,6 +69,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<img v-if="stone === true" :class="$style.boardCellStone" :src="blackUser.avatarUrl ?? undefined"/>
 									<img v-else-if="stone === false" :class="$style.boardCellStone" :src="whiteUser.avatarUrl ?? undefined"/>
 								</template>
+								<template v-else-if="use10secarisaAsStone">
+									<img v-if="stone === true" :class="$style.boardCellStone" src="/client-assets/reversi/10secarisa_b.png"/>
+									<img v-else-if="stone === false" :class="$style.boardCellStone" src="/client-assets/reversi/10secarisa_w.png"/>
+								</template>
 								<template v-else>
 									<img v-if="stone === true" :class="$style.boardCellStone" src="/client-assets/reversi/stone_b.png"/>
 									<img v-else-if="stone === false" :class="$style.boardCellStone" src="/client-assets/reversi/stone_w.png"/>
@@ -126,6 +130,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="_gaps_s" style="text-align: left;">
 				<MkSwitch v-model="showBoardLabels">{{ i18n.ts._reversi.showBoardLabels }}</MkSwitch>
 				<MkSwitch v-model="useAvatarAsStone">{{ i18n.ts._reversi.useAvatarAsStone }}</MkSwitch>
+				<MkSwitch v-model="use10secarisaAsStone">{{ i18n.ts._reversi.use10secarisaAsStone }}</MkSwitch>
 			</div>
 		</MkFolder>
 
@@ -166,7 +171,7 @@ const props = defineProps<{
 }>();
 
 const showBoardLabels = ref<boolean>(false);
-const useAvatarAsStone = ref<boolean>(true);
+const stoneStyle = ref<'avatar' | 'simple' | '10secarisa'>('avatar');
 const autoplaying = ref<boolean>(false);
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss
 const game = ref<Misskey.entities.ReversiGameDetailed & { logs: Reversi.Serializer.SerializedLog[] }>(deepClone(props.game));
@@ -178,6 +183,20 @@ const engine = shallowRef<Reversi.Game>(Reversi.Serializer.restoreGame({
 	loopedBoard: game.value.loopedBoard,
 	logs: game.value.logs,
 }));
+
+const useAvatarAsStone = computed({
+	get: () => stoneStyle.value === 'avatar',
+	set: (v) => {
+		stoneStyle.value = v ? 'avatar' : 'simple';
+	},
+});
+
+const use10secarisaAsStone = computed({
+	get: () => stoneStyle.value === '10secarisa',
+	set: (v) => {
+		stoneStyle.value = v ? '10secarisa' : 'simple';
+	},
+});
 
 const iAmPlayer = computed(() => {
 	return game.value.user1Id === $i?.id || game.value.user2Id === $i?.id;

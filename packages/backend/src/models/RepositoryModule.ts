@@ -19,6 +19,7 @@ import {
 	MiBlocking,
 	MiBubbleGameRecord,
 	MiChannel,
+	MiChannelAnonymousSalt,
 	MiChannelFavorite,
 	MiChannelFollowing,
 	MiChannelMuting,
@@ -26,8 +27,25 @@ import {
 	MiClipFavorite,
 	MiClipNote,
 	MiDriveFile,
+	MiDriveFileAccessKey,
+	MiDriveFileMd5,
+	MiUserDriveUsage,
 	MiDriveFolder,
 	MiEmoji,
+	MiExpression,
+	MiExpressionPack,
+	MiExpressionPackVersion,
+	MiExpressionPackVersionItem,
+	MiExpressionPackVersionEmoji,
+	MiExpressionPackSubscription,
+	MiExpressionPackVersionRead,
+	MiExpressionCode,
+	MiContractVersion,
+	MiExpressionChecklistVersion,
+	MiExpressionReviewerRecord,
+	MiExpressionRequestRegulation,
+	MiExpressionRequestRegulationVersion,
+	MiExpressionDiscussionPost,
 	MiFlash,
 	MiFlashLike,
 	MiFollowing,
@@ -42,10 +60,17 @@ import {
 	MiNote,
 	MiNoteFavorite,
 	MiNoteReaction,
+	MiNoteReactionLocator,
+	MiNoteRelation,
 	MiNoteThreadMuting,
+	MiNoteUri,
+	MiNotePendingParent,
+	MiNoteUnlinkedRelation,
+	MiDeletedNote,
 	MiNoteDraft,
 	MiPage,
 	MiPageLike,
+	MiPartitionMigrationState,
 	MiPasswordResetRequest,
 	MiPoll,
 	MiPollVote,
@@ -139,6 +164,48 @@ const $noteThreadMutingsRepository: Provider = {
 const $noteReactionsRepository: Provider = {
 	provide: DI.noteReactionsRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiNoteReaction).extend(miRepository as MiRepository<MiNoteReaction>),
+	inject: [DI.db],
+};
+
+const $noteReactionLocatorsRepository: Provider = {
+	provide: DI.noteReactionLocatorsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiNoteReactionLocator).extend(miRepository as MiRepository<MiNoteReactionLocator>),
+	inject: [DI.db],
+};
+
+const $noteRelationsRepository: Provider = {
+	provide: DI.noteRelationsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiNoteRelation).extend(miRepository as MiRepository<MiNoteRelation>),
+	inject: [DI.db],
+};
+
+const $noteUrisRepository: Provider = {
+	provide: DI.noteUrisRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiNoteUri).extend(miRepository as MiRepository<MiNoteUri>),
+	inject: [DI.db],
+};
+
+const $notePendingParentsRepository: Provider = {
+	provide: DI.notePendingParentsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiNotePendingParent).extend(miRepository as MiRepository<MiNotePendingParent>),
+	inject: [DI.db],
+};
+
+const $noteUnlinkedRelationsRepository: Provider = {
+	provide: DI.noteUnlinkedRelationsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiNoteUnlinkedRelation).extend(miRepository as MiRepository<MiNoteUnlinkedRelation>),
+	inject: [DI.db],
+};
+
+const $deletedNotesRepository: Provider = {
+	provide: DI.deletedNotesRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiDeletedNote).extend(miRepository as MiRepository<MiDeletedNote>),
+	inject: [DI.db],
+};
+
+const $partitionMigrationStatesRepository: Provider = {
+	provide: DI.partitionMigrationStatesRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiPartitionMigrationState).extend(miRepository as MiRepository<MiPartitionMigrationState>),
 	inject: [DI.db],
 };
 
@@ -250,9 +317,111 @@ const $emojisRepository: Provider = {
 	inject: [DI.db],
 };
 
+const $expressionsRepository: Provider = {
+	provide: DI.expressionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpression).extend(miRepository as MiRepository<MiExpression>),
+	inject: [DI.db],
+};
+
+const $expressionPacksRepository: Provider = {
+	provide: DI.expressionPacksRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPack).extend(miRepository as MiRepository<MiExpressionPack>),
+	inject: [DI.db],
+};
+
+const $expressionPackVersionsRepository: Provider = {
+	provide: DI.expressionPackVersionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackVersion).extend(miRepository as MiRepository<MiExpressionPackVersion>),
+	inject: [DI.db],
+};
+
+const $expressionPackVersionItemsRepository: Provider = {
+	provide: DI.expressionPackVersionItemsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackVersionItem).extend(miRepository as MiRepository<MiExpressionPackVersionItem>),
+	inject: [DI.db],
+};
+
+const $expressionPackVersionEmojisRepository: Provider = {
+	provide: DI.expressionPackVersionEmojisRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackVersionEmoji).extend(miRepository as MiRepository<MiExpressionPackVersionEmoji>),
+	inject: [DI.db],
+};
+
+const $expressionPackSubscriptionsRepository: Provider = {
+	provide: DI.expressionPackSubscriptionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackSubscription).extend(miRepository as MiRepository<MiExpressionPackSubscription>),
+	inject: [DI.db],
+};
+
+const $expressionPackVersionReadsRepository: Provider = {
+	provide: DI.expressionPackVersionReadsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionPackVersionRead).extend(miRepository as MiRepository<MiExpressionPackVersionRead>),
+	inject: [DI.db],
+};
+
+const $expressionCodesRepository: Provider = {
+	provide: DI.expressionCodesRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionCode).extend(miRepository as MiRepository<MiExpressionCode>),
+	inject: [DI.db],
+};
+
+const $contractVersionsRepository: Provider = {
+	provide: DI.contractVersionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiContractVersion).extend(miRepository as MiRepository<MiContractVersion>),
+	inject: [DI.db],
+};
+
+const $expressionChecklistVersionsRepository: Provider = {
+	provide: DI.expressionChecklistVersionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionChecklistVersion).extend(miRepository as MiRepository<MiExpressionChecklistVersion>),
+	inject: [DI.db],
+};
+
+const $expressionReviewerRecordsRepository: Provider = {
+	provide: DI.expressionReviewerRecordsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionReviewerRecord).extend(miRepository as MiRepository<MiExpressionReviewerRecord>),
+	inject: [DI.db],
+};
+
+const $expressionRequestRegulationsRepository: Provider = {
+	provide: DI.expressionRequestRegulationsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionRequestRegulation).extend(miRepository as MiRepository<MiExpressionRequestRegulation>),
+	inject: [DI.db],
+};
+
+const $expressionRequestRegulationVersionsRepository: Provider = {
+	provide: DI.expressionRequestRegulationVersionsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionRequestRegulationVersion).extend(miRepository as MiRepository<MiExpressionRequestRegulationVersion>),
+	inject: [DI.db],
+};
+
+const $expressionDiscussionPostsRepository: Provider = {
+	provide: DI.expressionDiscussionPostsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiExpressionDiscussionPost).extend(miRepository as MiRepository<MiExpressionDiscussionPost>),
+	inject: [DI.db],
+};
+
 const $driveFilesRepository: Provider = {
 	provide: DI.driveFilesRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiDriveFile).extend(miRepository as MiRepository<MiDriveFile>),
+	inject: [DI.db],
+};
+
+const $driveFileAccessKeysRepository: Provider = {
+	provide: DI.driveFileAccessKeysRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiDriveFileAccessKey).extend(miRepository as MiRepository<MiDriveFileAccessKey>),
+	inject: [DI.db],
+};
+
+const $driveFileMd5sRepository: Provider = {
+	provide: DI.driveFileMd5sRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiDriveFileMd5).extend(miRepository as MiRepository<MiDriveFileMd5>),
+	inject: [DI.db],
+};
+
+const $userDriveUsagesRepository: Provider = {
+	provide: DI.userDriveUsagesRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiUserDriveUsage).extend(miRepository as MiRepository<MiUserDriveUsage>),
 	inject: [DI.db],
 };
 
@@ -418,6 +587,12 @@ const $channelsRepository: Provider = {
 	inject: [DI.db],
 };
 
+const $channelAnonymousSaltsRepository: Provider = {
+	provide: DI.channelAnonymousSaltsRepository,
+	useFactory: (db: DataSource) => db.getRepository(MiChannelAnonymousSalt).extend(miRepository as MiRepository<MiChannelAnonymousSalt>),
+	inject: [DI.db],
+};
+
 const $channelFollowingsRepository: Provider = {
 	provide: DI.channelFollowingsRepository,
 	useFactory: (db: DataSource) => db.getRepository(MiChannelFollowing).extend(miRepository as MiRepository<MiChannelFollowing>),
@@ -556,6 +731,13 @@ const $reversiGamesRepository: Provider = {
 		$noteFavoritesRepository,
 		$noteThreadMutingsRepository,
 		$noteReactionsRepository,
+		$noteReactionLocatorsRepository,
+		$noteRelationsRepository,
+		$noteUrisRepository,
+		$partitionMigrationStatesRepository,
+		$notePendingParentsRepository,
+		$noteUnlinkedRelationsRepository,
+		$deletedNotesRepository,
 		$noteDraftsRepository,
 		$pollsRepository,
 		$pollVotesRepository,
@@ -574,7 +756,24 @@ const $reversiGamesRepository: Provider = {
 		$followRequestsRepository,
 		$instancesRepository,
 		$emojisRepository,
+		$expressionsRepository,
+		$expressionPacksRepository,
+		$expressionPackVersionsRepository,
+		$expressionPackVersionItemsRepository,
+		$expressionPackVersionEmojisRepository,
+		$expressionPackSubscriptionsRepository,
+		$expressionPackVersionReadsRepository,
+		$expressionCodesRepository,
+		$contractVersionsRepository,
+		$expressionChecklistVersionsRepository,
+		$expressionReviewerRecordsRepository,
+		$expressionRequestRegulationsRepository,
+		$expressionRequestRegulationVersionsRepository,
+		$expressionDiscussionPostsRepository,
 		$driveFilesRepository,
+		$driveFileAccessKeysRepository,
+		$driveFileMd5sRepository,
+		$userDriveUsagesRepository,
 		$driveFoldersRepository,
 		$metasRepository,
 		$mutingsRepository,
@@ -602,6 +801,7 @@ const $reversiGamesRepository: Provider = {
 		$promoReadsRepository,
 		$relaysRepository,
 		$channelsRepository,
+		$channelAnonymousSaltsRepository,
 		$channelFollowingsRepository,
 		$channelFavoritesRepository,
 		$channelMutingRepository,
@@ -634,6 +834,13 @@ const $reversiGamesRepository: Provider = {
 		$noteFavoritesRepository,
 		$noteThreadMutingsRepository,
 		$noteReactionsRepository,
+		$noteReactionLocatorsRepository,
+		$noteRelationsRepository,
+		$noteUrisRepository,
+		$partitionMigrationStatesRepository,
+		$notePendingParentsRepository,
+		$noteUnlinkedRelationsRepository,
+		$deletedNotesRepository,
 		$noteDraftsRepository,
 		$pollsRepository,
 		$pollVotesRepository,
@@ -652,7 +859,24 @@ const $reversiGamesRepository: Provider = {
 		$followRequestsRepository,
 		$instancesRepository,
 		$emojisRepository,
+		$expressionsRepository,
+		$expressionPacksRepository,
+		$expressionPackVersionsRepository,
+		$expressionPackVersionItemsRepository,
+		$expressionPackVersionEmojisRepository,
+		$expressionPackSubscriptionsRepository,
+		$expressionPackVersionReadsRepository,
+		$expressionCodesRepository,
+		$contractVersionsRepository,
+		$expressionChecklistVersionsRepository,
+		$expressionReviewerRecordsRepository,
+		$expressionRequestRegulationsRepository,
+		$expressionRequestRegulationVersionsRepository,
+		$expressionDiscussionPostsRepository,
 		$driveFilesRepository,
+		$driveFileAccessKeysRepository,
+		$driveFileMd5sRepository,
+		$userDriveUsagesRepository,
 		$driveFoldersRepository,
 		$metasRepository,
 		$mutingsRepository,
@@ -680,6 +904,7 @@ const $reversiGamesRepository: Provider = {
 		$promoReadsRepository,
 		$relaysRepository,
 		$channelsRepository,
+		$channelAnonymousSaltsRepository,
 		$channelFollowingsRepository,
 		$channelFavoritesRepository,
 		$channelMutingRepository,

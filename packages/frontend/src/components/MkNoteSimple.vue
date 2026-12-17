@@ -5,18 +5,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div v-if="note" :class="$style.root">
-	<MkAvatar :class="[$style.avatar, prefer.s.useStickyIcons ? $style.useSticky : null]" :user="note.user" link preview/>
+	<MkAvatar v-if="!note.anonymouslySendToUser" :class="[$style.avatar, prefer.s.useStickyIcons ? $style.useSticky : null]" :user="userOf(note)" :link="!note.anonymousChannelUsername" preview small/>
 	<div :class="$style.main">
 		<MkNoteHeader :class="$style.header" :note="note" :mini="true"/>
 		<div>
 			<p v-if="note.cw != null" :class="$style.cw">
-				<Mfm v-if="note.cw != ''" style="margin-right: 8px;" :text="note.cw" :author="note.user" :nyaize="'respect'" :emojiUrls="note.emojis"/>
+				<Mfm v-if="note.cw != ''" style="margin-right: 8px;" :text="note.cw" :author="note.user" :nyaize="'respect'" :emojiUrls="note.emojis" :emojiIds="note.emojiIds"/>
 				<MkCwButton v-model="showContent" :text="note.text" :files="note.files" :poll="note.poll"/>
 			</p>
 			<div v-show="note.cw == null || showContent">
 				<MkSubNoteContent :class="$style.text" :note="note"/>
 			</div>
 		</div>
+		<MkA v-if="note.channel && note.channel.id !== inChannel" :class="$style.channel" :to="`/channels/${note.channel.id}`"><i class="ti ti-device-tv"></i> {{ note.channel.name }}</MkA>
 	</div>
 </div>
 <div v-else :class="$style.deleted">
@@ -27,15 +28,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ref } from 'vue';
 import * as Misskey from 'misskey-js';
+import { hostname } from '@@/js/config.js';
 import MkNoteHeader from '@/components/MkNoteHeader.vue';
 import MkSubNoteContent from '@/components/MkSubNoteContent.vue';
 import MkCwButton from '@/components/MkCwButton.vue';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
 	note: Misskey.entities.Note | null;
-}>();
+	quote?: boolean;
+	inChannel?: string;
+}>(), {
+	quote: false,
+	inChannel: '',
+});
+
+function userOf(note: Misskey.entities.Note): Misskey.entities.User {
+	return note.anonymousChannelUsername ? { ...note.user, username: note.anonymousChannelUsername, avatarUrl: `${location.origin}/identicon/@${note.anonymousChannelUsername}@${hostname}` } : note.user;
+}
 
 const showContent = ref(false);
 </script>
@@ -83,6 +94,11 @@ const showContent = ref(false);
 	cursor: default;
 	margin: 0;
 	padding: 0;
+}
+
+.channel {
+	opacity: 0.7;
+	font-size: 80%;
 }
 
 @container (min-width: 250px) {

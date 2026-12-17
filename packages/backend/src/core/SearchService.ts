@@ -4,15 +4,16 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { In } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { type Config, FulltextSearchProvider } from '@/config.js';
 import { bindThis } from '@/decorators.js';
 import { MiNote } from '@/models/Note.js';
-import type { MiMeta, NotesRepository } from '@/models/_.js';
+import type { FollowingsRepository, MiMeta, NotesRepository } from '@/models/_.js';
 import { MiUser } from '@/models/_.js';
 import { sqlLikeEscape } from '@/misc/sql-like-escape.js';
 import { isUserRelated } from '@/misc/is-user-related.js';
+import { groupByPrefix } from '@/misc/partition.js';
 import { CacheService } from '@/core/CacheService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { IdService } from '@/core/IdService.js';
@@ -40,6 +41,15 @@ export type SearchOpts = {
 	host?: string | null;
 	rangeStartAt?: number | null;
 	rangeEndAt?: number | null;
+	onlyFollows?: boolean;
+	onlyMentioned?: boolean;
+	onlySpecified?: boolean;
+	minRenoteCount?: number | null;
+	maxRenoteCount?: number | null;
+	minRepliesCount?: number | null;
+	maxRepliesCount?: number | null;
+	minReactionsCount?: number | null;
+	maxReactionsCount?: number | null;
 };
 
 export type SearchPagination = {
@@ -81,16 +91,23 @@ export class SearchService {
 	private readonly meilisearchIndexScope: 'local' | 'global' | string[] = 'local';
 	private readonly meilisearchNoteIndex: Index | null = null;
 	private readonly provider: FulltextSearchProvider;
+	private pgroongaAvailabilityCache: boolean | null = null;
 
 	constructor(
 		@Inject(DI.config)
 		private config: Config,
+
+		@Inject(DI.db)
+		private db: DataSource,
 
 		@Inject(DI.meilisearch)
 		private meilisearch: Meilisearch | null,
 
 		@Inject(DI.notesRepository)
 		private notesRepository: NotesRepository,
+
+		@Inject(DI.followingsRepository)
+		private followingsRepository: FollowingsRepository,
 
 		private cacheService: CacheService,
 		private queryService: QueryService,
@@ -100,8 +117,10 @@ export class SearchService {
 		@Inject(DI.meta)
 		private meta: MiMeta,
 	) {
-		if (meilisearch) {
-			this.meilisearchNoteIndex = meilisearch.index(`${config.meilisearch!.index}---notes`);
+		const meilisearchConfig = config.meilisearch;
+
+		if (meilisearch && meilisearchConfig) {
+			this.meilisearchNoteIndex = meilisearch.index(`${meilisearchConfig.index}---notes`);
 			this.meilisearchNoteIndex.updateSettings({
 				searchableAttributes: [
 					'text',
@@ -130,7 +149,7 @@ export class SearchService {
 			this.meilisearchIndexScope = config.meilisearch.scope;
 		}
 
-		this.provider = config.fulltextSearch?.provider ?? 'sqlLike';
+		this.provider = config.fulltextSearch?.provider ?? 'auto';
 		this.loggerService.getLogger('SearchService').info(`-- Provider: ${this.provider}`);
 	}
 
@@ -139,6 +158,7 @@ export class SearchService {
 		if (!this.meilisearch) return;
 		if (note.text == null && note.cw == null) return;
 		if (!['home', 'public'].includes(note.visibility)) return;
+		if (note.anonymouslySendToUserId || note.anonymousChannelUsername) return;
 
 		switch (this.meilisearchIndexScope) {
 			case 'global':
@@ -184,14 +204,28 @@ export class SearchService {
 		opts: SearchOpts,
 		pagination: SearchPagination,
 	): Promise<MiNote[]> {
+		if ((opts.onlyFollows || opts.onlyMentioned || opts.onlySpecified) && me == null) {
+			return [];
+		}
+
 		switch (this.provider) {
+			case 'auto': {
+				return this.searchNoteBySql(q, me, opts, pagination, await this.isPgroongaAvailable());
+			}
 			case 'sqlLike':
+				return this.searchNoteBySql(q, me, opts, pagination, false);
 			case 'sqlPgroonga': {
-				// ほとんど内容に差がないのでsqlLikeとsqlPgroongaを同じ処理にしている.
-				// 今後の拡張で差が出る用であれば関数を分ける.
-				return this.searchNoteByLike(q, me, opts, pagination);
+				return this.searchNoteBySql(q, me, opts, pagination, true);
 			}
 			case 'meilisearch': {
+				if (this.hasDetailedSqlFilters(opts)) {
+					return this.searchNoteBySql(q, me, opts, pagination, false);
+				}
+
+				if (opts.onlyFollows || opts.onlyMentioned || opts.onlySpecified) {
+					return this.searchNoteBySql(q, me, opts, pagination, false);
+				}
+
 				return this.searchNoteByMeilisearch(q, me, opts, pagination);
 			}
 			default: {
@@ -202,32 +236,72 @@ export class SearchService {
 	}
 
 	@bindThis
-	private async searchNoteByLike(
+	private hasDetailedSqlFilters(opts: SearchOpts): boolean {
+		return opts.minRenoteCount != null
+			|| opts.maxRenoteCount != null
+			|| opts.minRepliesCount != null
+			|| opts.maxRepliesCount != null
+			|| opts.minReactionsCount != null
+			|| opts.maxReactionsCount != null;
+	}
+
+	@bindThis
+	private async isPgroongaAvailable(): Promise<boolean> {
+		if (this.pgroongaAvailabilityCache != null) {
+			return this.pgroongaAvailabilityCache;
+		}
+
+		this.pgroongaAvailabilityCache = (await this.db.query('SELECT 0 FROM pg_extension WHERE extname = \'pgroonga\' LIMIT 1')).length > 0;
+		return this.pgroongaAvailabilityCache;
+	}
+
+	@bindThis
+	private async searchNoteBySql(
 		q: string,
 		me: MiUser | null,
 		opts: SearchOpts,
 		pagination: SearchPagination,
+		usePgroonga: boolean,
 	): Promise<MiNote[]> {
-		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), pagination.sinceId, pagination.untilId);
+		const { query, floorKey, ceilingKey } = this.queryNoteBySql(q, me, opts, usePgroonga);
+		this.queryService.makePaginationQuery(query, pagination.sinceId, pagination.untilId);
+		const sequentialQuery = usePgroonga ? this.queryNoteBySql(q, me, opts, usePgroonga, true).query : undefined;
+		if (sequentialQuery != null) this.queryService.makePaginationQuery(sequentialQuery, pagination.sinceId, pagination.untilId);
+
+		return this.queryService.fetchPaginationQueryAcrossPartitions(query, pagination, pagination.limit, { floorKey, ceilingKey, stopAfterPartitionWithHits: true, sequentialQuery });
+	}
+
+	@bindThis
+	private queryNoteBySql(
+		q: string,
+		me: MiUser | null,
+		opts: SearchOpts,
+		usePgroonga: boolean,
+		sequential = false,
+	) {
+		const query = this.notesRepository.createQueryBuilder('note');
+		let floorKey: string | undefined;
+		let ceilingKey: string | undefined;
 
 		if (opts.userId) {
 			query.andWhere('note.userId = :userId', { userId: opts.userId });
 		} else if (opts.channelId) {
 			query.andWhere('note.channelId = :channelId', { channelId: opts.channelId });
+			if (/^[0-9a-z]{2}/.test(opts.channelId)) floorKey = opts.channelId;
 		}
 
 		query
-			.innerJoinAndSelect('note.user', 'user')
-			.leftJoinAndSelect('note.reply', 'reply')
-			.leftJoinAndSelect('note.renote', 'renote')
-			.leftJoinAndSelect('reply.user', 'replyUser')
-			.leftJoinAndSelect('renote.user', 'renoteUser');
+			.innerJoinAndSelect('note.user', 'user');
 
-		if (this.config.fulltextSearch?.provider === 'sqlPgroonga') {
-			query.andWhere('note.text &@~ :q', { q });
+		if (usePgroonga) {
+			query.andWhere(sequential ? '(concat_ws_unsafe_immutable(\' \', note.cw, note.text) &@~ :q) IS TRUE' : 'concat_ws_unsafe_immutable(\' \', note.cw, note.text) &@~ :q', { q });
 		} else {
-			query.andWhere('LOWER(note.text) LIKE :q', { q: `%${ sqlLikeEscape(q.toLowerCase()) }%` });
+			query.andWhere('LOWER(concat_ws_unsafe_immutable(\' \', note.cw, note.text)) LIKE :q', { q: `%${ sqlLikeEscape(q.toLowerCase()) }%` });
 		}
+
+		query
+			.andWhere('note.anonymouslySendToUserId IS NULL')
+			.andWhere('note.anonymousChannelUsername IS NULL');
 
 		if (opts.host) {
 			if (opts.host === '.') {
@@ -238,20 +312,75 @@ export class SearchService {
 		}
 
 		if (opts.rangeStartAt != null) {
-			const date = this.idService.gen(opts.rangeStartAt - 1);
+			const date = this.idService.gen(opts.rangeStartAt - 1, true);
 			query.andWhere('note.id > :rangeStartAt', { rangeStartAt: date });
+			if (floorKey == null || date > floorKey) floorKey = date;
 		}
 
 		if (opts.rangeEndAt != null) {
-			const date = this.idService.gen(opts.rangeEndAt + 1);
+			const date = this.idService.gen(opts.rangeEndAt + 1, true);
 			query.andWhere('note.id < :rangeEndAt', { rangeEndAt: date });
+			ceilingKey = date;
+		}
+
+		if (opts.onlyFollows) {
+			if (!me) {
+				query.andWhere('1 = 0');
+			} else {
+				const followingQuery = this.followingsRepository.createQueryBuilder('following')
+					.select('following.followeeId')
+					.where('following.followerId = :followerId', { followerId: me.id });
+
+				query.andWhere(`note.userId IN (${followingQuery.getQuery()})`);
+				query.setParameters(followingQuery.getParameters());
+			}
+		}
+
+		if (opts.onlyMentioned) {
+			if (!me) {
+				query.andWhere('1 = 0');
+			} else {
+				query.andWhere(':mentionedUserId = ANY(note.mentions)', { mentionedUserId: me.id });
+			}
+		}
+
+		if (opts.onlySpecified) {
+			if (!me) {
+				query.andWhere('1 = 0');
+			} else {
+				query.andWhere(':visibleUserId = ANY(note.visibleUserIds)', { visibleUserId: me.id });
+			}
+		}
+
+		if (opts.minRenoteCount != null) {
+			query.andWhere('note.renoteCount >= :minRenoteCount', { minRenoteCount: opts.minRenoteCount });
+		}
+
+		if (opts.maxRenoteCount != null) {
+			query.andWhere('note.renoteCount <= :maxRenoteCount', { maxRenoteCount: opts.maxRenoteCount });
+		}
+
+		if (opts.minRepliesCount != null) {
+			query.andWhere('note.repliesCount >= :minRepliesCount', { minRepliesCount: opts.minRepliesCount });
+		}
+
+		if (opts.maxRepliesCount != null) {
+			query.andWhere('note.repliesCount <= :maxRepliesCount', { maxRepliesCount: opts.maxRepliesCount });
+		}
+
+		if (opts.minReactionsCount != null) {
+			query.andWhere('COALESCE((SELECT SUM(value::INTEGER) FROM LATERAL jsonb_each(note.reactions)), 0) >= :minReactionsCount', { minReactionsCount: opts.minReactionsCount });
+		}
+
+		if (opts.maxReactionsCount != null) {
+			query.andWhere('COALESCE((SELECT SUM(value::INTEGER) FROM LATERAL jsonb_each(note.reactions)), 0) <= :maxReactionsCount', { maxReactionsCount: opts.maxReactionsCount });
 		}
 
 		this.queryService.generateVisibilityQuery(query, me);
 		if (me == null) this.queryService.generateUgcVisibilityQueryForVisitor(query);
 		this.queryService.generateBaseNoteFilteringQuery(query, me);
 
-		return query.limit(pagination.limit).getMany();
+		return { query, floorKey, ceilingKey };
 	}
 
 	@bindThis
@@ -324,19 +453,21 @@ export class SearchService {
 			])
 			: [new Set<string>(), new Set<string>()];
 
-		const query = this.notesRepository.createQueryBuilder('note')
-			.innerJoinAndSelect('note.user', 'user')
-			.leftJoinAndSelect('note.reply', 'reply')
-			.leftJoinAndSelect('note.renote', 'renote')
-			.leftJoinAndSelect('reply.user', 'replyUser')
-			.leftJoinAndSelect('renote.user', 'renoteUser');
+		const fetchedNotes: MiNote[] = [];
+		for (const group of groupByPrefix(res.hits.map(x => x.id)).values()) {
+			const query = this.notesRepository.createQueryBuilder('note')
+				.innerJoinAndSelect('note.user', 'user');
 
-		query.where('note.id IN (:...noteIds)', { noteIds: res.hits.map(x => x.id) });
+			query.where('note.id IN (:...noteIds)', { noteIds: group });
 
-		this.queryService.generateBlockedHostQueryForNote(query);
-		this.queryService.generateSuspendedUserQueryForNote(query);
+			this.queryService.generateBlockedHostQueryForNote(query);
+			this.queryService.generateSuspendedUserQueryForNote(query);
 
-		const notes = (await query.getMany()).filter(note => {
+			fetchedNotes.push(...await query.getMany());
+		}
+		await this.queryService.attachReplyAndRenote(fetchedNotes);
+
+		const notes = fetchedNotes.filter(note => {
 			if (me && isUserRelated(note, userIdsWhoBlockingMe)) return false;
 			if (me && isUserRelated(note, userIdsWhoMeMuting)) return false;
 			return true;

@@ -95,6 +95,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				host: null,
 				license: emoji.license,
 				isSensitive: emoji.isSensitive,
+				hidden: emoji.hidden,
+				conspicuousScale: emoji.conspicuousScale,
 				localOnly: emoji.localOnly,
 				roleIdsThatCanBeUsedThisEmojiAsReaction: emoji.roleIdsThatCanBeUsedThisEmojiAsReaction,
 			}, me);

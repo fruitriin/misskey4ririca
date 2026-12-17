@@ -102,7 +102,7 @@ export class ExportMutingProcessorService {
 					exportedCount++;
 				}
 
-				job.updateProgress(exportedCount / total * 100);
+				job.updateProgress(100 * exportedCount / total);
 			}
 
 			stream.end();

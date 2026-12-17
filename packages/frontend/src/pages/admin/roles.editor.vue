@@ -30,6 +30,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template #caption>{{ i18n.ts._role.descriptionOfDisplayOrder }}</template>
 	</MkInput>
 
+	<MkTextarea v-model="rolesTagsText">
+		<template #label>{{ i18n.ts.tags }}</template>
+	</MkTextarea>
+
 	<MkSelect v-model="rolePermission" :items="rolePermissionDef" :readonly="readonly">
 		<template #label><i class="ti ti-shield-lock"></i> {{ i18n.ts._role.permission }}</template>
 		<template #caption><div v-html="i18n.ts._role.descriptionOfPermission.replaceAll('\n', '<br>')"></div></template>
@@ -112,6 +116,7 @@ import type { PolicyMeta } from './roles.policy-editor.vue';
 
 type RoleLike = Pick<Misskey.entities.Role, 'name' | 'description' | 'isAdministrator' | 'isModerator' | 'color' | 'iconUrl' | 'target' | 'isPublic' | 'isExplorable' | 'asBadge' | 'canEditMembersByModerator' | 'displayOrder' | 'preserveAssignmentOnMoveAccount'> & {
 	id?: Misskey.entities.Role['id'] | null;
+	tags: string[];
 	condFormula: any;
 	policies: any;
 };
@@ -139,6 +144,14 @@ const role = ref((() => {
 	}
 	return base;
 })());
+const rolesTagsText = computed({
+	get() {
+		return role.value.tags.join('\n');
+	},
+	set(value) {
+		role.value.tags = value.split('\n').map((t: string) => t.trim()).filter((t: string) => t !== '');
+	},
+});
 const rolePolicyValues = computed<any>({
 	get: () => {
 		return Object.fromEntries(
@@ -192,6 +205,7 @@ const save = throttle(100, () => {
 	const data = {
 		name: role.value.name,
 		description: role.value.description,
+		tags: role.value.tags,
 		color: role.value.color === '' ? null : role.value.color,
 		iconUrl: role.value.iconUrl === '' ? null : role.value.iconUrl,
 		displayOrder: role.value.displayOrder,

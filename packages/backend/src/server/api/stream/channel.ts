@@ -110,12 +110,12 @@ export default abstract class Channel {
 		if (isInstanceMuted(note, this.userMutedInstances)) return true;
 
 		// 流れてきたNoteがミュートしているユーザーが関わる
-		if (isUserRelated(note, this.userIdsWhoMeMuting)) return true;
+		if (isUserRelated(note, this.userIdsWhoMeMuting, !!note.anonymousChannelUsername)) return true;
 		// 流れてきたNoteがブロックされているユーザーが関わる
-		if (isUserRelated(note, this.userIdsWhoBlockingMe)) return true;
+		if (isUserRelated(note, this.userIdsWhoBlockingMe, !!note.anonymousChannelUsername)) return true;
 
 		// 流れてきたNoteがリノートをミュートしてるユーザが行ったもの
-		if (isRenotePacked(note) && !isQuotePacked(note) && this.userIdsWhoMeMutingRenotes.has(note.user.id)) return true;
+		if (!note.anonymousChannelUsername && isRenotePacked(note) && !isQuotePacked(note) && this.userIdsWhoMeMutingRenotes.has(note.user.id)) return true;
 
 		// 流れてきたNoteがミュートしているチャンネルと関わる
 		if (isChannelRelated(note, this.mutingChannels)) return true;

@@ -34,6 +34,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import type * as Misskey from 'misskey-js';
 import { markRaw } from 'vue';
 import { i18n } from '@/i18n.js';
 import MkFolder from '@/components/MkFolder.vue';
@@ -41,18 +42,24 @@ import XUser from '@/components/MkUserSetupDialog.User.vue';
 import MkPagination from '@/components/MkPagination.vue';
 import { Paginator } from '@/utility/paginator.js';
 
+type UsersEndpointWithExcludePinned = {
+	req: Misskey.Endpoints['users']['req'] & { excludePinned?: boolean };
+	res: Misskey.Endpoints['users']['res'];
+};
+
 const pinnedUsersPaginator = markRaw(new Paginator('pinned-users', {
 	noPaging: true,
 	limit: 10,
 }));
 
-const popularUsersPaginator = markRaw(new Paginator('users', {
+const popularUsersPaginator = markRaw(new Paginator<'users', UsersEndpointWithExcludePinned>('users', {
 	limit: 10,
 	noPaging: true,
 	params: {
 		state: 'alive',
 		origin: 'local',
 		sort: '+follower',
+		excludePinned: true,
 	},
 }));
 </script>

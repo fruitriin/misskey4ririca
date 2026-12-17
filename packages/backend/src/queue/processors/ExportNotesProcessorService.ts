@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { ReadableStream, TextEncoderStream } from 'node:stream/web';
+import { TextEncoderStream, TransformStream } from 'node:stream/web';
 import { Inject, Injectable } from '@nestjs/common';
-import { MoreThan } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { format as dateFormat } from 'date-fns';
 import { DI } from '@/di-symbols.js';
-import type { NotesRepository, PollsRepository, UsersRepository } from '@/models/_.js';
+import type { MiUser, NotesRepository, PollsRepository, UsersRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { DriveService } from '@/core/DriveService.js';
 import { createTemp } from '@/misc/create-temp.js';
@@ -21,77 +21,57 @@ import { IdService } from '@/core/IdService.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import { JsonArrayStream } from '@/misc/JsonArrayStream.js';
 import { FileWriterStream } from '@/misc/FileWriterStream.js';
+import { nextPrefix, prefixesAscending, prefixOf } from '@/misc/partition.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbJobDataWithUser } from '../types.js';
+import { Readable } from 'node:stream';
 
-class NoteStream extends ReadableStream<Record<string, unknown>> {
+type MiNoteRaw = {
+	[T in keyof MiNote as `note_${T}`]: MiNote[T];
+};
+
+class NoteStream extends TransformStream<MiNoteRaw, Record<string, unknown>> {
 	constructor(
 		job: Bull.Job,
-		notesRepository: NotesRepository,
 		pollsRepository: PollsRepository,
 		driveFileEntityService: DriveFileEntityService,
 		idService: IdService,
-		userId: string,
+		user: MiUser,
 	) {
 		let exportedNotesCount = 0;
-		let cursor: MiNote['id'] | null = null;
-
-		const totalPromise = notesRepository.countBy({ userId });
 
 		const serialize = (
-			note: MiNote,
+			note: MiNoteRaw,
 			poll: MiPoll | null,
 			files: Packed<'DriveFile'>[],
 		): Record<string, unknown> => {
 			return {
-				id: note.id,
-				text: note.text,
-				createdAt: idService.parse(note.id).date.toISOString(),
-				fileIds: note.fileIds,
+				id: note.note_id,
+				text: note.note_text,
+				createdAt: idService.parse(note.note_id).date.toISOString(),
+				fileIds: note.note_fileIds,
 				files: files,
-				replyId: note.replyId,
-				renoteId: note.renoteId,
+				replyId: note.note_replyId,
+				renoteId: note.note_renoteId,
 				poll: poll,
-				cw: note.cw,
-				visibility: note.visibility,
-				visibleUserIds: note.visibleUserIds,
-				localOnly: note.localOnly,
-				reactionAcceptance: note.reactionAcceptance,
+				cw: note.note_cw,
+				visibility: note.note_visibility,
+				visibleUserIds: note.note_visibleUserIds,
+				localOnly: note.note_localOnly,
+				reactionAcceptance: note.note_reactionAcceptance,
 			};
 		};
 
 		super({
-			async pull(controller): Promise<void> {
-				const notes = await notesRepository.find({
-					where: {
-						userId,
-						...(cursor !== null ? { id: MoreThan(cursor) } : {}),
-					},
-					take: 100, // 100件ずつ取得
-					order: { id: 1 },
-				});
-
-				if (notes.length === 0) {
-					job.updateProgress(100);
-					controller.close();
-				}
-
-				cursor = notes.at(-1)?.id ?? null;
-
-				for (const note of notes) {
-					const poll = note.hasPoll
-						? await pollsRepository.findOneByOrFail({ noteId: note.id }) // N+1
-						: null;
-					const files = await driveFileEntityService.packManyByIds(note.fileIds); // N+1
-					const content = serialize(note, poll, files);
-
-					controller.enqueue(content);
-					exportedNotesCount++;
-				}
-
-				const total = await totalPromise;
-				job.updateProgress(exportedNotesCount / total * 100);
+			async transform(chunk, controller) {
+				const poll = chunk.note_hasPoll
+					? await pollsRepository.findOneByOrFail({ noteId: chunk.note_id }) // N+1
+					: null;
+				const files = await driveFileEntityService.packManyByIds(chunk.note_fileIds); // N+1
+				const content = serialize(chunk, poll, files);
+				controller.enqueue(content);
+				job.updateProgress(100 * ++exportedNotesCount / user.notesCount);
 			},
 		});
 	}
@@ -102,6 +82,9 @@ export class ExportNotesProcessorService {
 	private logger: Logger;
 
 	constructor(
+		@Inject(DI.dbLong)
+		private dbLong: DataSource,
+
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
 
@@ -134,16 +117,29 @@ export class ExportNotesProcessorService {
 
 		this.logger.info(`Temp file is ${path}`);
 
+		const queryRunner = this.dbLong.createQueryRunner();
 		try {
+			const notesRepository = this.notesRepository;
+			const nowPrefix = prefixOf(this.idService.gen(Date.now(), true));
+			const ceilingPrefix = nextPrefix(nowPrefix) ?? nowPrefix;
+
+			async function* iterateNotesAscending() {
+				for (const prefix of prefixesAscending(prefixOf(user!.id), ceilingPrefix)) {
+					const upper = nextPrefix(prefix);
+					const query = notesRepository.createQueryBuilder('note', queryRunner)
+						.where('note.userId = :userId', { userId: user!.id })
+						.andWhere('note.id >= :lower', { lower: prefix })
+						.orderBy('note.id');
+					if (upper != null) query.andWhere('note.id < :upper', { upper });
+					yield* await query.stream();
+				}
+			}
+
 			// メモリが足りなくならないようにストリームで処理する
-			await new NoteStream(
-				job,
-				this.notesRepository,
-				this.pollsRepository,
-				this.driveFileEntityService,
-				this.idService,
-				user.id,
+			await Readable.toWeb(
+				Readable.from(iterateNotesAscending()),
 			)
+				.pipeThrough(new NoteStream(job, this.pollsRepository, this.driveFileEntityService, this.idService, user))
 				.pipeThrough(new JsonArrayStream())
 				.pipeThrough(new TextEncoderStream())
 				.pipeTo(new FileWriterStream(path));
@@ -160,6 +156,7 @@ export class ExportNotesProcessorService {
 				fileId: driveFile.id,
 			});
 		} finally {
+			await queryRunner.release();
 			cleanup();
 		}
 	}

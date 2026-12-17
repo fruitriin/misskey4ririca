@@ -27,6 +27,7 @@ import { deckStore } from '@/ui/deck/deck-store.js';
 import { analytics, initAnalytics } from '@/analytics.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { fetchCustomEmojis } from '@/custom-emojis.js';
+import { migrateEmojiPrefsToIds } from '@/utility/emoji-prefs-migration.js';
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { launchPlugins } from '@/plugin.js';
@@ -63,7 +64,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		});
 	}
 
-	let isClientUpdated = false;
+	let isClientUpdated: boolean | null = null;
 
 	//#region クライアントが更新されたかチェック
 	const lastVersion = miLocalStorage.getItem('lastVersion');
@@ -72,7 +73,7 @@ export async function common(createVue: () => Promise<App<Element>>) {
 
 		try { // 変なバージョン文字列来るとcompareVersionsでエラーになるため
 			if (lastVersion != null && compareVersions(version, lastVersion) === 1) {
-				isClientUpdated = true;
+				isClientUpdated = version.split('-')[0] !== lastVersion.split('-')[0];
 			}
 		} catch (err) { /* empty */ }
 	}
@@ -243,7 +244,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	//#endregion
 
 	try {
-		await fetchCustomEmojis();
+		await fetchCustomEmojis(false, $i?.id ?? null);
+		migrateEmojiPrefsToIds();
 	} catch (err) { /* empty */ }
 
 	// analytics

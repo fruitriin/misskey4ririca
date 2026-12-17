@@ -7,10 +7,13 @@ import { computed, toValue } from 'vue';
 import type { MaybeRefOrGetter } from 'vue';
 import { normalizeCustomEmojiName } from '@@/js/emoji-name.js';
 import { prefer } from '@/preferences.js';
+import { toStoredEmojiKey } from '@/custom-emojis.js';
 
 // custom絵文字の情報からキーを作成する
-export function makeEmojiMuteKey(props: { name: string; host?: string | null }) {
-	return props.name.startsWith(':') ? props.name : `:${props.name}${props.host ? `@${props.host}` : ''}:`;
+export function makeEmojiMuteKey(props: { name: string; host?: string | null; emojiId?: string | null }) {
+	if (props.emojiId != null && !props.host) return `:_${props.emojiId}:`;
+	const key = props.name.startsWith(':') ? props.name : `:${props.name}${props.host ? `@${props.host}` : ''}:`;
+	return toStoredEmojiKey(key);
 }
 
 export function extractCustomEmojiName (name:string) {

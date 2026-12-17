@@ -13,10 +13,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<slot name="empty"><MkResult type="empty" :text="i18n.ts.noNotes"/></slot>
 	</div>
 
-	<div v-else ref="rootEl">
-		<div v-if="paginator.queuedAheadItemsCount.value > 0" :class="$style.new">
-			<div :class="$style.newBg1"></div>
-			<div :class="$style.newBg2"></div>
+	<div v-else ref="rootEl" :class="$style.rootEl">
+		<div :class="$style.new" :style="{ opacity: paginator.queuedAheadItemsCount.value, pointerEvents: paginator.queuedAheadItemsCount.value ? 'auto' : 'none' }">
 			<button class="_button" :class="$style.newButton" @click="releaseQueue()"><i class="ti ti-circle-arrow-up"></i> {{ i18n.ts.newNote }}</button>
 		</div>
 		<component
@@ -29,8 +27,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:moveClass="$style.transition_x_move"
 			tag="div"
 		>
-			<template v-for="(note, i) in paginator.items.value" :key="note.id">
-				<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, note.createdAt)" :data-scroll-anchor="note.id">
+			<div v-for="(note, i) in paginator.items.value" :key="note.id + (note as any).promoted" :data-scroll-anchor="note.id">
+				<div v-if="i > 0 && isSeparatorNeeded(paginator.items.value[i -1].createdAt, note.createdAt) && !(note as any).promoted && !(paginator.items.value[i -1] as any).promoted" :class="$style.note">
 					<div :class="$style.date">
 						<span><i class="ti ti-chevron-up"></i> {{ getSeparatorInfo(paginator.items.value[i -1].createdAt, note.createdAt)?.prevText }}</span>
 						<span style="height: 1em; width: 1px; background: var(--MI_THEME-divider);"></span>
@@ -38,14 +36,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
 				</div>
-				<div v-else-if="note._shouldInsertAd_" :data-scroll-anchor="note.id">
+				<div v-else-if="note._shouldInsertAd_">
 					<MkNote :class="$style.note" :note="note" :withHardMute="true"/>
 					<div :class="$style.ad">
 						<MkAd :preferForms="['horizontal', 'horizontal-big']"/>
 					</div>
 				</div>
-				<MkNote v-else :class="$style.note" :note="note" :withHardMute="true" :data-scroll-anchor="note.id"/>
-			</template>
+				<MkNote v-else :class="$style.note" :note="note" :withHardMute="true"/>
+			</div>
 		</component>
 		<button v-show="paginator.canFetchOlder.value" key="_more_" v-appear="prefer.s.enableInfiniteScroll ? paginator.fetchOlder : null" :disabled="paginator.fetchingOlder.value" class="_button" :class="$style.more" @click="paginator.fetchOlder">
 			<div v-if="!paginator.fetchingOlder.value">{{ i18n.ts.loadMore }}</div>
@@ -89,20 +87,22 @@ const props = withDefaults(defineProps<{
 	customSound?: SoundStore | null;
 	withRenotes?: boolean;
 	withReplies?: boolean;
+	withPromotes?: boolean;
 	withSensitive?: boolean;
 	onlyFiles?: boolean;
 }>(), {
 	withRenotes: true,
 	withReplies: false,
+	withPromotes: true,
 	withSensitive: true,
 	onlyFiles: false,
 	sound: false,
 	customSound: null,
 });
 
-provide('inTimeline', true);
+provide(DI.inTimeline, computed(() => props.src));
 provide('tl_withSensitive', computed(() => props.withSensitive));
-provide(DI.inChannel, computed(() => props.src === 'channel' ? props.channel ?? null : null));
+provide(DI.inChannel, computed(() => props.src === 'channel' && props.channel || null));
 
 let paginator: IPaginator<Misskey.entities.Note>;
 
@@ -127,6 +127,7 @@ if (props.src === 'antenna') {
 			withRenotes: props.withRenotes,
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
+			withPromotes: props.withPromotes,
 		})),
 		useShallowRef: true,
 	}));
@@ -136,6 +137,7 @@ if (props.src === 'antenna') {
 			withRenotes: props.withRenotes,
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
+			withPromotes: props.withPromotes,
 		})),
 		useShallowRef: true,
 	}));
@@ -199,7 +201,7 @@ function isTop() {
 	if (scrollContainer == null) return true;
 	if (rootEl.value == null) return true;
 	const scrollTop = scrollContainer.scrollTop;
-	const tlTop = rootEl.value.offsetTop - scrollContainer.offsetTop;
+	const tlTop = rootEl.value.offsetTop - scrollContainer.offsetTop + 14;
 	return scrollTop <= tlTop;
 }
 
@@ -304,6 +306,10 @@ function prepend(note: Misskey.entities.Note & MisskeyEntity) {
 	}
 }
 
+function prependPromote(note: Misskey.entities.Note & MisskeyEntity) {
+	prepend({ promoted: Math.random(), ...note } as Misskey.entities.Note & MisskeyEntity);
+}
+
 const stream = store.s.realtimeMode ? useStream() : null;
 
 const connections = {
@@ -338,15 +344,19 @@ function connectChannel() {
 			withRenotes: props.withRenotes,
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
+			withPromotes: props.withPromotes,
 		});
 		connections.localTimeline.on('note', prepend);
+		if (props.withPromotes) connections.localTimeline.on('promote', prependPromote);
 	} else if (props.src === 'social') {
 		connections.hybridTimeline = stream.useChannel('hybridTimeline', {
 			withRenotes: props.withRenotes,
 			withReplies: props.withReplies,
 			withFiles: props.onlyFiles ? true : undefined,
+			withPromotes: props.withPromotes,
 		});
 		connections.hybridTimeline.on('note', prepend);
+		if (props.withPromotes) connections.hybridTimeline.on('promote', prependPromote);
 	} else if (props.src === 'global') {
 		connections.globalTimeline = stream.useChannel('globalTimeline', {
 			withRenotes: props.withRenotes,
@@ -462,9 +472,15 @@ defineExpose({
 	opacity: 0;
 }
 
+.rootEl {
+	margin: -14px 0 14px;
+	padding: 14px 0 0;
+}
+
 .notes {
 	container-type: inline-size;
 	background: var(--MI_THEME-panel);
+	border-radius: var(--MI-radius) var(--MI-radius) 0 0;
 }
 
 .note:not(:empty) {
@@ -475,66 +491,27 @@ defineExpose({
 	--gapFill: 0.5px; // 上位ヘッダーの高さにフォントの関係などで少数が含まれると、レンダリングエンジンによっては隙間が表示されてしまうため、隙間を隠すために少しずらす
 
 	position: sticky;
-	top: calc(var(--MI-stickyTop, 0px) - var(--gapFill));
+	top: calc(24px + var(--MI-stickyTop, 0px) - var(--gapFill));
 	z-index: 1000;
 	width: 100%;
+	height: 0;
 	box-sizing: border-box;
-	padding: calc(10px + var(--gapFill)) 0 10px 0;
-}
-
-/* 疑似progressive blur */
-.newBg1, .newBg2 {
-	position: absolute;
-	top: 0;
-	left: 0;
-	right: 0;
-	bottom: 0;
-}
-
-.newBg1 {
-	height: 100%;
-	-webkit-backdrop-filter: var(--MI-blur, blur(2px));
-	backdrop-filter: var(--MI-blur, blur(2px));
-	mask-image: linear-gradient( /* 疑似Easing Linear Gradients */
-		to top,
-		rgb(0 0 0 / 0%) 0%,
-		rgb(0 0 0 / 4.9%) 7.75%,
-		rgb(0 0 0 / 10.4%) 11.25%,
-		rgb(0 0 0 / 45%) 23.55%,
-		rgb(0 0 0 / 55%) 26.45%,
-		rgb(0 0 0 / 89.6%) 38.75%,
-		rgb(0 0 0 / 95.1%) 42.25%,
-		rgb(0 0 0 / 100%) 50%
-	);
-}
-
-.newBg2 {
-	height: 75%;
-	-webkit-backdrop-filter: var(--MI-blur, blur(4px));
-	backdrop-filter: var(--MI-blur, blur(4px));
-	mask-image: linear-gradient( /* 疑似Easing Linear Gradients */
-		to top,
-		rgb(0 0 0 / 0%) 0%,
-		rgb(0 0 0 / 4.9%) 15.5%,
-		rgb(0 0 0 / 10.4%) 22.5%,
-		rgb(0 0 0 / 45%) 47.1%,
-		rgb(0 0 0 / 55%) 52.9%,
-		rgb(0 0 0 / 89.6%) 77.5%,
-		rgb(0 0 0 / 95.1%) 91.9%,
-		rgb(0 0 0 / 100%) 100%
-	);
+	contain: size;
 }
 
 .newButton {
 	position: relative;
-	display: block;
+	display: flex;
 	padding: 6px 12px;
 	border-radius: 999px;
 	width: max-content;
-	margin: auto;
+	margin: 0 auto;
 	background: var(--MI_THEME-accent);
 	color: var(--MI_THEME-fgOnAccent);
-	font-size: 90%;
+	font-size: 12px;
+	line-height: 16px;
+	gap: 4px;
+	transform: translateY(-14px);
 
 	&:hover {
 		background: hsl(from var(--MI_THEME-accent) h s calc(l + 5));

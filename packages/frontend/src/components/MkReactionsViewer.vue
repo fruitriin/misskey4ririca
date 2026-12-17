@@ -22,6 +22,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		:isInitial="initialReactions.has(reaction)"
 		:noteId="props.noteId"
 		:myReaction="props.myReaction"
+		:users="reactedUsers.get(reaction)"
+		:noteAnonymousChannelUsername="props.noteAnonymousChannelUsername"
 		@reactionToggled="onMockToggleReaction"
 	/>
 	<slot v-if="hasMoreReactions" name="more"></slot>
@@ -30,14 +32,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import * as Misskey from 'misskey-js';
-import { inject, watch, ref } from 'vue';
+import { inject, nextTick, watch, ref } from 'vue';
 import { TransitionGroup } from 'vue';
 import { isSupportedEmoji } from '@@/js/emojilist.js';
 import { getEmojiNameFromReaction, isLocalCustomEmojiReaction } from '@@/js/emoji-name.js';
 import XReaction from '@/components/MkReactionsViewer.reaction.vue';
 import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
-import { customEmojisMap } from '@/custom-emojis.js';
+import { getUsableCustomEmoji } from '@/custom-emojis.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import { DI } from '@/di.js';
 
 const props = withDefaults(defineProps<{
@@ -45,6 +48,7 @@ const props = withDefaults(defineProps<{
 	reactions: Misskey.entities.Note['reactions'];
 	reactionEmojis: Misskey.entities.Note['reactionEmojis'];
 	myReaction: Misskey.entities.Note['myReaction'];
+	noteAnonymousChannelUsername?: string | null;
 	maxNumber?: number;
 }>(), {
 	maxNumber: Infinity,
@@ -56,10 +60,17 @@ const emit = defineEmits<{
 	(ev: 'mockUpdateMyReaction', emoji: string, delta: number): void;
 }>();
 
+const sleep = window.requestIdleCallback as unknown
+	? () => new Promise(resolve => requestIdleCallback(resolve))
+	: () => nextTick().then(() => new Promise(resolve => setTimeout(resolve, 0)));
+
 const initialReactions = new Set(Object.keys(props.reactions));
 
 const _reactions = ref<[string, number][]>([]);
 const hasMoreReactions = ref(false);
+const reactedUsers = ref<Map<string, Misskey.entities.UserLite[]>>(new Map());
+
+let abortController = new AbortController();
 
 if (props.myReaction != null && !(props.myReaction in props.reactions)) {
 	_reactions.value.push([props.myReaction, props.reactions[props.myReaction]]);
@@ -78,8 +89,20 @@ function canReact(reaction: string) {
 	if (!$i) return false;
 	// TODO: CheckPermissions
 	return isLocalCustomEmojiReaction(reaction)
-		? customEmojisMap.has(getEmojiNameFromReaction(reaction))
+		? getUsableCustomEmoji(getEmojiNameFromReaction(reaction)) != null || getEmojiNameFromReaction(reaction).startsWith('_')
 		: isSupportedEmoji(reaction);
+}
+
+function getScale(name: string): number {
+	if (!prefer.s.adaptiveReactionsDisplaySize) {
+		return 1;
+	}
+	const match = name.match(/(?<=^:)\w+(?=@\.:$)/);
+	if (!match) {
+		return 1;
+	}
+	const emoji = getUsableCustomEmoji(match[0]);
+	return emoji?.conspicuousScale || 1;
 }
 
 watch([() => props.reactions, () => props.maxNumber], ([newSource, maxNumber]) => {
@@ -105,10 +128,10 @@ watch([() => props.reactions, () => props.maxNumber], ([newSource, maxNumber]) =
 			const canReactA = canReactCache.get(emojiA)!;
 			const canReactB = canReactCache.get(emojiB)!;
 			if (canReactA !== canReactB) return canReactA ? -1 : 1;
-			return countB - countA;
+			return (getScale(emojiB) - getScale(emojiA)) || (countB - countA);
 		});
 	} else {
-		sorted.sort(([, countA], [, countB]) => countB - countA);
+		sorted.sort(([emojiA, countA], [emojiB, countB]) => (getScale(emojiB) - getScale(emojiA)) || (countB - countA));
 	}
 
 	const newReactionsNames = new Set(newReactions.map(([x]) => x));
@@ -124,6 +147,40 @@ watch([() => props.reactions, () => props.maxNumber], ([newSource, maxNumber]) =
 	}
 
 	_reactions.value = newReactions;
+
+	if (prefer.s.showReactedUserAvatars) {
+		abortController.abort();
+		abortController = new AbortController();
+		sleep()
+			.then(async () => {
+				const data: Misskey.entities.NoteReaction[] = [];
+				let untilId: string | undefined;
+				for (;;) {
+					const page = await misskeyApi('notes/reactions', {
+						noteId: props.noteId,
+						limit: 100,
+						untilId,
+					}, undefined, abortController.signal);
+					if (!page.length) break;
+					data.push(...page);
+					untilId = page.at(-1)!.id;
+					if (!untilId || page.length < 100) break;
+					await sleep();
+				}
+				return data.reverse();
+			})
+			.then(data => {
+				const map = new Map();
+				for (const item of data) {
+					if (map.has(item.type)) {
+						map.get(item.type)!.push(item.user);
+					} else {
+						map.set(item.type, [item.user]);
+					}
+				}
+				reactedUsers.value = map;
+			});
+	}
 }, { immediate: true, deep: true });
 </script>
 
@@ -143,13 +200,16 @@ watch([() => props.reactions, () => props.maxNumber], ([newSource, maxNumber]) =
 }
 
 .root {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 4px;
+	margin: 4px -2px 0 -2px;
 
 	&:empty {
 		display: none;
+	}
+
+	&::after {
+		content: "";
+		display: block;
+		clear: both;
 	}
 }
 </style>

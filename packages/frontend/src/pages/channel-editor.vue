@@ -27,6 +27,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ i18n.ts._channel.allowRenoteToExternal }}</template>
 			</MkSwitch>
 
+			<MkSwitch v-model="requirePublicWriteAccess">
+				<template #label>{{ i18n.ts._channel.requirePublicWriteAccess }}</template>
+			</MkSwitch>
+
+			<MkSelect v-model="anonymousStrategy" :readonly="channelId != null" :items="anonymousStrategyItems">
+				<template #label>{{ i18n.ts._channel.anonymousStrategy }}</template>
+			</MkSelect>
+
 			<div>
 				<MkButton v-if="bannerId == null" @click="setBannerImage"><i class="ti ti-plus"></i> {{ i18n.ts._channel.setBanner }}</MkButton>
 				<div v-else-if="bannerUrl">
@@ -61,6 +69,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="_buttons">
 				<MkButton primary @click="save()"><i class="ti ti-device-floppy"></i> {{ channelId ? i18n.ts.save : i18n.ts.create }}</MkButton>
 				<MkButton v-if="channelId" danger @click="archive()"><i class="ti ti-trash"></i> {{ i18n.ts.archive }}</MkButton>
+				<MkButton v-if="channel?.anonymousStrategy === 'manual'" danger @click="regenerateSalt()"><i class="ti ti-refresh-alert"></i> {{ i18n.ts.regenerate }}</MkButton>
 			</div>
 		</div>
 	</div>
@@ -82,6 +91,7 @@ import MkFolder from '@/components/MkFolder.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
 import MkTextarea from '@/components/MkTextarea.vue';
 import MkDraggable from '@/components/MkDraggable.vue';
+import MkSelect from '@/components/MkSelect.vue';
 import { useRouter } from '@/router.js';
 
 const router = useRouter();
@@ -98,6 +108,16 @@ const bannerId = ref<string | null>(null);
 const color = ref('#000');
 const isSensitive = ref(false);
 const allowRenoteToExternal = ref(true);
+const requirePublicWriteAccess = ref(true);
+const anonymousStrategy = ref<'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'manual'>('none');
+const anonymousStrategyItems = [
+	{ label: i18n.ts.none, value: 'none' },
+	{ label: i18n.ts.daily, value: 'daily' },
+	{ label: i18n.ts.weekly, value: 'weekly' },
+	{ label: i18n.ts.monthly, value: 'monthly' },
+	{ label: i18n.ts.yearly, value: 'yearly' },
+	{ label: i18n.ts.manual, value: 'manual' },
+];
 const pinnedNoteIds = ref<Misskey.entities.Note['id'][]>([]);
 
 watch(() => bannerId.value, async () => {
@@ -125,6 +145,8 @@ async function fetchChannel() {
 	pinnedNoteIds.value = result.pinnedNoteIds;
 	color.value = result.color;
 	allowRenoteToExternal.value = result.allowRenoteToExternal;
+	requirePublicWriteAccess.value = result.requirePublicWriteAccess;
+	anonymousStrategy.value = result.anonymousStrategy ?? 'none';
 
 	channel.value = result;
 }
@@ -155,6 +177,7 @@ function save() {
 		color: color.value,
 		isSensitive: isSensitive.value,
 		allowRenoteToExternal: allowRenoteToExternal.value,
+		requirePublicWriteAccess: requirePublicWriteAccess.value,
 	} satisfies Misskey.entities.ChannelsCreateRequest;
 
 	if (props.channelId != null) {
@@ -164,6 +187,9 @@ function save() {
 			pinnedNoteIds: pinnedNoteIds.value,
 		});
 	} else {
+		if (anonymousStrategy.value !== 'none') {
+			params.anonymousStrategy = anonymousStrategy.value;
+		}
 		os.apiWithDialog('channels/create', params).then(created => {
 			router.push('/channels/:channelId', {
 				params: {
@@ -187,6 +213,23 @@ async function archive() {
 	misskeyApi('channels/update', {
 		channelId: props.channelId,
 		isArchived: true,
+	}).then(() => {
+		os.success();
+	});
+}
+
+async function regenerateSalt() {
+	const { canceled } = await os.confirm({
+		type: 'warning',
+		title: i18n.ts.regenerate,
+		text: i18n.ts.areYouSure,
+	});
+
+	if (canceled) return;
+
+	misskeyApi('channels/update', {
+		channelId: props.channelId,
+		regenerateSalt: true,
 	}).then(() => {
 		os.success();
 	});

@@ -22,6 +22,7 @@ import { MiApp } from '@/models/App.js';
 import { MiAvatarDecoration } from '@/models/AvatarDecoration.js';
 import { MiAuthSession } from '@/models/AuthSession.js';
 import { MiBlocking } from '@/models/Blocking.js';
+import { MiChannelAnonymousSalt } from '@/models/ChannelAnonymousSalt.js';
 import { MiChannelFollowing } from '@/models/ChannelFollowing.js';
 import { MiChannelFavorite } from '@/models/ChannelFavorite.js';
 import { MiChannelMuting } from '@/models/ChannelMuting.js';
@@ -29,8 +30,25 @@ import { MiClip } from '@/models/Clip.js';
 import { MiClipNote } from '@/models/ClipNote.js';
 import { MiClipFavorite } from '@/models/ClipFavorite.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
+import { MiDriveFileAccessKey } from '@/models/DriveFileAccessKey.js';
+import { MiDriveFileMd5 } from '@/models/DriveFileMd5.js';
+import { MiUserDriveUsage } from '@/models/UserDriveUsage.js';
 import { MiDriveFolder } from '@/models/DriveFolder.js';
 import { MiEmoji } from '@/models/Emoji.js';
+import { MiExpression } from '@/models/Expression.js';
+import { MiExpressionPack } from '@/models/ExpressionPack.js';
+import { MiExpressionPackVersion } from '@/models/ExpressionPackVersion.js';
+import { MiExpressionPackVersionItem } from '@/models/ExpressionPackVersionItem.js';
+import { MiExpressionPackVersionEmoji } from '@/models/ExpressionPackVersionEmoji.js';
+import { MiExpressionPackSubscription } from '@/models/ExpressionPackSubscription.js';
+import { MiExpressionPackVersionRead } from '@/models/ExpressionPackVersionRead.js';
+import { MiExpressionCode } from '@/models/ExpressionCode.js';
+import { MiContractVersion } from '@/models/ContractVersion.js';
+import { MiExpressionChecklistVersion } from '@/models/ExpressionChecklistVersion.js';
+import { MiExpressionReviewerRecord } from '@/models/ExpressionReview.js';
+import { MiExpressionRequestRegulation } from '@/models/ExpressionRequest.js';
+import { MiExpressionRequestRegulationVersion } from '@/models/ExpressionRequest.js';
+import { MiExpressionDiscussionPost } from '@/models/ExpressionDiscussion.js';
 import { MiFollowing } from '@/models/Following.js';
 import { MiFollowRequest } from '@/models/FollowRequest.js';
 import { MiGalleryLike } from '@/models/GalleryLike.js';
@@ -44,8 +62,15 @@ import { MiRenoteMuting } from '@/models/RenoteMuting.js';
 import { MiNote } from '@/models/Note.js';
 import { MiNoteFavorite } from '@/models/NoteFavorite.js';
 import { MiNoteReaction } from '@/models/NoteReaction.js';
+import { MiNoteReactionLocator } from '@/models/NoteReactionLocator.js';
+import { MiNoteRelation } from '@/models/NoteRelation.js';
 import { MiNoteThreadMuting } from '@/models/NoteThreadMuting.js';
+import { MiNoteUri } from '@/models/NoteUri.js';
 import { MiNoteDraft } from '@/models/NoteDraft.js';
+import { MiNotePendingParent } from '@/models/NotePendingParent.js';
+import { MiNoteUnlinkedRelation } from '@/models/NoteUnlinkedRelation.js';
+import { MiDeletedNote } from '@/models/DeletedNote.js';
+import { MiPartitionMigrationState } from '@/models/PartitionMigrationState.js';
 import { MiPage } from '@/models/Page.js';
 import { MiPageLike } from '@/models/PageLike.js';
 import { MiPasswordResetRequest } from '@/models/PasswordResetRequest.js';
@@ -204,17 +229,41 @@ export const entities = [
 	MiNote,
 	MiNoteFavorite,
 	MiNoteReaction,
+	MiNoteReactionLocator,
+	MiNoteRelation,
 	MiNoteThreadMuting,
+	MiNoteUri,
 	MiNoteDraft,
+	MiNotePendingParent,
+	MiNoteUnlinkedRelation,
+	MiDeletedNote,
+	MiPartitionMigrationState,
 	MiPage,
 	MiPageLike,
 	MiGalleryPost,
 	MiGalleryLike,
 	MiDriveFile,
+	MiDriveFileAccessKey,
+	MiDriveFileMd5,
+	MiUserDriveUsage,
 	MiDriveFolder,
 	MiPoll,
 	MiPollVote,
 	MiEmoji,
+	MiExpression,
+	MiExpressionPack,
+	MiExpressionPackVersion,
+	MiExpressionPackVersionItem,
+	MiExpressionPackVersionEmoji,
+	MiExpressionPackSubscription,
+	MiExpressionPackVersionRead,
+	MiExpressionCode,
+	MiContractVersion,
+	MiExpressionChecklistVersion,
+	MiExpressionReviewerRecord,
+	MiExpressionRequestRegulation,
+	MiExpressionRequestRegulationVersion,
+	MiExpressionDiscussionPost,
 	MiHashtag,
 	MiSwSubscription,
 	MiSystemAccount,
@@ -231,6 +280,7 @@ export const entities = [
 	MiPromoRead,
 	MiRelay,
 	MiChannel,
+	MiChannelAnonymousSalt,
 	MiChannelFollowing,
 	MiChannelFavorite,
 	MiChannelMuting,
@@ -259,7 +309,7 @@ export const entities = [
 
 const log = process.env.NODE_ENV !== 'production';
 
-export function createPostgresDataSource(config: Config) {
+export function createPostgresDataSource(config: Config, long = false) {
 	return new DataSource({
 		type: 'postgres',
 		host: config.db.host,
@@ -268,7 +318,7 @@ export function createPostgresDataSource(config: Config) {
 		password: config.db.pass,
 		database: config.db.db,
 		extra: {
-			statement_timeout: 1000 * 10,
+			statement_timeout: long ? 0 : 32768,
 			...config.db.extra,
 		},
 		invalidWhereValuesBehavior: {
@@ -293,8 +343,8 @@ export function createPostgresDataSource(config: Config) {
 				})),
 			},
 		} : {}),
-		synchronize: process.env.NODE_ENV === 'test',
-		dropSchema: process.env.NODE_ENV === 'test',
+		synchronize: process.env.NODE_ENV === 'test' && !long,
+		dropSchema: process.env.NODE_ENV === 'test' && !long,
 		cache: !config.db.disableCache && process.env.NODE_ENV !== 'test' ? { // dbをcloseしても何故かredisのコネクションが内部的に残り続けるようで、テストの際に支障が出るため無効にする(キャッシュも含めてテストしたいため本当は有効にしたいが...)
 			type: 'ioredis',
 			options: {

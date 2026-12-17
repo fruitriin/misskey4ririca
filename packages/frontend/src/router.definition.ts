@@ -53,6 +53,23 @@ export const ROUTE_DEF = [{
 	path: '/clips/:clipId',
 	component: page(() => import('@/pages/clip.vue')),
 }, {
+	path: '/expression-packs',
+	component: page(() => import('@/pages/expression-packs.vue')),
+}, {
+	path: '/expression-packs/regulations',
+	component: page(() => import('@/pages/expression-regulations.vue')),
+	loginRequired: true,
+}, {
+	path: '/contracts/:kind',
+	component: page(() => import('@/pages/contract.vue')),
+}, {
+	path: '/expression-packs/:packId/versions/new',
+	component: page(() => import('@/pages/expression-pack-version-new.vue')),
+	loginRequired: true,
+}, {
+	path: '/expression-packs/:packId/:initialTab?',
+	component: page(() => import('@/pages/expression-pack.vue')),
+}, {
 	path: '/chat',
 	component: chatPage(() => import('@/pages/chat/home.vue')),
 	loginRequired: true,
@@ -111,6 +128,7 @@ export const ROUTE_DEF = [{
 	}, {
 		path: '/security',
 		name: 'security',
+		hash: 'action',
 		component: page(() => import('@/pages/settings/security.vue')),
 	}, {
 		path: '/preferences',
@@ -136,6 +154,10 @@ export const ROUTE_DEF = [{
 		path: '/statusbar',
 		name: 'statusbar',
 		component: page(() => import('@/pages/settings/statusbar.vue')),
+	}, {
+		path: '/preference-changes',
+		name: 'preference-changes',
+		component: page(() => import('@/pages/settings/preference-changes.vue')),
 	}, {
 		path: '/sounds',
 		name: 'sounds',
@@ -280,6 +302,10 @@ export const ROUTE_DEF = [{
 	path: '/scratchpad',
 	component: page(() => import('@/pages/scratchpad.vue')),
 }, {
+	path: '/jobs',
+	component: page(() => import('@/pages/jobs.vue')),
+	loginRequired: true,
+}, {
 	path: '/preview',
 	component: page(() => import('@/pages/preview.vue')),
 }, {
@@ -348,11 +374,15 @@ export const ROUTE_DEF = [{
 	component: page(() => import('@/pages/channel-editor.vue')),
 	loginRequired: true,
 }, {
+	name: 'channel',
 	path: '/channels/:channelId',
 	component: page(() => import('@/pages/channel.vue')),
 }, {
 	path: '/channels',
 	component: page(() => import('@/pages/channels.vue')),
+}, {
+	path: '/ads-manager',
+	component: page(() => import('@/pages/admin/ads.vue')),
 }, {
 	path: '/custom-emojis-manager',
 	component: page(() => import('@/pages/custom-emojis-manager.vue')),
@@ -446,6 +476,14 @@ export const ROUTE_DEF = [{
 		path: '/roles',
 		name: 'roles',
 		component: page(() => import('@/pages/admin/roles.vue')),
+	}, {
+		path: '/contracts',
+		name: 'contracts',
+		component: page(() => import('@/pages/admin/contracts.vue')),
+	}, {
+		path: '/expression-checklist',
+		name: 'expressionChecklist',
+		component: page(() => import('@/pages/admin/expression-checklist.vue')),
 	}, {
 		path: '/database',
 		name: 'database',

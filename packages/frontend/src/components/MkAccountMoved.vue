@@ -12,11 +12,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import * as Misskey from 'misskey-js';
 import MkMention from './MkMention.vue';
 import { i18n } from '@/i18n.js';
 import { host as localHost } from '@@/js/config.js';
+import { loadUsers } from '@/utility/avatars.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 
 const user = ref<Misskey.entities.UserLite>();
@@ -25,7 +26,10 @@ const props = defineProps<{
 	movedTo: string; // user id
 }>();
 
-misskeyApi('users/show', { userId: props.movedTo }).then(u => user.value = u);
+watch(() => props.movedTo, () => {
+	misskeyApi('users/show', { userId: props.movedTo }).then(u => user.value = u);
+	loadUsers({ id: props.movedTo });
+}, { immediate: true });
 </script>
 
 <style lang="scss" module>

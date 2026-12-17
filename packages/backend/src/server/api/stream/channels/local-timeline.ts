@@ -23,6 +23,7 @@ export class LocalTimelineChannel extends Channel {
 	private withRenotes: boolean;
 	private withReplies: boolean;
 	private withFiles: boolean;
+	private withPromotes: boolean;
 
 	constructor(
 		@Inject(REQUEST)
@@ -45,13 +46,16 @@ export class LocalTimelineChannel extends Channel {
 		this.withRenotes = !!(params.withRenotes ?? true);
 		this.withReplies = !!(params.withReplies ?? false);
 		this.withFiles = !!(params.withFiles ?? false);
+		this.withPromotes = !!(params.withPromotes ?? true);
 
 		// Subscribe events
 		this.subscriber.on('notesStream', this.onNote);
+		if (this.withPromotes) this.subscriber.on('circulationStream', this.onPromote);
 	}
 
 	@bindThis
-	private async onNote(note: Packed<'Note'>) {
+	private async forward(type: 'note' | 'promote', note: Packed<'Note'>) {
+		if (note.anonymouslySendToUserId || note.anonymousChannelUsername) return;
 		if (this.withFiles && (note.fileIds == null || note.fileIds.length === 0)) return;
 
 		if (note.user.host !== null) return;
@@ -67,6 +71,9 @@ export class LocalTimelineChannel extends Channel {
 			// 「チャンネル接続主への返信」でもなければ、「チャンネル接続主が行った返信」でもなければ、「投稿者の投稿者自身への返信」でもない場合
 			if (reply.userId !== this.user?.id && note.userId !== this.user?.id && reply.userId !== note.userId) return;
 		}
+		if (note.reply == null && note.replyId != null && !this.withReplies) {
+			if (note.userId !== this.user?.id) return;
+		}
 
 		if (isRenotePacked(note) && !isQuotePacked(note) && !this.withRenotes) return;
 
@@ -77,12 +84,23 @@ export class LocalTimelineChannel extends Channel {
 		// eslint-disable-next-line no-param-reassign -- これ以降元の Note オブジェクトは見てはいけないので、いっそ再代入した方が安全
 		note = filtered;
 
-		this.send('note', await this.noteEntityService.withMyRenoteReaction(note, this.user?.id ?? null));
+		this.send(type, await this.noteEntityService.withMyRenoteReaction(note, this.user?.id ?? null));
+	}
+
+	@bindThis
+	private async onNote(note: Packed<'Note'>) {
+		await this.forward('note', note);
+	}
+
+	@bindThis
+	private async onPromote(note: Packed<'Note'>) {
+		await this.forward('promote', note);
 	}
 
 	@bindThis
 	public dispose() {
 		// Unsubscribe events
 		this.subscriber.off('notesStream', this.onNote);
+		if (this.withPromotes) this.subscriber.off('circulationStream', this.onPromote);
 	}
 }

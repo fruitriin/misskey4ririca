@@ -26,13 +26,19 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</div>
 	</button>
 
+	<button :class="$style.item" class="_button" @click="mainRouter.push('/chat')">
+		<div :class="$style.itemInner">
+			<i :class="$style.itemIcon" class="ti ti-messages"></i><span v-if="$i?.hasUnreadChatMessages" :class="$style.itemIndicator" class="_blink"><i class="_indicatorCircle"></i></span>
+		</div>
+	</button>
+
 	<button :class="$style.item" class="_button" @click="widgetsShowing = true">
 		<div :class="$style.itemInner">
 			<i :class="$style.itemIcon" class="ti ti-apps"></i>
 		</div>
 	</button>
 
-	<button :class="[$style.item, $style.post]" class="_button" @click="os.post()">
+	<button :class="[$style.item, $style.post]" class="_button" @click="os.postButtonTriggered(mainRouter.current)">
 		<div :class="$style.itemInner">
 			<i :class="$style.itemIcon" class="ti ti-pencil"></i>
 		</div>
@@ -42,7 +48,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { computed, ref, useTemplateRef, watch } from 'vue';
+import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { $i } from '@/i.js';
+import { instance } from '@/instance.js';
 import * as os from '@/os.js';
 import { mainRouter } from '@/router.js';
 import { navbarItemDef } from '@/navbar.js';
@@ -54,9 +62,11 @@ const rootEl = useTemplateRef('rootEl');
 
 const menuIndicated = computed(() => {
 	for (const def in navbarItemDef) {
-		if (def === 'notifications') continue; // 通知は下にボタンとして表示されてるから
-		if (navbarItemDef[def].indicated) return true;
+		if (def === 'notifications' || def === 'chat') continue; // 通知は下にボタンとして表示されてるから
+		const indicatedRef = navbarItemDef[def].indicated;
+		if (indicatedRef && (typeof indicatedRef === 'boolean' ? indicatedRef : indicatedRef.value)) return true;
 	}
+	if ($i && (!$i.securityKeys && browserSupportsWebAuthn() || instance.enableEmail && !$i.emailVerified || !$i.twoFactorEnabled)) return true;
 	return false;
 });
 
@@ -81,7 +91,7 @@ watch(rootEl, () => {
 	z-index: 1;
 	padding-bottom: env(safe-area-inset-bottom, 0px);
 	display: grid;
-	grid-template-columns: 1fr 1fr 1fr 1fr 1fr;
+	grid-template-columns: repeat(6, 1fr);
 	width: 100%;
 	box-sizing: border-box;
 	background: var(--MI_THEME-navBg);

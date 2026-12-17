@@ -16,6 +16,7 @@ import { DI } from '@/di-symbols.js';
 import * as Acct from '@/misc/acct.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
+import { QueryService } from '@/core/QueryService.js';
 import { PageEntityService } from '@/core/entities/PageEntityService.js';
 import { GalleryPostEntityService } from '@/core/entities/GalleryPostEntityService.js';
 import { ClipEntityService } from '@/core/entities/ClipEntityService.js';
@@ -117,6 +118,7 @@ export class ClientServerService {
 		private flashEntityService: FlashEntityService,
 		private userEntityService: UserEntityService,
 		private noteEntityService: NoteEntityService,
+		private queryService: QueryService,
 		private pageEntityService: PageEntityService,
 		private galleryPostEntityService: GalleryPostEntityService,
 		private clipEntityService: ClipEntityService,
@@ -292,6 +294,10 @@ export class ClientServerService {
 
 		fastify.get('/favicon.ico', async (request, reply) => {
 			return reply.sendFile('/favicon.ico', this.staticAssets);
+		});
+
+		fastify.get('/favicon.png', async (request, reply) => {
+			return reply.sendFile('/favicon.png', this.staticAssets);
 		});
 
 		fastify.get('/apple-touch-icon.png', async (request, reply) => {
@@ -589,20 +595,19 @@ export class ClientServerService {
 				},
 				relations: {
 					user: true,
-					reply: true,
-					renote: true,
 				},
 			});
+			if (note != null) await this.queryService.attachReplyAndRenote([note]);
 
 			if (
 				note &&
-				!note.user!.requireSigninToViewContents &&
+				(note.anonymouslySendToUserId || note.anonymousChannelUsername || !note.user!.requireSigninToViewContents) &&
 				(this.meta.ugcVisibilityForVisitor === 'all' ||
 					(this.meta.ugcVisibilityForVisitor === 'local' && note.userHost == null)
 				)
 			) {
 				const _note = await this.noteEntityService.pack(note);
-				const profile = await this.userProfilesRepository.findOneByOrFail({ userId: note.userId });
+				const profile = await this.userProfilesRepository.findOneByOrFail({ userId: _note.userId });
 				reply.header('Cache-Control', 'public, max-age=15');
 				if (profile.preventAiLearning) {
 					reply.header('X-Robots-Tag', 'noimageai');
@@ -831,10 +836,9 @@ export class ClientServerService {
 				},
 				relations: {
 					user: true,
-					reply: true,
-					renote: true,
 				},
 			});
+			if (note != null) await this.queryService.attachReplyAndRenote([note]);
 
 			if (note == null) return;
 			if (['specified', 'followers'].includes(note.visibility)) return;

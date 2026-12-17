@@ -11,7 +11,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template #default="{items}">
 				<div class="mk-follow-requests _gaps">
 					<div v-for="req in items" :key="req.id" class="user _panel">
-						<MkAvatar class="avatar" :user="displayUser(req)" indicator link preview/>
+						<MkAvatar class="avatar" :user="displayUser(req)" indicator link preview small/>
 						<div class="body">
 							<div class="name">
 								<MkA v-user-preview="displayUser(req).id" class="name" :to="userPage(displayUser(req))"><MkUserName :user="displayUser(req)"/></MkA>

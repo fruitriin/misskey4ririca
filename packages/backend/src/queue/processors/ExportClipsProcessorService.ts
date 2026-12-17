@@ -6,9 +6,10 @@
 import * as fs from 'node:fs';
 import { Writable } from 'node:stream';
 import { Inject, Injectable } from '@nestjs/common';
+import { In } from 'typeorm';
 import { format as dateFormat } from 'date-fns';
 import { DI } from '@/di-symbols.js';
-import type { ClipNotesRepository, ClipsRepository, MiClip, MiClipNote, MiUser, PollsRepository, UsersRepository } from '@/models/_.js';
+import type { ClipNotesRepository, ClipsRepository, MiClip, MiClipNote, MiUser, NotesRepository, PollsRepository, UsersRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { DriveService } from '@/core/DriveService.js';
 import { createTemp } from '@/misc/create-temp.js';
@@ -19,6 +20,7 @@ import { IdService } from '@/core/IdService.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import { QueryService } from '@/core/QueryService.js';
 import { shouldHideNoteByTime } from '@/misc/should-hide-note-by-time.js';
+import { SystemAccountService } from '@/core/SystemAccountService.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 import type { DbJobDataWithUser } from '../types.js';
@@ -40,11 +42,15 @@ export class ExportClipsProcessorService {
 		@Inject(DI.clipNotesRepository)
 		private clipNotesRepository: ClipNotesRepository,
 
+		@Inject(DI.notesRepository)
+		private notesRepository: NotesRepository,
+
 		private driveService: DriveService,
 		private queueLoggerService: QueueLoggerService,
 		private queryService: QueryService,
 		private idService: IdService,
 		private notificationService: NotificationService,
+		private systemAccountService: SystemAccountService,
 	) {
 		this.logger = this.queueLoggerService.logger.createSubLogger('export-clips');
 	}
@@ -130,7 +136,7 @@ export class ExportClipsProcessorService {
 				exportedClipsCount++;
 			}
 
-			job.updateProgress(exportedClipsCount / total * 100);
+			job.updateProgress(100 * exportedClipsCount / total);
 		}
 	}
 
@@ -140,8 +146,6 @@ export class ExportClipsProcessorService {
 
 		while (true) {
 			const query = this.clipNotesRepository.createQueryBuilder('clipNote')
-				.leftJoinAndSelect('clipNote.note', 'note')
-				.leftJoinAndSelect('note.user', 'user')
 				.where('clipNote.clipId = :clipId', { clipId })
 				.orderBy('clipNote.id', 'ASC')
 				.take(100);
@@ -150,15 +154,27 @@ export class ExportClipsProcessorService {
 				query.andWhere('clipNote.id > :cursor', { cursor });
 			}
 
-			this.queryService.generateVisibilityQuery(query, { id: userId });
+			const page = await query.getMany();
 
-			const clipNotes = await query.getMany() as (MiClipNote & { note: MiNote & { user: MiUser } })[];
-
-			if (clipNotes.length === 0) {
+			if (page.length === 0) {
 				break;
 			}
 
-			cursor = clipNotes.at(-1)?.id ?? null;
+			cursor = page.at(-1)?.id ?? null;
+
+			const notesQuery = this.notesRepository.createQueryBuilder('note')
+				.where({ id: In(page.map(clipNote => clipNote.noteId)) })
+				.innerJoinAndSelect('note.user', 'user');
+
+			this.queryService.generateVisibilityQuery(notesQuery, { id: userId });
+
+			const notes = new Map((await notesQuery.getMany()).map(note => [note.id, note]));
+
+			for (const clipNote of page) {
+				clipNote.note = notes.get(clipNote.noteId) ?? null;
+			}
+
+			const clipNotes = page.filter(clipNote => clipNote.note != null) as (MiClipNote & { note: MiNote & { user: MiUser } })[];
 
 			for (const clipNote of clipNotes) {
 				const noteCreatedAt = this.idService.parse(clipNote.note.id).date;
@@ -170,7 +186,7 @@ export class ExportClipsProcessorService {
 				if (clipNote.note.hasPoll) {
 					poll = await this.pollsRepository.findOneByOrFail({ noteId: clipNote.note.id });
 				}
-				const content = JSON.stringify(this.serializeClipNote(clipNote, poll));
+				const content = JSON.stringify(await this.serializeClipNote(clipNote, poll));
 				const isFirst = exportedClipNotesCount === 0;
 				await writer.write(isFirst ? content : ',\n' + content);
 
@@ -189,7 +205,8 @@ export class ExportClipsProcessorService {
 		};
 	}
 
-	private serializeClipNote(clip: MiClipNote & { note: MiNote & { user: MiUser } }, poll: MiPoll | undefined): Record<string, unknown> {
+	private async serializeClipNote(clip: MiClipNote & { note: MiNote & { user: MiUser } }, poll: MiPoll | undefined): Promise<Record<string, unknown>> {
+		const user = clip.note.anonymouslySendToUserId || clip.note.anonymousChannelUsername ? await this.systemAccountService.fetch('actor') : clip.note.user;
 		return {
 			id: clip.id,
 			createdAt: this.idService.parse(clip.id).date.toISOString(),
@@ -209,11 +226,11 @@ export class ExportClipsProcessorService {
 				uri: clip.note.uri,
 				url: clip.note.url,
 				user: {
-					id: clip.note.user.id,
-					name: clip.note.user.name,
-					username: clip.note.user.username,
-					host: clip.note.user.host,
-					uri: clip.note.user.uri,
+					id: user.id,
+					name: user.name,
+					username: user.username,
+					host: user.host,
+					uri: user.uri,
 				},
 			},
 		};

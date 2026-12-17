@@ -4,15 +4,15 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { QueryFailedError } from 'typeorm';
 import { DI } from '@/di-symbols.js';
-import type { ClipsRepository, MiNote, MiClip, ClipNotesRepository, NotesRepository } from '@/models/_.js';
+import type { ClipsRepository, MiNote, MiClip, MiClipNote, ClipNotesRepository, NotesRepository } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import { isDuplicateKeyValueError } from '@/misc/is-duplicate-key-value-error.js';
 import { RoleService } from '@/core/RoleService.js';
 import { IdService } from '@/core/IdService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import type { MiLocalUser } from '@/models/User.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class ClipService {
@@ -40,6 +40,7 @@ export class ClipService {
 		private roleService: RoleService,
 		private idService: IdService,
 		private globalEventService: GlobalEventService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -85,6 +86,7 @@ export class ClipService {
 			name: name,
 			isPublic: isPublic,
 			description: description,
+			emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [name, description]),
 		});
 
 		return clip;
@@ -105,6 +107,12 @@ export class ClipService {
 			name: name,
 			description: description,
 			isPublic: isPublic,
+			...(name !== undefined || description !== undefined ? {
+				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [
+					name !== undefined ? name : clip.name,
+					description !== undefined ? description : clip.description,
+				]),
+			} : {}),
 		});
 
 		this.publishUpdated(clip.id);
@@ -149,22 +157,22 @@ export class ClipService {
 			throw new ClipService.TooManyClipNotesError();
 		}
 
+		let inserted: { id: MiClipNote['id'] }[];
 		try {
-			await this.clipNotesRepository.insert({
-				id: this.idService.gen(),
-				noteId: noteId,
-				clipId: clip.id,
-			});
+			inserted = await this.clipNotesRepository.query(
+				'WITH "target" AS (SELECT "id" FROM "note" WHERE "id" = $3 FOR KEY SHARE) INSERT INTO "clip_note" ("id", "noteId", "clipId") SELECT $1, "id", $2 FROM "target" RETURNING "id"',
+				[this.idService.gen(), clip.id, noteId],
+			);
 		} catch (e: unknown) {
-			if (e instanceof QueryFailedError) {
-				if (isDuplicateKeyValueError(e)) {
-					throw new ClipService.AlreadyAddedError();
-				} else if (e.driverError.detail.includes('is not present in table "note".')) {
-					throw new ClipService.NoSuchNoteError();
-				}
+			if (isDuplicateKeyValueError(e)) {
+				throw new ClipService.AlreadyAddedError();
 			}
 
 			throw e;
+		}
+
+		if (inserted.length === 0) {
+			throw new ClipService.NoSuchNoteError();
 		}
 
 		this.clipsRepository.update(clip.id, {

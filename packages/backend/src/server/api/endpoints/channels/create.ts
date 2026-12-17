@@ -12,6 +12,7 @@ import { IdService } from '@/core/IdService.js';
 import { ChannelEntityService } from '@/core/entities/ChannelEntityService.js';
 import { DI } from '@/di-symbols.js';
 import { ApiError } from '../../error.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 export const meta = {
 	tags: ['channels'],
@@ -52,6 +53,8 @@ export const paramDef = {
 		bannerId: { type: 'string', format: 'misskey:id', nullable: true },
 		color: { type: 'string', minLength: 1, maxLength: 16 },
 		isSensitive: { type: 'boolean', nullable: true },
+		anonymousStrategy: { type: 'string', enum: ['daily', 'weekly', 'monthly', 'yearly', 'manual'], nullable: true },
+		requirePublicWriteAccess: { type: 'boolean', default: true },
 		allowRenoteToExternal: { type: 'boolean', nullable: true },
 	},
 	required: ['name'],
@@ -68,6 +71,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		private idService: IdService,
 		private channelEntityService: ChannelEntityService,
+		private customEmojiService: CustomEmojiService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			let banner = null;
@@ -87,8 +91,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				userId: me.id,
 				name: ps.name,
 				description: ps.description ?? null,
+				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [ps.name, ps.description]),
 				bannerId: banner ? banner.id : null,
 				isSensitive: ps.isSensitive ?? false,
+				anonymousStrategy: ps.anonymousStrategy ?? null,
+				requirePublicWriteAccess: ps.requirePublicWriteAccess,
 				...(ps.color !== undefined ? { color: ps.color } : {}),
 				allowRenoteToExternal: ps.allowRenoteToExternal ?? true,
 			} as MiChannel);

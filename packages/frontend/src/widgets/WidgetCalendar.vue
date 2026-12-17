@@ -201,19 +201,19 @@ defineExpose<WidgetComponentExpose>({
 
 	&:nth-child(1) {
 		> .meter > .meterVal {
-			background: #f7796c;
+			background: #ff2384;
 		}
 	}
 
 	&:nth-child(2) {
 		> .meter > .meterVal {
-			background: #a1de41;
+			background: #005eff;
 		}
 	}
 
 	&:nth-child(3) {
 		> .meter > .meterVal {
-			background: #41ddde;
+			background: #ffbb01;
 		}
 	}
 }

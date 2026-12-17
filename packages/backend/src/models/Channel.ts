@@ -13,6 +13,11 @@ export class MiChannel {
 	@PrimaryColumn(id())
 	public id: string;
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	@Index()
 	@Column('timestamp with time zone', {
 		nullable: true,
@@ -74,6 +79,17 @@ export class MiChannel {
 		default: false,
 	})
 	public isArchived: boolean;
+
+	@Column('enum', {
+		enum: ['daily', 'weekly', 'monthly', 'yearly', 'manual'],
+		nullable: true,
+	})
+	public anonymousStrategy: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'manual' | null;
+
+	@Column('boolean', {
+		default: false,
+	})
+	public requirePublicWriteAccess: boolean;
 
 	@Index()
 	@Column('integer', {

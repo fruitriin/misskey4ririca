@@ -49,8 +49,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<template #suffix>sec</template>
 	</MkInput>
 
-	<MkInput v-else-if="v.type === 'followersLessThanOrEq' || v.type === 'followersMoreThanOrEq' || v.type === 'followingLessThanOrEq' || v.type === 'followingMoreThanOrEq' || v.type === 'notesLessThanOrEq' || v.type === 'notesMoreThanOrEq'" v-model="v.value" type="number">
+	<MkInput v-else-if="v.type === 'followersLessThanOrEq' || v.type === 'followersMoreThanOrEq' || v.type === 'followingLessThanOrEq' || v.type === 'followingMoreThanOrEq' || v.type === 'notesLessThanOrEq' || v.type === 'notesMoreThanOrEq' || v.type === 'expressionReviewCountMoreThanOrEq'" v-model="v.value" type="number">
 	</MkInput>
+
+	<div v-else-if="v.type === 'expressionReviewKappaMoreThanOrEq'" class="_gaps_s">
+		<MkInput v-model="v.alpha" type="number" step="any">
+		</MkInput>
+		<MkInput v-model="v.value" type="number" step="any">
+		</MkInput>
+	</div>
 
 	<MkSelect v-else-if="v.type === 'roleAssignedTo'" v-model="v.roleId" :items="assignedToDef">
 	</MkSelect>
@@ -102,6 +109,9 @@ const typeDef = [
 	{ label: i18n.ts._role._condition.isBot, value: 'isBot' },
 	{ label: i18n.ts._role._condition.isCat, value: 'isCat' },
 	{ label: i18n.ts._role._condition.isExplorable, value: 'isExplorable' },
+	{ label: i18n.ts._role._condition.isEmailVerified, value: 'isEmailVerified' },
+	{ label: i18n.ts._role._condition.isTwoFactorEnabled, value: 'isTwoFactorEnabled' },
+	{ label: i18n.ts._role._condition.isPasswordLessLoginEnabled, value: 'isPasswordLessLoginEnabled' },
 	{ label: i18n.ts._role._condition.roleAssignedTo, value: 'roleAssignedTo' },
 	{ label: i18n.ts._role._condition.createdLessThan, value: 'createdLessThan' },
 	{ label: i18n.ts._role._condition.createdMoreThan, value: 'createdMoreThan' },
@@ -111,6 +121,8 @@ const typeDef = [
 	{ label: i18n.ts._role._condition.followingMoreThanOrEq, value: 'followingMoreThanOrEq' },
 	{ label: i18n.ts._role._condition.notesLessThanOrEq, value: 'notesLessThanOrEq' },
 	{ label: i18n.ts._role._condition.notesMoreThanOrEq, value: 'notesMoreThanOrEq' },
+	{ label: i18n.ts._role._condition.expressionReviewKappaMoreThanOrEq, value: 'expressionReviewKappaMoreThanOrEq' },
+	{ label: i18n.ts._role._condition.expressionReviewCountMoreThanOrEq, value: 'expressionReviewCountMoreThanOrEq' },
 	{ label: i18n.ts._role._condition.and, value: 'and' },
 	{ label: i18n.ts._role._condition.or, value: 'or' },
 	{ label: i18n.ts._role._condition.not, value: 'not' },
@@ -139,6 +151,8 @@ const typeModelForMkSelect = computed<GetMkSelectValueTypesFromDef<typeof typeDe
 			case 'followingMoreThanOrEq': newValue = { type: 'followingMoreThanOrEq', value: 10 }; break;
 			case 'notesLessThanOrEq': newValue = { type: 'notesLessThanOrEq', value: 10 }; break;
 			case 'notesMoreThanOrEq': newValue = { type: 'notesMoreThanOrEq', value: 10 }; break;
+			case 'expressionReviewKappaMoreThanOrEq': newValue = { type: 'expressionReviewKappaMoreThanOrEq', alpha: 0.1, value: 0.5 }; break;
+			case 'expressionReviewCountMoreThanOrEq': newValue = { type: 'expressionReviewCountMoreThanOrEq', value: 10 }; break;
 			default: newValue = { type: t }; break;
 		}
 		v.value = { id: v.value.id, ...newValue };

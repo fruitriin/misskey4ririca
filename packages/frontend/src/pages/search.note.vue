@@ -19,7 +19,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<template #header>{{ i18n.ts.options }}</template>
 
 			<div class="_gaps_m">
-				<div style="display: flex; gap: 8px;">
+				<div style="display: none; gap: 8px;">
 					<MkInput v-model="rangeStartAt" type="datetime-local">
 						<template #label>{{ i18n.ts._search.postFrom }}</template>
 					</MkInput>
@@ -31,6 +31,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkRadios
 					v-model="searchScope"
 					:options="searchScopeDef"
+				>
+				</MkRadios>
+
+				<MkRadios
+					v-model="targetScope"
+					:options="targetScopeDef"
+				>
+				</MkRadios>
+
+				<MkRadios
+					v-model="rangeScope"
+					:options="rangeScopeDef"
 				>
 				</MkRadios>
 
@@ -93,6 +105,98 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</div>
 				</div>
+
+				<MkFolder v-if="rangeScope === 'specified'" :defaultOpen="true">
+					<template #label>{{ i18n.ts._poll.duration }}</template>
+					<template v-if="sinceDate || untilDate" #suffix>
+						{{ sinceDate || '...' }} - {{ untilDate || '...' }}
+					</template>
+					<div class="_gaps" :class="$style.range">
+						<MkInput
+							v-model="sinceDate"
+							:class="$style.dtl"
+							type="datetime-local"
+						/>
+						-
+						<MkInput
+							v-model="untilDate"
+							:class="$style.dtl"
+							type="datetime-local"
+						/>
+					</div>
+				</MkFolder>
+
+				<MkFolder>
+					<template #label>{{ i18n.ts.repliedCount }}</template>
+					<template v-if="Number.isSafeInteger(minRepliesCount) || Number.isSafeInteger(maxRepliesCount)" #suffix>
+						{{ Number.isSafeInteger(minRepliesCount) ? minRepliesCount : 0 }}
+						-
+						{{ Number.isSafeInteger(maxRepliesCount) ? maxRepliesCount : '∞' }}
+					</template>
+					<div class="_gaps">
+						<div class="_gaps" :class="$style.range">
+							<MkInput
+								v-model="minRepliesCount"
+								:class="$style.dtl"
+								type="number"
+							/>
+							-
+							<MkInput
+								v-model="maxRepliesCount"
+								:class="$style.dtl"
+								type="number"
+							/>
+						</div>
+					</div>
+				</MkFolder>
+
+				<MkFolder>
+					<template #label>{{ i18n.ts.renotedCount }}</template>
+					<template v-if="Number.isSafeInteger(minRenoteCount) || Number.isSafeInteger(maxRenoteCount)" #suffix>
+						{{ Number.isSafeInteger(minRenoteCount) ? minRenoteCount : 0 }}
+						-
+						{{ Number.isSafeInteger(maxRenoteCount) ? maxRenoteCount : '∞' }}
+					</template>
+					<div class="_gaps">
+						<div class="_gaps" :class="$style.range">
+							<MkInput
+								v-model="minRenoteCount"
+								:class="$style.dtl"
+								type="number"
+							/>
+							-
+							<MkInput
+								v-model="maxRenoteCount"
+								:class="$style.dtl"
+								type="number"
+							/>
+						</div>
+					</div>
+				</MkFolder>
+
+				<MkFolder>
+					<template #label>{{ i18n.ts.receivedReactionsCount }}</template>
+					<template v-if="Number.isSafeInteger(minReactionsCount) || Number.isSafeInteger(maxReactionsCount)" #suffix>
+						{{ Number.isSafeInteger(minReactionsCount) ? minReactionsCount : 0 }}
+						-
+						{{ Number.isSafeInteger(maxReactionsCount) ? maxReactionsCount : '∞' }}
+					</template>
+					<div class="_gaps">
+						<div class="_gaps" :class="$style.range">
+							<MkInput
+								v-model="minReactionsCount"
+								:class="$style.dtl"
+								type="number"
+							/>
+							-
+							<MkInput
+								v-model="maxReactionsCount"
+								:class="$style.dtl"
+								type="number"
+							/>
+						</div>
+					</div>
+				</MkFolder>
 			</div>
 		</MkFoldableSection>
 		<div>
@@ -112,15 +216,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 	<MkFoldableSection v-if="paginator">
 		<template #header>{{ i18n.ts.searchResult }}</template>
-		<MkNotesTimeline :key="`searchNotes:${key}`" :paginator="paginator"/>
+		<div class="_gaps">
+			<MkNotesTimeline :key="`searchNotes:${key}`" :paginator="paginator"/>
+			<div v-if="progress" :class="$style.progress">
+				<div :class="$style.progressText">
+					<span>
+						<template v-if="progress.searching">{{ i18n.tsx._search.searchingRange({ range: progress.searching }) }}<MkEllipsis/></template>
+					</span>
+					<span>{{ progress.done }} / {{ progress.total }}</span>
+				</div>
+				<div :class="$style.progressBar">
+					<div :class="$style.progressBarValue" :style="{ width: `${progress.done / progress.total * 100}%` }"></div>
+				</div>
+			</div>
+		</div>
 	</MkFoldableSection>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, markRaw, ref, shallowRef, toRef } from 'vue';
+import { computed, markRaw, onBeforeUnmount, ref, shallowRef, toRef } from 'vue';
 import { host as localHost } from '@@/js/config.js';
+import { versatileLang } from '@@/js/intl-const.js';
 import type * as Misskey from 'misskey-js';
+import type { MkRadiosOption } from '@/components/MkRadios.vue';
 import { $i } from '@/i.js';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
@@ -130,12 +249,12 @@ import { apLookup } from '@/utility/lookup.js';
 import { useRouter } from '@/router.js';
 import MkButton from '@/components/MkButton.vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
+import MkFolder from '@/components/MkFolder.vue';
 import MkInput from '@/components/MkInput.vue';
 import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
 import MkRadios from '@/components/MkRadios.vue';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
-import { Paginator } from '@/utility/paginator.js';
-import type { MkRadiosOption } from '@/components/MkRadios.vue';
+import { NoteSearchPaginator, rangeOfId, rangeOfTime, rangeStartTime } from '@/utility/note-search-paginator.js';
 
 const props = withDefaults(defineProps<{
 	query?: string;
@@ -152,12 +271,20 @@ const props = withDefaults(defineProps<{
 const router = useRouter();
 
 const key = ref(0);
-const paginator = shallowRef<Paginator<'notes/search'> | null>(null);
+const paginator = shallowRef<NoteSearchPaginator | null>(null);
 
 const searchQuery = ref(toRef(props, 'query').value);
 const hostInput = ref(toRef(props, 'host').value);
 const rangeStartAt = ref<string | null>(null);
 const rangeEndAt = ref<string | null>(null);
+const sinceDate = ref('');
+const untilDate = ref('');
+const minRepliesCount = ref<number | null>(null);
+const maxRepliesCount = ref<number | null>(null);
+const minRenoteCount = ref<number | null>(null);
+const maxRenoteCount = ref<number | null>(null);
+const minReactionsCount = ref<number | null>(null);
+const maxReactionsCount = ref<number | null>(null);
 
 const user = shallowRef<Misskey.entities.UserLite | null>(null);
 
@@ -194,6 +321,10 @@ const searchScope = ref<'all' | 'local' | 'server' | 'user'>((() => {
 	return 'all';
 })());
 
+const targetScope = ref<'all' | 'follows' | 'mentioned' | 'specified'>('all');
+
+const rangeScope = ref<'specified' | 'recent' | 'today' | 'thisMonth' | 'thisYear'>('specified');
+
 const searchScopeDef = computed<MkRadiosOption[]>(() => {
 	const options: MkRadiosOption[] = [];
 
@@ -212,12 +343,48 @@ const searchScopeDef = computed<MkRadiosOption[]>(() => {
 	return options;
 });
 
-type SearchParams = {
+const targetScopeDef = computed<MkRadiosOption[]>(() => [
+	{ value: 'all', label: i18n.ts.all },
+	{ value: 'follows', label: i18n.ts.following },
+	{ value: 'mentioned', label: i18n.ts.mentions },
+	{ value: 'specified', label: i18n.ts.directNotes },
+]);
+
+const rangeScopeDef = computed<MkRadiosOption[]>(() => [
+	{ value: 'specified', label: i18n.ts.specified },
+	{ value: 'recent', label: i18n.ts.recentPosts },
+	{ value: 'today', label: i18n.ts.today },
+	{ value: 'thisMonth', label: i18n.ts.thisMonth },
+	{ value: 'thisYear', label: i18n.ts.thisYear },
+]);
+
+type SearchRequestParams = {
 	readonly query: string;
 	readonly host?: string;
 	readonly userId?: string;
 	readonly rangeStartAt?: number | null;
 	readonly rangeEndAt?: number | null;
+	readonly onlyFollows?: boolean;
+	readonly onlyMentioned?: boolean;
+	readonly onlySpecified?: boolean;
+	readonly minRenoteCount?: number;
+	readonly maxRenoteCount?: number;
+	readonly minRepliesCount?: number;
+	readonly maxRepliesCount?: number;
+	readonly minReactionsCount?: number;
+	readonly maxReactionsCount?: number;
+};
+
+const parseIntFilter = (value: number | null): number | undefined => {
+	if (value == null) return undefined;
+	if (!Number.isSafeInteger(value) || value < 0) return undefined;
+	return value;
+};
+
+const parseDateFilter = (value: string): number | undefined => {
+	if (!value) return undefined;
+	const parsed = new Date(value).valueOf();
+	return Number.isSafeInteger(parsed) ? parsed : undefined;
 };
 
 const fixHostIfLocal = (target: string | null | undefined) => {
@@ -232,17 +399,62 @@ const searchRange = () => {
 	};
 };
 
-const searchParams = computed<SearchParams | null>(() => {
+const searchParams = computed<SearchRequestParams | null>(() => {
 	const trimmedQuery = searchQuery.value.trim();
 	if (!trimmedQuery) return null;
+
+	let sinceDateValue: number | undefined;
+	let untilDateValue: number | undefined;
+
+	const now = new Date();
+	switch (rangeScope.value) {
+		case 'recent':
+			sinceDateValue = rangeStartTime(rangeOfTime(now.valueOf()));
+			break;
+
+		case 'today':
+			sinceDateValue = new Date(now.getFullYear(), now.getMonth(), now.getDate()).valueOf();
+			untilDateValue = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).valueOf();
+			break;
+
+		case 'thisMonth':
+			sinceDateValue = new Date(now.getFullYear(), now.getMonth(), 1).valueOf();
+			untilDateValue = new Date(now.getFullYear(), now.getMonth() + 1, 1).valueOf();
+			break;
+
+		case 'thisYear':
+			sinceDateValue = new Date(now.getFullYear(), 0, 1).valueOf();
+			untilDateValue = new Date(now.getFullYear() + 1, 0, 1).valueOf();
+			break;
+
+		case 'specified':
+			sinceDateValue = parseDateFilter(sinceDate.value);
+			untilDateValue = parseDateFilter(untilDate.value) ?? (sinceDate.value ? new Date().valueOf() : undefined);
+			break;
+	}
+
+	const derived = {
+		query: trimmedQuery,
+		rangeStartAt: sinceDateValue,
+		rangeEndAt: untilDateValue,
+		onlyFollows: targetScope.value === 'follows',
+		onlyMentioned: targetScope.value === 'mentioned',
+		onlySpecified: targetScope.value === 'specified',
+		minRepliesCount: parseIntFilter(minRepliesCount.value),
+		maxRepliesCount: parseIntFilter(maxRepliesCount.value),
+		minRenoteCount: parseIntFilter(minRenoteCount.value),
+		maxRenoteCount: parseIntFilter(maxRenoteCount.value),
+		minReactionsCount: parseIntFilter(minReactionsCount.value),
+		maxReactionsCount: parseIntFilter(maxReactionsCount.value),
+	} satisfies SearchRequestParams;
 
 	if (searchScope.value === 'user') {
 		if (user.value == null) return null;
 		return {
-			query: trimmedQuery,
+			...searchRange(),
+			...derived,
 			host: fixHostIfLocal(user.value.host),
 			userId: user.value.id,
-			...searchRange(),
 		};
 	}
 
@@ -252,26 +464,26 @@ const searchParams = computed<SearchParams | null>(() => {
 		if (trimmedHost.startsWith('https://') || trimmedHost.startsWith('http://')) {
 			try {
 				trimmedHost = new URL(trimmedHost).host;
-			} catch (err) { /* empty */ }
+			} catch { /* empty */ }
 		}
 		return {
-			query: trimmedQuery,
-			host: fixHostIfLocal(trimmedHost),
 			...searchRange(),
+			...derived,
+			host: fixHostIfLocal(trimmedHost),
 		};
 	}
 
 	if (instance.federation === 'none' || searchScope.value === 'local') {
 		return {
-			query: trimmedQuery,
-			host: '.',
 			...searchRange(),
+			...derived,
+			host: '.',
 		};
 	}
 
 	return {
-		query: trimmedQuery,
 		...searchRange(),
+		...derived,
 	};
 });
 
@@ -352,21 +564,79 @@ async function search() {
 		}
 	}
 
-	paginator.value = markRaw(new Paginator('notes/search', {
-		limit: 10,
-		params: {
-			...searchParams.value,
-		},
-	}));
+	const params = searchParams.value;
+	const floor = instance.noteIdFloor;
+	const top = Math.min(rangeOfTime(Date.now()), params.rangeEndAt != null ? rangeOfTime(params.rangeEndAt) : Infinity);
+	const bottom = Math.max(floor != null ? rangeOfId(floor) : 0, params.rangeStartAt != null ? rangeOfTime(params.rangeStartAt) : 0);
+
+	paginator.value?.abort();
+	paginator.value = markRaw(new NoteSearchPaginator(params as Misskey.Endpoints['notes/search']['req'], top, bottom));
 
 	key.value++;
 }
+
+const rangeFormat = new Intl.DateTimeFormat(versatileLang, { year: 'numeric', month: 'numeric', day: 'numeric' });
+
+const progress = computed(() => {
+	const p = paginator.value;
+	if (p == null || p.top < p.bottom) return null;
+	const current = p.current.value;
+	const total = p.top - p.bottom + 1;
+	const busy = !p.isDone() && (p.fetching.value || p.fetchingOlder.value || p.fetchingNewer.value);
+	return {
+		done: p.isDone() ? total : p.ascending.value ? current - p.bottom : p.top - current,
+		total,
+		searching: busy ? rangeFormat.formatRange(rangeStartTime(current), Math.min(rangeStartTime(current + 1) - 1, Date.now())) : null,
+	};
+});
+
+onBeforeUnmount(() => {
+	paginator.value?.abort();
+});
 </script>
 <style lang="scss" module>
 .subOptionRoot {
 	background: var(--MI_THEME-panel);
 	border-radius: var(--MI-radius);
 	padding: var(--MI-margin);
+}
+
+.range {
+	display: flex;
+	flex-direction: row;
+	flex-wrap: nowrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.dtl {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+.progress {
+	font-size: 0.85em;
+	opacity: 0.7;
+}
+
+.progressText {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 4px;
+}
+
+.progressBar {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--MI_THEME-divider);
+	overflow: clip;
+}
+
+.progressBarValue {
+	height: 100%;
+	background: var(--MI_THEME-accent);
+	transition: width 0.3s ease;
 }
 
 .userSelectLabel {

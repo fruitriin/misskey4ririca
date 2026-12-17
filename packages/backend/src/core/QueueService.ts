@@ -18,6 +18,8 @@ import type { Antenna } from '@/server/api/endpoints/i/import-antennas.js';
 import { ApRequestCreator } from '@/core/activitypub/ApRequestService.js';
 import { type SystemWebhookPayload } from '@/core/SystemWebhookService.js';
 import type { Packed } from '@/misc/json-schema.js';
+import type Logger from '@/logger.js';
+import { LoggerService } from '@/core/LoggerService.js';
 import { type UserWebhookPayload } from './UserWebhookService.js';
 import type {
 	DbJobData,
@@ -42,6 +44,7 @@ import type {
 } from './QueueModule.js';
 import type httpSignature from '@peertube/http-signature';
 import type * as Bull from 'bullmq';
+import type { OnApplicationShutdown } from '@nestjs/common';
 
 export const QUEUE_TYPES = [
 	'system',
@@ -85,6 +88,12 @@ const REPEATABLE_SYSTEM_JOB_DEF = [{
 	name: 'cleanRemoteNotes',
 	// 毎日午前4時に起動(最も人の少ない時間帯)
 	pattern: '0 4 * * *',
+}, {
+	name: 'partitionMigration',
+	pattern: '*/5 * * * *',
+}, {
+	name: 'tickExpressionReview',
+	pattern: '*/5 * * * *',
 }];
 
 function parseRedisInfo(infoText: string): Record<string, string> {
@@ -101,7 +110,10 @@ function parseRedisInfo(infoText: string): Record<string, string> {
 }
 
 @Injectable()
-export class QueueService {
+export class QueueService implements OnApplicationShutdown {
+	private logger: Logger;
+	private jobSchedulersIntervalId: NodeJS.Timeout;
+
 	constructor(
 		@Inject(DI.config)
 		private config: Config,
@@ -116,24 +128,19 @@ export class QueueService {
 		@Inject('queue:objectStorage') public objectStorageQueue: ObjectStorageQueue,
 		@Inject('queue:userWebhookDeliver') public userWebhookDeliverQueue: UserWebhookDeliverQueue,
 		@Inject('queue:systemWebhookDeliver') public systemWebhookDeliverQueue: SystemWebhookDeliverQueue,
+
+		private loggerService: LoggerService,
 	) {
-		for (const def of REPEATABLE_SYSTEM_JOB_DEF) {
-			this.systemQueue.upsertJobScheduler(def.name, {
-				pattern: def.pattern,
-				immediately: false,
-			}, {
-				name: def.name,
-				opts: {
-					// 期限ではなくcountで設定したいが、ジョブごとではなくキュー全体でカウントされるため、高頻度で実行されるジョブによって低頻度で実行されるジョブのログが消えることになる
-					removeOnComplete: {
-						age: 3600 * 24 * 7, // keep up to 7 days
-					},
-					removeOnFail: {
-						age: 3600 * 24 * 7, // keep up to 7 days
-					},
-				},
-			});
-		}
+		this.logger = this.loggerService.getLogger('queue', 'orange');
+
+		this.registerJobSchedulers(false);
+		this.jobSchedulersIntervalId = setInterval(() => this.registerJobSchedulers(true), 1000 * 60 * 5).unref();
+
+		this.systemQueue.add('partitionMigration', {}, {
+			jobId: 'partitionMigration-startup',
+			removeOnComplete: true,
+			removeOnFail: true,
+		});
 
 		// 古いバージョンで作成され現在使われなくなったrepeatableジョブをクリーンアップ
 		this.systemQueue.getJobSchedulers().then(schedulers => {
@@ -146,7 +153,36 @@ export class QueueService {
 	}
 
 	@bindThis
-	public deliver(user: ThinUser, content: IActivity | null, to: string | null, isSharedInbox: boolean) {
+	private async registerJobSchedulers(onlyStopped: boolean): Promise<void> {
+		await Promise.all(REPEATABLE_SYSTEM_JOB_DEF.map(async def => {
+			try {
+				if (onlyStopped) {
+					const scheduler = await this.systemQueue.getJobScheduler(def.name);
+					if (scheduler?.next != null && ['delayed', 'waiting', 'prioritized', 'active'].includes(await this.systemQueue.getJobState(`repeat:${def.name}:${scheduler.next}`))) return;
+				}
+				await this.systemQueue.upsertJobScheduler(def.name, {
+					pattern: def.pattern,
+					immediately: false,
+				}, {
+					name: def.name,
+					opts: {
+						// 期限ではなくcountで設定したいが、ジョブごとではなくキュー全体でカウントされるため、高頻度で実行されるジョブによって低頻度で実行されるジョブのログが消えることになる
+						removeOnComplete: {
+							age: 3600 * 24 * 7, // keep up to 7 days
+						},
+						removeOnFail: {
+							age: 3600 * 24 * 7, // keep up to 7 days
+						},
+					},
+				});
+			} catch (err) {
+				this.logger.error(`Failed to register the job scheduler ${def.name}: ${err}`);
+			}
+		}));
+	}
+
+	@bindThis
+	public deliver(user: ThinUser, content: IActivity | null, to: string | null, isSharedInbox: boolean, isAccountDeletion?: boolean, jobId?: string) {
 		if (content == null) return null;
 		if (to == null) return null;
 
@@ -161,11 +197,13 @@ export class QueueService {
 			digest,
 			to,
 			isSharedInbox,
+			isAccountDeletion,
 		};
 
 		const label = to.replace('https://', '').replace('/inbox', '');
 
 		return this.deliverQueue.add(label, data, {
+			jobId,
 			attempts: this.config.deliverJobMaxAttempts ?? 12,
 			backoff: {
 				type: 'custom',
@@ -308,6 +346,7 @@ export class QueueService {
 		return this.dbQueue.add('exportCustomEmojis', {
 			user: { id: user.id },
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -324,6 +363,7 @@ export class QueueService {
 		return this.dbQueue.add('exportNotes', {
 			user: { id: user.id },
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -340,6 +380,7 @@ export class QueueService {
 		return this.dbQueue.add('exportClips', {
 			user: { id: user.id },
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -356,6 +397,7 @@ export class QueueService {
 		return this.dbQueue.add('exportFavorites', {
 			user: { id: user.id },
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -374,6 +416,7 @@ export class QueueService {
 			excludeMuting,
 			excludeInactive,
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -390,6 +433,7 @@ export class QueueService {
 		return this.dbQueue.add('exportMuting', {
 			user: { id: user.id },
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -406,6 +450,7 @@ export class QueueService {
 		return this.dbQueue.add('exportBlocking', {
 			user: { id: user.id },
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -422,6 +467,7 @@ export class QueueService {
 		return this.dbQueue.add('exportUserLists', {
 			user: { id: user.id },
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -438,6 +484,7 @@ export class QueueService {
 		return this.dbQueue.add('exportAntennas', {
 			user: { id: user.id },
 		}, {
+			attempts: 3,
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -469,8 +516,17 @@ export class QueueService {
 
 	@bindThis
 	public createImportFollowingToDbJob(user: ThinUser, targets: string[], withReplies?: boolean) {
-		const jobs = targets.map(rel => this.generateToDbJobData('importFollowingToDb', { user, target: rel, withReplies }));
-		return this.dbQueue.addBulk(jobs);
+		if (targets.length === 0) return;
+		return this.dbQueue.add('importFollowingToDb', {
+			user: { id: user.id },
+			target: targets[0],
+			withReplies,
+			remaining: targets.slice(1),
+		}, {
+			removeOnComplete: true,
+			removeOnFail: true,
+			delay: 1000,
+		});
 	}
 
 	@bindThis
@@ -592,6 +648,12 @@ export class QueueService {
 			user: { id: user.id },
 			soft: opts.soft,
 		}, {
+			jobId: `deleteAccount-${user.id}`,
+			attempts: 10,
+			backoff: {
+				type: 'exponential',
+				delay: 60 * 1000,
+			},
 			removeOnComplete: {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 30,
@@ -600,6 +662,32 @@ export class QueueService {
 				age: 3600 * 24 * 7, // keep up to 7 days
 				count: 100,
 			},
+		});
+	}
+
+	@bindThis
+	public createPurgeAccountJob(user: ThinUser) {
+		let deliverRetryWindow = 0;
+		for (let attemptsMade = 1; attemptsMade < (this.config.deliverJobMaxAttempts ?? 12); attemptsMade++) {
+			const backoff = Math.min((Math.pow(2, attemptsMade) - 1) * 60 * 1000, 8 * 60 * 60 * 1000);
+			deliverRetryWindow += backoff + Math.round(backoff * 0.2);
+		}
+
+		return this.dbQueue.add('purgeAccount', {
+			user: { id: user.id },
+		}, {
+			jobId: `purgeAccount-${user.id}`,
+			delay: Math.max(deliverRetryWindow + 12 * 60 * 60 * 1000, 48 * 60 * 60 * 1000),
+			attempts: 10,
+			backoff: {
+				type: 'exponential',
+				delay: 60 * 1000,
+			},
+			removeOnComplete: {
+				age: 3600 * 24 * 7,
+				count: 30,
+			},
+			removeOnFail: true,
 		});
 	}
 
@@ -980,5 +1068,15 @@ export class QueueService {
 				},
 			},
 		};
+	}
+
+	@bindThis
+	public dispose(): void {
+		clearInterval(this.jobSchedulersIntervalId);
+	}
+
+	@bindThis
+	public onApplicationShutdown(_signal?: string | undefined): void {
+		this.dispose();
 	}
 }

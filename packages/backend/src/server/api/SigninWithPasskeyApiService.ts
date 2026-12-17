@@ -8,14 +8,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { IsNull } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type {
-	SigninsRepository,
-	UserProfilesRepository,
 	UsersRepository,
 } from '@/models/_.js';
+import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import type { Config } from '@/config.js';
 import { getIpHash } from '@/misc/get-ip-hash.js';
 import type { MiLocalUser, MiUser } from '@/models/User.js';
-import { IdService } from '@/core/IdService.js';
 import { bindThis } from '@/decorators.js';
 import { WebAuthnService } from '@/core/WebAuthnService.js';
 import Logger from '@/logger.js';
@@ -36,13 +34,7 @@ export class SigninWithPasskeyApiService {
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
 
-		@Inject(DI.userProfilesRepository)
-		private userProfilesRepository: UserProfilesRepository,
-
-		@Inject(DI.signinsRepository)
-		private signinsRepository: SigninsRepository,
-
-		private idService: IdService,
+		private userEntityService: UserEntityService,
 		private rateLimiterService: RateLimiterService,
 		private signinService: SigninService,
 		private webAuthnService: WebAuthnService,
@@ -71,18 +63,6 @@ export class SigninWithPasskeyApiService {
 			reply.code(status);
 			return { error };
 		}
-
-		const fail = async (userId: MiUser['id'], status?: number, failure?: { id: string }) => {
-			// Append signin history
-			await this.signinsRepository.insert({
-				id: this.idService.gen(),
-				userId: userId,
-				ip: request.ip,
-				headers: request.headers as any,
-				success: false,
-			});
-			return error(status ?? 500, failure ?? { id: '4e30e80c-e338-45a0-8c8f-44455efa3b76' });
-		};
 
 		if (this.config.enableIpRateLimit) {
 			if (process.env.NODE_ENV === 'production' && (request.ip === '::1' || request.ip === '127.0.0.1')) {
@@ -129,7 +109,18 @@ export class SigninWithPasskeyApiService {
 
 		let authorizedUserId: MiUser['id'] | null;
 		try {
-			authorizedUserId = await this.webAuthnService.verifySignInWithPasskeyAuthentication(context, credential);
+			const { userId, finished } = await this.webAuthnService.verifySignInWithPasskeyAuthentication(context, credential);
+			if (userId && !finished) {
+				reply.code(200);
+				return {
+					signinResponse: {
+						finished,
+						next: 'password',
+						user: await this.userEntityService.pack(userId, null, { schema: 'UserDetailedNotMe' }),
+					},
+				};
+			}
+			authorizedUserId = userId;
 		} catch (err) {
 			this.logger.warn(`Passkey challenge Verify error! : ${err}`);
 			const errorId = (err as IdentifiableError).id;
@@ -162,16 +153,7 @@ export class SigninWithPasskeyApiService {
 			});
 		}
 
-		const profile = await this.userProfilesRepository.findOneByOrFail({ userId: user.id });
-
-		// Authentication was successful, but passwordless login is not enabled
-		if (!profile.usePasswordLessLogin) {
-			return await fail(user.id, 403, {
-				id: '2d84773e-f7b7-4d0b-8f72-bb69b584c912',
-			});
-		}
-
-		const signinResponse = this.signinService.signin(request, reply, user);
+		const signinResponse = await this.signinService.signin(request, reply, user);
 		return {
 			signinResponse: signinResponse,
 		};

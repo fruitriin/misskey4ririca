@@ -22,6 +22,7 @@ import { LoggerService } from '@/core/LoggerService.js';
 import { VideoProcessingService } from '@/core/VideoProcessingService.js';
 import { loadConfig, type Config } from '@/config.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
+import { MiDriveFileAccessKey } from '@/models/DriveFileAccessKey.js';
 import { FileServerService } from '@/server/FileServerService.js';
 import { FileServerFileResolver } from '@/server/file/FileServerFileResolver.js';
 
@@ -77,6 +78,7 @@ describe('FileServerService', () => {
 	let fastify: FastifyInstance;
 	let externalFastify: FastifyInstance;
 	let driveFilesRepository: Repository<MiDriveFile>;
+	let driveFileAccessKeysRepository: Repository<MiDriveFileAccessKey>;
 	let internalStorageService: InternalStorageService;
 	let idService: IdService;
 	let config: Config;
@@ -112,8 +114,9 @@ describe('FileServerService', () => {
 	}) {
 		const accessKey = params.accessKey;
 		const url = params.uri ?? `${config.url}/files/${accessKey}`;
+		const id = idService.gen();
 		await driveFilesRepository.insert({
-			id: idService.gen(),
+			id,
 			userId: null,
 			userHost: null,
 			md5: '00000000000000000000000000000000',
@@ -141,12 +144,18 @@ describe('FileServerService', () => {
 			requestHeaders: {},
 			requestIp: null,
 		});
+		await driveFileAccessKeysRepository.insert([
+			{ accessKey, fileId: id, kind: 0 },
+			...(params.thumbnailAccessKey != null ? [{ accessKey: params.thumbnailAccessKey, fileId: id, kind: 1 }] : []),
+			...(params.webpublicAccessKey != null ? [{ accessKey: params.webpublicAccessKey, fileId: id, kind: 2 }] : []),
+		]);
 	}
 
 	beforeAll(async () => {
 		config = loadConfig();
 		db = await initTestDb(false);
 		driveFilesRepository = db.getRepository(MiDriveFile);
+		driveFileAccessKeysRepository = db.getRepository(MiDriveFileAccessKey);
 
 		const loggerService = new LoggerService();
 		const sensitiveMediaDetectionService = {
@@ -159,7 +168,7 @@ describe('FileServerService', () => {
 		const imageProcessingService = new ImageProcessingService();
 		const videoProcessingService = new VideoProcessingService(config, imageProcessingService);
 		internalStorageService = new InternalStorageService(config);
-		fileResolver = new FileServerFileResolver(driveFilesRepository as any, fileInfoService, downloadService, internalStorageService);
+		fileResolver = new FileServerFileResolver(driveFilesRepository as any, driveFileAccessKeysRepository as any, fileInfoService, downloadService, internalStorageService);
 		idService = new IdService(config);
 		fileServerService = new FileServerService(
 			config,
@@ -220,6 +229,7 @@ describe('FileServerService', () => {
 
 	afterEach(async () => {
 		await driveFilesRepository.createQueryBuilder().delete().execute();
+		await driveFileAccessKeysRepository.createQueryBuilder().delete().execute();
 		for (const filePath of storedPaths) {
 			try {
 				fs.unlinkSync(filePath);

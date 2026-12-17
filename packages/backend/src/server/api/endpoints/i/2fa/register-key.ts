@@ -91,10 +91,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> {
 				throw new ApiError(meta.errors.incorrectPassword);
 			}
 
-			if (!profile.twoFactorEnabled) {
-				throw new ApiError(meta.errors.twoFactorNotEnabled);
-			}
-
 			return await this.webAuthnService.initiateRegistration(
 				me.id,
 				profile.user?.username ?? me.id,

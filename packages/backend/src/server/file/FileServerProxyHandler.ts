@@ -7,6 +7,7 @@ import * as fs from 'node:fs';
 import sharp from 'sharp';
 import { sharpBmp } from '@misskey-dev/sharp-read-bmp';
 import type { Config } from '@/config.js';
+import type { MiMeta } from '@/models/Meta.js';
 import { FILE_TYPE_BROWSERSAFE } from '@/const.js';
 import { StatusError } from '@/misc/status-error.js';
 import { contentDisposition } from '@/misc/content-disposition.js';
@@ -33,6 +34,7 @@ type ProxyQuery = {
 export class FileServerProxyHandler {
 	constructor(
 		private config: Config,
+		private meta: MiMeta,
 		private fileResolver: FileServerFileResolver,
 		private assetsPath: string,
 		private imageProcessingService: ImageProcessingService,
@@ -42,6 +44,22 @@ export class FileServerProxyHandler {
 		const url = 'url' in request.query ? request.query.url : 'https://' + request.params.url;
 
 		if (typeof url !== 'string') {
+			reply.code(400);
+			return;
+		}
+
+		try {
+			const parsed = new URL(url);
+			for (const domain of this.meta.bannedMediaDomains) {
+				const withProtocol = `https://${domain}`;
+				if (!URL.canParse(withProtocol)) continue;
+				const bannedUrl = new URL(withProtocol);
+				if (`.${parsed.hostname.toLowerCase()}`.endsWith(`.${bannedUrl.hostname.toLowerCase()}`)) {
+					reply.code(403);
+					return;
+				}
+			}
+		} catch (e) {
 			reply.code(400);
 			return;
 		}

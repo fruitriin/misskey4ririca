@@ -89,6 +89,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <XStreamIndicator/>
 
+<MkVisibilityDial v-if="prefer.s.showNoteVisibilityDial" :class="$style.dial"/>
+
 <div v-if="pendingApiRequestsCount > 0" id="wait"></div>
 
 <div v-if="dev" id="devTicker"><span style="animation: dev-ticker-blink 2s infinite;">DEV BUILD</span></div>
@@ -122,6 +124,7 @@ import XNavbar from '@/ui/_common_/navbar.vue';
 
 const XStreamIndicator = defineAsyncComponent(() => import('./stream-indicator.vue'));
 const XWidgets = defineAsyncComponent(() => import('./widgets.vue'));
+const MkVisibilityDial = defineAsyncComponent(() => import('@/components/MkVisibilityDial.vue'));
 
 const drawerMenuShowing = defineModel<boolean>('drawerMenuShowing');
 const widgetsShowing = defineModel<boolean>('widgetsShowing');
@@ -366,6 +369,13 @@ if ($i) {
 			flex-shrink: 0;
 		}
 	}
+}
+
+.dial {
+	position: fixed;
+	inset: 0 0 0 auto;
+	z-index: 1;
+	margin: auto 0;
 }
 
 .notification {

@@ -9,13 +9,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<template #header>{{ i18n.ts.files }}</template>
 	<div :class="$style.root">
 		<MkLoading v-if="fetching"/>
-		<div v-if="!fetching && notes.length > 0" class="_gaps_s">
+		<div v-if="!fetching && files.length > 0" class="_gaps_s">
 			<div :class="$style.stream">
-				<MkNoteMediaGrid v-for="note in notes" :note="note"/>
+				<MkNoteMediaGrid v-for="entry in files" :key="entry.file.id" :note="entry.note" :file="entry.file" :to="entry.to"/>
 			</div>
 			<MkButton rounded full @click="emit('showMore')">{{ i18n.ts.showMore }} <i class="ti ti-arrow-right"></i></MkButton>
 		</div>
-		<p v-if="!fetching && notes.length == 0">{{ i18n.ts.nothing }}</p>
+		<p v-if="!fetching && files.length == 0">{{ i18n.ts.nothing }}</p>
 	</div>
 </MkContainer>
 </template>
@@ -24,6 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { onMounted, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
+import { notePage } from '@@/js/note.js';
 import MkButton from '@/components/MkButton.vue';
 import MkContainer from '@/components/MkContainer.vue';
 import { i18n } from '@/i18n.js';
@@ -38,15 +39,37 @@ const emit = defineEmits<{
 }>();
 
 const fetching = ref(true);
-const notes = ref<Misskey.entities.Note[]>([]);
+const files = ref<{
+	to: string;
+	note?: Misskey.entities.Note;
+	file: Misskey.entities.DriveFile;
+}[]>([]);
 
 onMounted(() => {
+	if (props.user.pinnedGalleryPost) {
+		for (const file of props.user.pinnedGalleryPost.files) {
+			files.value.push({
+				to: `/gallery/${props.user.pinnedGalleryPost.id}`,
+				file,
+			});
+		}
+		fetching.value = false;
+		return;
+	}
 	misskeyApi('users/notes', {
 		userId: props.user.id,
 		withFiles: true,
-		limit: 10,
-	}).then(_notes => {
-		notes.value = _notes;
+		limit: 15,
+	}).then(notes => {
+		for (const note of notes) {
+			for (const file of note.files ?? []) {
+				files.value.push({
+					to: notePage(note),
+					note,
+					file,
+				});
+			}
+		}
 		fetching.value = false;
 	});
 });

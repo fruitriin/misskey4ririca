@@ -4,8 +4,8 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { maximum } from '@/misc/prelude/array.js';
-import type { NotesRepository } from '@/models/_.js';
+import { chunk, maximum, unique } from '@/misc/prelude/array.js';
+import type { MiNote, NotesRepository } from '@/models/_.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { QueryService } from '@/core/QueryService.js';
@@ -80,8 +80,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				.select(['note.id', 'note.replyId'])
 				.where('note.userId = :userId', { userId: user.id })
 				.andWhere('note.replyId IS NOT NULL')
-				.orderBy('note.id', 'DESC')
-				.limit(1000);
+				.andWhere('note.anonymouslySendToUserId IS NULL')
+				.orderBy('note.id', 'DESC');
 
 			// 対象ユーザー自身がリクエストしている場合、generateVisibilityQuery の
 			// `note.userId = :meId` に必ず一致して常に真になるので、条件ごと省略する
@@ -90,7 +90,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				this.queryService.generateVisibilityQuery(recentNotesQuery, me);
 			}
 
-			const recentNotes = await recentNotesQuery.getMany();
+			const recentNotes = await this.queryService.fetchPaginationQueryAcrossPartitions(recentNotesQuery, {}, 1000, { floorKey: await this.queryService.noteFloorOf(user) });
 
 			// 投稿が少なかったら中断
 			if (recentNotes.length === 0) {
@@ -98,13 +98,16 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			// TODO ミュートを考慮
-			const replyTargetNotesQuery = this.notesRepository.createQueryBuilder('note')
-				.select(['note.id', 'note.userId'])
-				.where('note.id IN (:...replyIds)', { replyIds: recentNotes.map(p => p.replyId) });
+			const replyTargetNotes: MiNote[] = [];
+			for (const replyIds of chunk(unique(recentNotes.map(p => p.replyId)).sort(), 100)) {
+				const replyTargetNotesQuery = this.notesRepository.createQueryBuilder('note')
+					.select(['note.id', 'note.userId'])
+					.where('note.id IN (:...replyIds)', { replyIds });
 
-			this.queryService.generateVisibilityQuery(replyTargetNotesQuery, me);
+				this.queryService.generateVisibilityQuery(replyTargetNotesQuery, me);
 
-			const replyTargetNotes = await replyTargetNotesQuery.getMany();
+				replyTargetNotes.push(...await replyTargetNotesQuery.getMany());
+			}
 
 			const repliedUsers: any = {};
 

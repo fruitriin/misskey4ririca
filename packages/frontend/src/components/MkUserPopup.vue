@@ -13,6 +13,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 >
 	<div v-if="showing" :class="$style.root" class="_popup _shadow" :style="{ zIndex, top: top + 'px', left: left + 'px' }" @mouseover="() => { emit('mouseover'); }" @mouseleave="() => { emit('mouseleave'); }">
 		<MkError v-if="error" @retry="fetchUser()"/>
+		<div v-if="user && user.host == null && user.username.includes('.')">
+			<div :class="$style.description">{{ i18n.ts.isSystemAccount }}</div>
+		</div>
 		<div v-else-if="user != null">
 			<div :class="$style.banner" :style="user.bannerUrl ? { backgroundImage: `url(${prefer.s.disableShowingAnimatedImages ? getStaticImageUrl(user.bannerUrl) : user.bannerUrl})` } : ''">
 				<span v-if="$i && $i.id != user.id && user.isFollowed" :class="$style.followed">{{ i18n.ts.followsYou }}</span>
@@ -212,6 +215,10 @@ onMounted(() => {
 	text-align: center;
 	border-top: solid 1px var(--MI_THEME-divider);
 	border-bottom: solid 1px var(--MI_THEME-divider);
+
+	&:only-child {
+		border: 0;
+	}
 }
 
 .mfm {

@@ -144,6 +144,7 @@ export type SigninFlowRequest = {
 	password?: string;
 	token?: string;
 	credential?: AuthenticationResponseJSON;
+	capableConditionalCreate?: boolean;
 	'hcaptcha-response'?: string | null;
 	'g-recaptcha-response'?: string | null;
 	'turnstile-response'?: string | null;
@@ -155,9 +156,15 @@ export type SigninFlowResponse = {
 	finished: true;
 	id: User['id'];
 	i: string;
+	state?: string;
+	publicKey?: PublicKeyCredentialCreationOptionsJSON;
 } | {
 	finished: false;
-	next: 'captcha' | 'password' | 'totp';
+	next: 'captcha' | 'password';
+} | {
+	finished: false;
+	next: 'totp';
+	authRequest?: PublicKeyCredentialRequestOptionsJSON;
 } | {
 	finished: false;
 	next: 'passkey';
@@ -172,10 +179,21 @@ export type SigninWithPasskeyRequest = {
 export type SigninWithPasskeyInitResponse = {
 	option: PublicKeyCredentialRequestOptionsJSON;
 	context: string;
+	signinResponse?: SigninFlowResponse & { finished: true } | {
+		finished: false;
+		next: 'password';
+		user: UserDetailedNotMe;
+	};
 };
 
 export type SigninWithPasskeyResponse = {
 	signinResponse: SigninFlowResponse & { finished: true };
+} | {
+	signinResponse: {
+		finished: false;
+		next: 'password';
+		user: UserDetailedNotMe;
+	};
 };
 
 export type I2faRegisterKeyResponse = PublicKeyCredentialCreationOptionsJSON;

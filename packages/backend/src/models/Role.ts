@@ -91,6 +91,27 @@ type CondFormulaValueIsExplorable = {
 };
 
 /**
+ * メールアドレスが認証済みの場合のみ成立とする
+ */
+type CondFormulaValueIsEmailVerified = {
+	type: 'isEmailVerified';
+};
+
+/**
+ * 2FAを有効にしている場合のみ成立とする
+ */
+type CondFormulaValueIsTwoFactorEnabled = {
+	type: 'isTwoFactorEnabled';
+};
+
+/**
+ * パスワードレスログインを有効にしている場合のみ成立とする
+ */
+type CondFormulaValueIsPasswordLessLoginEnabled = {
+	type: 'isPasswordLessLoginEnabled';
+};
+
+/**
  * ユーザが作成されてから指定期間経過した場合のみ成立とする
  */
 type CondFormulaValueCreatedLessThan = {
@@ -125,6 +146,17 @@ type CondFormulaValueFollowersMoreThanOrEq = {
 /**
  * フォロー数が指定値以下の場合のみ成立とする
  */
+type CondFormulaValueExpressionReviewKappaMoreThanOrEq = {
+	type: 'expressionReviewKappaMoreThanOrEq';
+	alpha: number;
+	value: number;
+};
+
+type CondFormulaValueExpressionReviewCountMoreThanOrEq = {
+	type: 'expressionReviewCountMoreThanOrEq';
+	value: number;
+};
+
 type CondFormulaValueFollowingLessThanOrEq = {
 	type: 'followingLessThanOrEq';
 	value: number;
@@ -165,6 +197,9 @@ export type RoleCondFormulaValue = { id: string } & (
 	CondFormulaValueIsBot |
 	CondFormulaValueIsCat |
 	CondFormulaValueIsExplorable |
+	CondFormulaValueIsEmailVerified |
+	CondFormulaValueIsTwoFactorEnabled |
+	CondFormulaValueIsPasswordLessLoginEnabled |
 	CondFormulaValueRoleAssignedTo |
 	CondFormulaValueCreatedLessThan |
 	CondFormulaValueCreatedMoreThan |
@@ -173,7 +208,9 @@ export type RoleCondFormulaValue = { id: string } & (
 	CondFormulaValueFollowingLessThanOrEq |
 	CondFormulaValueFollowingMoreThanOrEq |
 	CondFormulaValueNotesLessThanOrEq |
-	CondFormulaValueNotesMoreThanOrEq
+	CondFormulaValueNotesMoreThanOrEq |
+	CondFormulaValueExpressionReviewKappaMoreThanOrEq |
+	CondFormulaValueExpressionReviewCountMoreThanOrEq
 );
 
 @Entity('role')
@@ -200,6 +237,11 @@ export class MiRole {
 		length: 1024,
 	})
 	public description: string;
+
+	@Column('varchar', {
+		length: 256, array: true, default: '{}',
+	})
+	public tags: string[];
 
 	@Column('varchar', {
 		length: 256, nullable: true,

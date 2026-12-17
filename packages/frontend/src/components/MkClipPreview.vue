@@ -8,14 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.root" class="_panel _gaps_s">
 		<b>{{ clip.name }}</b>
 		<div :class="$style.description">
-			<div v-if="clip.description"><Mfm :text="clip.description" :plain="true" :nowrap="true"/></div>
+			<div v-if="clip.description"><Mfm :text="clip.description" :plain="true" :nowrap="true" :emojiUrls="clip.emojis" :emojiIds="clip.emojiIds"/></div>
 			<div v-if="clip.lastClippedAt">{{ i18n.ts.updatedAt }}: <MkTime :time="clip.lastClippedAt" mode="detail"/></div>
 			<div v-if="clip.notesCount != null">{{ i18n.ts.notesCount }}: {{ number(clip.notesCount) }} / {{ $i?.policies.noteEachClipsLimit }} ({{ i18n.tsx.remainingN({ n: remaining }) }})</div>
 		</div>
 		<template v-if="!props.noUserInfo">
 			<div :class="$style.divider"></div>
 			<div>
-				<MkAvatar :user="clip.user" :class="$style.userAvatar" indicator link preview/> <MkUserName :user="clip.user" :nowrap="false"/>
+				<MkAvatar :user="clip.user" :class="$style.userAvatar" indicator link preview small/> <MkUserName :user="clip.user" :nowrap="false"/>
 			</div>
 		</template>
 	</div>

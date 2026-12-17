@@ -101,11 +101,10 @@ export class ExportBlockingProcessorService {
 					exportedCount++;
 				}
 
-				job.updateProgress(exportedCount / total * 100);
+				job.updateProgress(100 * exportedCount / total);
 			}
 
 			stream.end();
-			this.logger.succ(`Exported to: ${path}`);
 
 			const fileName = 'blocking-' + dateFormat(new Date(), 'yyyy-MM-dd-HH-mm-ss') + '.csv';
 			const driveFile = await this.driveService.addFile({ user, path, name: fileName, force: true, ext: 'csv' });

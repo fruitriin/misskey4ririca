@@ -8,12 +8,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 	ref="buttonEl"
 	v-ripple="canToggle"
 	class="_button"
-	:class="[$style.root, { [$style.reacted]: myReaction == reaction, [$style.canToggle]: canToggle, [$style.small]: prefer.s.reactionsDisplaySize === 'small', [$style.large]: prefer.s.reactionsDisplaySize === 'large' }]"
+	:class="[$style.root, { [$style.reacted]: myReaction == reaction, [$style.canToggle]: canToggle, [$style.small]: prefer.s.reactionsDisplaySize === 'small', [$style.large]: prefer.s.reactionsDisplaySize === 'large', [$style.x2]: conspicuousScale === 2 }]"
 	@click="toggleReaction()"
 	@contextmenu.prevent.stop="menu"
 >
 	<MkReactionIcon style="pointer-events: none;" :class="prefer.s.limitWidthOfReaction ? $style.limitWidth : ''" :reaction="reaction" :emojiUrl="reactionEmojis[emojiName]"/>
 	<span :class="$style.count">{{ count }}</span>
+	<TransitionGroup v-if="props.users" :name="prefer.s.animation ? '_transition_zoom' : ''" :class="$style.users" tag="div">
+		<div v-for="(user, index) in props.users" :key="user.id" :class="[$style.user, { [$style.square]: prefer.s.squareAvatars }]" :style="{ zIndex: props.users.length - index }">
+			<MkAvatar :class="$style.avatar" :user="user" small forceHideDecoration/>
+		</div>
+	</TransitionGroup>
 </button>
 </template>
 
@@ -26,6 +31,7 @@ import MkCustomEmojiDetailedDialog from './MkCustomEmojiDetailedDialog.vue';
 import type { MenuItem } from '@/types/menu';
 import XDetails from '@/components/MkReactionsViewer.details.vue';
 import MkReactionIcon from '@/components/MkReactionIcon.vue';
+import MkAvatar from '@/components/global/MkAvatar.vue';
 import * as os from '@/os.js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
 import { useTooltip } from '@/composables/use-tooltip.js';
@@ -34,7 +40,7 @@ import MkReactionEffect from '@/components/MkReactionEffect.vue';
 import { i18n } from '@/i18n.js';
 import * as sound from '@/utility/sound.js';
 // import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
-import { customEmojisMap } from '@/custom-emojis.js';
+import { getUsableCustomEmoji, toWrittenEmojiKey } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { DI } from '@/di.js';
 import { noteEvents } from '@/composables/use-note-capture.js';
@@ -49,6 +55,8 @@ const props = defineProps<{
 	myReaction: Misskey.entities.Note['myReaction'];
 	count: number;
 	isInitial: boolean;
+	noteAnonymousChannelUsername?: string | null;
+	users?: Misskey.entities.UserLite[];
 }>();
 
 const mock = inject(DI.mock, false);
@@ -63,12 +71,20 @@ const emojiName = computed(() => getEmojiNameFromReaction(props.reaction));
 
 const isLocalCustomEmoji = computed(() => isLocalCustomEmojiReaction(props.reaction));
 
+const emoji = computed(() => {
+	return getUsableCustomEmoji(emojiName.value) ?? getUnicodeEmojiOrNull(props.reaction);
+});
+
+const conspicuousScale = computed(() => {
+	return (prefer.s.adaptiveReactionsDisplaySize && emoji.value?.conspicuousScale) ? 2 : 1;
+});
+
 const canToggle = computed(() => {
-	const emoji = isLocalCustomEmoji.value ? customEmojisMap.get(emojiName.value) : getUnicodeEmojiOrNull(props.reaction);
+	const emoji = isLocalCustomEmoji.value ? getUsableCustomEmoji(emojiName.value) : getUnicodeEmojiOrNull(props.reaction);
 
 	// TODO
 	//return $i != null && emoji != null && checkReactionPermissions($i, props.note, emoji);
-	return $i != null && emoji != null;
+	return $i != null && (emoji != null || (isLocalCustomEmoji.value && emojiName.value.startsWith('_')));
 });
 
 async function toggleReaction() {
@@ -103,18 +119,29 @@ async function toggleReaction() {
 				reaction: oldReaction,
 			});
 			if (oldReaction !== props.reaction) {
-				misskeyApi('notes/reactions/create', {
-					noteId: props.noteId,
-					reaction: props.reaction,
-				}).then(() => {
-					const emoji = customEmojisMap.get(emojiName.value);
-					if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
-						return;
-					}
-					noteEvents.emit(`reacted:${props.noteId}`, {
-						userId: me.id,
+				const confirm = props.noteAnonymousChannelUsername
+					? os.confirm({
+						type: 'warning',
+						title: i18n.ts.reactionsAreNotAnonymized,
+						text: i18n.ts.areYouSure,
+					})
+					: Promise.resolve({ canceled: false });
+				confirm.then(({ canceled }) => {
+					if (canceled) return;
+					misskeyApi('notes/reactions/create', {
+						noteId: props.noteId,
 						reaction: props.reaction,
-						emoji: emoji,
+					}).then(() => {
+						const emoji = getUsableCustomEmoji(emojiName.value);
+						if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
+							return;
+						}
+						if (emoji == null) return;
+						noteEvents.emit(`reacted:${props.noteId}`, {
+							userId: me.id,
+							reaction: props.reaction,
+							emoji: emoji,
+						});
 					});
 				});
 			}
@@ -124,6 +151,16 @@ async function toggleReaction() {
 			const confirm = await os.confirm({
 				type: 'question',
 				text: i18n.tsx.reactAreYouSure({ emoji: props.reaction.replace('@.', '') }),
+			});
+
+			if (confirm.canceled) return;
+		}
+
+		if (props.noteAnonymousChannelUsername) {
+			const confirm = await os.confirm({
+				type: 'warning',
+				title: i18n.ts.reactionsAreNotAnonymized,
+				text: i18n.ts.areYouSure,
 			});
 
 			if (confirm.canceled) return;
@@ -141,7 +178,7 @@ async function toggleReaction() {
 			noteId: props.noteId,
 			reaction: props.reaction,
 		}).then(() => {
-			const emoji = customEmojisMap.get(emojiName.value);
+			const emoji = getUsableCustomEmoji(emojiName.value);
 			if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
 				return;
 			}
@@ -185,7 +222,7 @@ async function menu(ev: PointerEvent) {
 			action: () => {
 				os.confirm({
 					type: 'question',
-					title: i18n.tsx.unmuteX({ x: isLocalCustomEmoji.value ? `:${emojiName.value}:` : props.reaction }),
+					title: i18n.tsx.unmuteX({ x: isLocalCustomEmoji.value ? toWrittenEmojiKey(`:${emojiName.value}:`) : props.reaction }),
 				}).then(({ canceled }) => {
 					if (canceled) return;
 					unmuteEmoji(props.reaction);
@@ -199,7 +236,7 @@ async function menu(ev: PointerEvent) {
 			action: () => {
 				os.confirm({
 					type: 'question',
-					title: i18n.tsx.muteX({ x: isLocalCustomEmoji.value ? `:${emojiName.value}:` : props.reaction }),
+					title: i18n.tsx.muteX({ x: isLocalCustomEmoji.value ? toWrittenEmojiKey(`:${emojiName.value}:`) : props.reaction }),
 				}).then(({ canceled }) => {
 					if (canceled) return;
 					muteEmoji(props.reaction);
@@ -244,18 +281,16 @@ if (!mock) {
 	useTooltip(buttonEl, async (showing) => {
 		if (buttonEl.value == null) return;
 
-		const reactions = await misskeyApi('notes/reactions', {
-			noteId: props.noteId,
-			type: props.reaction,
-			limit: 10,
-		});
-
-		const users = reactions.map(x => x.user);
-
 		const { dispose } = os.popup(XDetails, {
 			showing,
 			reaction: props.reaction,
-			users,
+			users: props.users
+				? props.users.slice(0, 10)
+				: (await misskeyApi('notes/reactions', {
+					noteId: props.noteId,
+					type: props.reaction,
+					limit: 10,
+				})).map(x => x.user),
 			count: props.count,
 			anchorElement: buttonEl.value,
 		}, {
@@ -269,22 +304,41 @@ if (!mock) {
 .root {
 	display: inline-flex;
 	height: 42px;
+	margin: 2px;
 	padding: 0 6px;
 	font-size: 1.5em;
 	border-radius: 6px;
 	align-items: center;
-	justify-content: center;
+	white-space: nowrap;
+	overflow: clip;
+	contain: paint;
 
 	&.canToggle {
-		background: var(--MI_THEME-buttonBg);
+		--x-bg: var(--MI_THEME-buttonBg);
+		background: var(--x-bg);
 
 		&:hover {
-			background: rgba(0, 0, 0, 0.1);
+			--x-bg: rgba(0, 0, 0, 0.1);
 		}
 	}
 
 	&:not(.canToggle) {
 		cursor: default;
+	}
+
+	&.x2 {
+		height: 88px;
+		font-size: 4em;
+		float: left;
+
+		> .count {
+			font-size: 0.2625em;
+		}
+
+		> .users {
+			grid-template-rows: repeat(4, 16px);
+			margin: 0 8px 8px;
+		}
 	}
 
 	&.small {
@@ -295,6 +349,19 @@ if (!mock) {
 		> .count {
 			font-size: 0.9em;
 			line-height: 32px;
+		}
+
+		&.x2 {
+			height: 68px;
+			font-size: 3em;
+
+			> .count {
+				font-size: 0.3em;
+			}
+
+			> .users {
+				grid-template-rows: repeat(3, 16px);
+			}
 		}
 	}
 
@@ -307,9 +374,23 @@ if (!mock) {
 			font-size: 0.6em;
 			line-height: 52px;
 		}
+
+		&.x2 {
+			height: 108px;
+			font-size: 5em;
+
+			> .count {
+				font-size: 0.24em;
+			}
+
+			> .users {
+				grid-template-rows: repeat(5, 16px);
+			}
+		}
 	}
 
 	&.reacted, &.reacted:hover {
+		--x-bg: var(--MI_THEME-accentedBg);
 		background: var(--MI_THEME-accentedBg);
 		color: var(--MI_THEME-accent);
 		box-shadow: 0 0 0 1px var(--MI_THEME-accent) inset;
@@ -327,6 +408,47 @@ if (!mock) {
 .limitWidth {
 	max-width: 70px;
 	object-fit: contain;
+}
+
+.users {
+	display: inline-grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 16px;
+	vertical-align: middle;
+	margin: 0 8px;
+}
+
+.user {
+	width: 24px;
+	height: 24px;
+	outline: 3px var(--MI_THEME-panel) solid;
+	border-radius: 100%;
+	background: var(--MI_THEME-panel) linear-gradient(0deg, var(
+--x-bg), var(--x-bg));
+
+	&::before {
+		content: "";
+		position: absolute;
+		display: block;
+		width: 24px;
+		height: 24px;
+		outline: 3px var(--x-bg) solid;
+		border-radius: 100%;
+	}
+
+	&.square {
+		border-radius: 20%;
+
+		&::before {
+			border-radius: 20%;
+		}
+	}
+}
+
+.avatar {
+	display: block;
+	width: 24px;
+	height: 24px;
 }
 
 .count {

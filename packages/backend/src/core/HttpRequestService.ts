@@ -175,7 +175,6 @@ export class HttpRequestService {
 
 		this.https = new HttpsRequestServiceAgent(config, agentOption);
 
-		const maxSockets = Math.max(256, config.deliverJobConcurrency ?? 128);
 		// hpagent's types omit the URL-like object it accepts at runtime.
 		const proxy = config.proxy ? proxyForHpagent(config.proxy) as string : undefined;
 
@@ -183,7 +182,6 @@ export class HttpRequestService {
 			? new HttpProxyAgent({
 				keepAlive: true,
 				keepAliveMsecs: 30 * 1000,
-				maxSockets,
 				maxFreeSockets: 256,
 				scheduling: 'lifo',
 				proxy,
@@ -195,7 +193,6 @@ export class HttpRequestService {
 			? new HttpsProxyAgent({
 				keepAlive: true,
 				keepAliveMsecs: 30 * 1000,
-				maxSockets,
 				maxFreeSockets: 256,
 				scheduling: 'lifo',
 				proxy,

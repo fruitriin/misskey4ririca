@@ -53,6 +53,15 @@ export const paramDef = {
 		},
 		userId: { type: 'string', format: 'misskey:id', nullable: true, default: null },
 		channelId: { type: 'string', format: 'misskey:id', nullable: true, default: null },
+		onlyFollows: { type: 'boolean', default: false },
+		onlyMentioned: { type: 'boolean', default: false },
+		onlySpecified: { type: 'boolean', default: false },
+		minRenoteCount: { type: 'integer', minimum: 0, nullable: true, default: null },
+		maxRenoteCount: { type: 'integer', minimum: 0, nullable: true, default: null },
+		minRepliesCount: { type: 'integer', minimum: 0, nullable: true, default: null },
+		maxRepliesCount: { type: 'integer', minimum: 0, nullable: true, default: null },
+		minReactionsCount: { type: 'integer', minimum: 0, nullable: true, default: null },
+		maxReactionsCount: { type: 'integer', minimum: 0, nullable: true, default: null },
 	},
 	required: ['query'],
 } as const;
@@ -68,8 +77,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private idService: IdService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
-			const untilId = ps.untilId ?? (ps.untilDate ? this.idService.gen(ps.untilDate!) : undefined);
-			const sinceId = ps.sinceId ?? (ps.sinceDate ? this.idService.gen(ps.sinceDate!) : undefined);
+			const untilId = ps.untilId ?? (ps.untilDate != null ? this.idService.gen(ps.untilDate, true) : undefined);
+			const sinceId = ps.sinceId ?? (ps.sinceDate != null ? this.idService.gen(ps.sinceDate, true) : undefined);
 
 			const policies = await this.roleService.getUserPolicies(me ? me.id : null);
 			if (!policies.canSearchNotes) {
@@ -82,6 +91,15 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				host: ps.host,
 				rangeStartAt: ps.rangeStartAt,
 				rangeEndAt: ps.rangeEndAt,
+				onlyFollows: ps.onlyFollows,
+				onlyMentioned: ps.onlyMentioned,
+				onlySpecified: ps.onlySpecified,
+				minRenoteCount: ps.minRenoteCount,
+				maxRenoteCount: ps.maxRenoteCount,
+				minRepliesCount: ps.minRepliesCount,
+				maxRepliesCount: ps.maxRepliesCount,
+				minReactionsCount: ps.minReactionsCount,
+				maxReactionsCount: ps.maxReactionsCount,
 			}, {
 				untilId: untilId,
 				sinceId: sinceId,

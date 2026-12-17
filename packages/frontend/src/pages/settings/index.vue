@@ -10,7 +10,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="body">
 				<div v-if="!narrow || currentPage?.route.name == null" class="nav">
 					<div class="_gaps_s">
-						<MkInfo v-if="emailNotConfigured" warn class="info">{{ i18n.ts.emailNotConfiguredWarning }} <MkA to="/settings/email" class="_link">{{ i18n.ts.configure }}</MkA></MkInfo>
+						<MkSettingSuggestion class="info"/>
 						<MkInfo v-if="storagePersistenceSupported && !storagePersisted && store.r.showStoragePersistenceSuggestion.value" class="info">
 							<div>{{ i18n.ts._settings.settingsPersistence_description1 }}</div>
 							<div>{{ i18n.ts._settings.settingsPersistence_description2 }}</div>
@@ -40,6 +40,7 @@ import type { PageMetadata } from '@/page.js';
 import type { SuperMenuDef } from '@/components/MkSuperMenu.vue';
 import { i18n } from '@/i18n.js';
 import MkInfo from '@/components/MkInfo.vue';
+import MkSettingSuggestion from '@/components/MkSettingSuggestion.vue';
 import MkSuperMenu from '@/components/MkSuperMenu.vue';
 import { $i } from '@/i.js';
 import { clearCache } from '@/utility/clear-cache.js';
@@ -48,6 +49,7 @@ import { definePage, provideMetadataReceiver, provideReactiveMetadata } from '@/
 import * as os from '@/os.js';
 import { useRouter } from '@/router.js';
 import { enableAutoBackup, getPreferencesProfileMenu } from '@/preferences/utility.js';
+import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { signout } from '@/signout.js';
 import { genSearchIndexes } from '@/utility/inapp-search.js';
@@ -82,7 +84,14 @@ function skipAutoBackup() {
 	store.set('showPreferencesAutoCloudBackupSuggestion', false);
 }
 
-const menuDef = computed<SuperMenuDef[]>(() => [{
+const menuDef = computed<SuperMenuDef[]>(() => [...(prefer.pendingChanges.value.length > 0 ? [{
+	items: [{
+		icon: 'ti ti-adjustments-alt',
+		text: i18n.ts.modified,
+		to: '/settings/preference-changes',
+		active: currentPage.value?.route.name === 'preference-changes',
+	}],
+}] : []), {
 	items: [{
 		icon: 'ti ti-user',
 		text: i18n.ts.profile,
@@ -226,9 +235,6 @@ watch(router.currentRef, (to) => {
 		router.replace('/settings/profile');
 	}
 });
-
-const emailNotConfigured = computed(() => $i && instance.enableEmail && ($i.email == null || !$i.emailVerified));
-
 provideMetadataReceiver((metadataGetter) => {
 	const info = metadataGetter();
 	if (info == null) {

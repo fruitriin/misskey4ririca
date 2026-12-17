@@ -26,6 +26,7 @@ export type DeliverJobData = {
 	to: string;
 	/** whether it is sharedInbox */
 	isSharedInbox: boolean;
+	isAccountDeletion?: boolean;
 };
 
 export type InboxJobData = {
@@ -62,6 +63,8 @@ export type DbJobMap = {
 	importUserLists: DbUserImportJobData;
 	importCustomEmojis: DbUserImportJobData;
 	deleteAccount: DbUserDeleteJobData;
+	purgeAccount: DbJobDataWithUser;
+	testJob: { user: ThinUser; duration: number };
 };
 
 export type DbJobDataWithUser = {
@@ -98,6 +101,7 @@ export type DbUserImportToDbJobData = {
 	user: ThinUser;
 	target: string;
 	withReplies?: boolean;
+	remaining?: string[];
 };
 
 export type ObjectStorageJobData = ObjectStorageFileJobData | Record<string, unknown>;

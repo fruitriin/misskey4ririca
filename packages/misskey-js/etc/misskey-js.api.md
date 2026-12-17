@@ -152,6 +152,21 @@ type AdminCaptchaCurrentResponse = operations['admin___captcha___current']['resp
 type AdminCaptchaSaveRequest = operations['admin___captcha___save']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
+type AdminContractsCreateRequest = operations['admin___contracts___create']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminContractsCreateResponse = operations['admin___contracts___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminContractsListRequest = operations['admin___contracts___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminContractsListResponse = operations['admin___contracts___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminContractsUpdateRequest = operations['admin___contracts___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
 type AdminDeleteAccountRequest = operations['admin___delete-account']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
@@ -219,6 +234,24 @@ type AdminEmojiSetLicenseBulkRequest = operations['admin___emoji___set-license-b
 
 // @public (undocumented)
 type AdminEmojiUpdateRequest = operations['admin___emoji___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminExpressionsChecklistUpdateRequest = operations['admin___expressions___checklist___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminExpressionsChecklistUpdateResponse = operations['admin___expressions___checklist___update']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminExpressionsDeleteRequest = operations['admin___expressions___delete']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminExpressionsDiscussionsDeleteRequest = operations['admin___expressions___discussions___delete']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminExpressionsPacksVersionsUpdateRequest = operations['admin___expressions___packs___versions___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminExpressionsRevokeRequest = operations['admin___expressions___revoke']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
 type AdminFederationDeleteAllFilesRequest = operations['admin___federation___delete-all-files']['requestBody']['content']['application/json'];
@@ -432,6 +465,12 @@ type AdminSystemWebhookUpdateRequest = operations['admin___system-webhook___upda
 
 // @public (undocumented)
 type AdminSystemWebhookUpdateResponse = operations['admin___system-webhook___update']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTestJobRequest = operations['admin___test-job']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type AdminTestJobResponse = operations['admin___test-job']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type AdminUnsetMfaRequest = operations['admin___unset-mfa']['requestBody']['content']['application/json'];
@@ -679,6 +718,7 @@ export type Channels = {
             unreadAntenna: (payload: Antenna) => void;
             newChatMessage: (payload: ChatMessage) => void;
             readAllAnnouncements: () => void;
+            readAllExpressionPacks: () => void;
             myTokenRegenerated: () => void;
             signin: (payload: Signin) => void;
             registryUpdated: (payload: {
@@ -708,9 +748,11 @@ export type Channels = {
             withRenotes?: boolean;
             withReplies?: boolean;
             withFiles?: boolean;
+            withPromotes?: boolean;
         };
         events: {
             note: (payload: Note) => void;
+            promote: (payload: Note) => void;
         };
         receives: null;
     };
@@ -719,9 +761,11 @@ export type Channels = {
             withRenotes?: boolean;
             withReplies?: boolean;
             withFiles?: boolean;
+            withPromotes?: boolean;
         };
         events: {
             note: (payload: Note) => void;
+            promote: (payload: Note) => void;
         };
         receives: null;
     };
@@ -945,6 +989,36 @@ export type Channels = {
                 id: ChatMessageLite['id'];
             };
         };
+    };
+    job: {
+        params: null;
+        events: {
+            jobProgress: (payload: {
+                id: string;
+                name: string;
+                state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+                progress: number | null;
+                timestamp: number;
+                completedAt: number | null;
+            }) => void;
+            jobCompleted: (payload: {
+                id: string;
+                name: string;
+                state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+                progress: number | null;
+                timestamp: number;
+                completedAt: number | null;
+            }) => void;
+            jobFailed: (payload: {
+                id: string;
+                name: string;
+                state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+                progress: number | null;
+                timestamp: number;
+                completedAt: number | null;
+            }) => void;
+        };
+        receives: null;
     };
 };
 
@@ -1282,6 +1356,18 @@ type ClipsUpdateRequest = operations['clips___update']['requestBody']['content']
 type ClipsUpdateResponse = operations['clips___update']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
+type ContractsAgreeRequest = operations['contracts___agree']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ContractsShowRequest = operations['contracts___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ContractsShowResponse = operations['contracts___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ContractVersion = components['schemas']['ContractVersion'];
+
+// @public (undocumented)
 type DateString = string;
 
 // @public (undocumented)
@@ -1583,6 +1669,11 @@ declare namespace entities {
         AdminAvatarDecorationsUpdateRequest,
         AdminCaptchaCurrentResponse,
         AdminCaptchaSaveRequest,
+        AdminContractsCreateRequest,
+        AdminContractsCreateResponse,
+        AdminContractsListRequest,
+        AdminContractsListResponse,
+        AdminContractsUpdateRequest,
         AdminDeleteAccountRequest,
         AdminDeleteAllFilesOfAUserRequest,
         AdminDriveFilesRequest,
@@ -1606,6 +1697,12 @@ declare namespace entities {
         AdminEmojiSetCategoryBulkRequest,
         AdminEmojiSetLicenseBulkRequest,
         AdminEmojiUpdateRequest,
+        AdminExpressionsChecklistUpdateRequest,
+        AdminExpressionsChecklistUpdateResponse,
+        AdminExpressionsDeleteRequest,
+        AdminExpressionsDiscussionsDeleteRequest,
+        AdminExpressionsPacksVersionsUpdateRequest,
+        AdminExpressionsRevokeRequest,
         AdminFederationDeleteAllFilesRequest,
         AdminFederationRefreshRemoteInstanceMetadataRequest,
         AdminFederationRemoveAllFollowingRequest,
@@ -1677,6 +1774,8 @@ declare namespace entities {
         AdminSystemWebhookTestRequest,
         AdminSystemWebhookUpdateRequest,
         AdminSystemWebhookUpdateResponse,
+        AdminTestJobRequest,
+        AdminTestJobResponse,
         AdminUnsetMfaRequest,
         AdminUnsetUserAvatarRequest,
         AdminUnsetUserBannerRequest,
@@ -1828,6 +1927,9 @@ declare namespace entities {
         ClipsUnfavoriteRequest,
         ClipsUpdateRequest,
         ClipsUpdateResponse,
+        ContractsAgreeRequest,
+        ContractsShowRequest,
+        ContractsShowResponse,
         DriveResponse,
         DriveFilesRequest,
         DriveFilesResponse,
@@ -1871,6 +1973,43 @@ declare namespace entities {
         EndpointRequest,
         EndpointResponse,
         EndpointsResponse,
+        ExpressionsChecklistShowResponse,
+        ExpressionsDiscussionsCommentRequest,
+        ExpressionsDiscussionsRequestRequest,
+        ExpressionsDiscussionsRequestResponse,
+        ExpressionsDiscussionsReviewRequest,
+        ExpressionsDiscussionsTimelineRequest,
+        ExpressionsDiscussionsTimelineResponse,
+        ExpressionsPacksCreateRequest,
+        ExpressionsPacksCreateResponse,
+        ExpressionsPacksFollowRequest,
+        ExpressionsPacksListRequest,
+        ExpressionsPacksListResponse,
+        ExpressionsPacksReadRequest,
+        ExpressionsPacksShowRequest,
+        ExpressionsPacksShowResponse,
+        ExpressionsPacksUnfollowRequest,
+        ExpressionsPacksUpdateRequest,
+        ExpressionsPacksUsableResponse,
+        ExpressionsPacksVersionsCreateRequest,
+        ExpressionsPacksVersionsCreateResponse,
+        ExpressionsPacksVersionsListRequest,
+        ExpressionsPacksVersionsListResponse,
+        ExpressionsPacksVersionsShowRequest,
+        ExpressionsPacksVersionsShowResponse,
+        ExpressionsPacksVersionsSubmitRequest,
+        ExpressionsPacksVersionsUnsubmitRequest,
+        ExpressionsRequestRegulationsCreateRequest,
+        ExpressionsRequestRegulationsCreateResponse,
+        ExpressionsRequestRegulationsListRequest,
+        ExpressionsRequestRegulationsListResponse,
+        ExpressionsRequestRegulationsShowRequest,
+        ExpressionsRequestRegulationsShowResponse,
+        ExpressionsRequestRegulationsUpdateRequest,
+        ExpressionsRequestsCompleteRequest,
+        ExpressionsRequestsRejectRequest,
+        ExpressionsRequestsUpdateRequest,
+        ExpressionsRequestsWithdrawRequest,
         FederationFollowersRequest,
         FederationFollowersResponse,
         FederationFollowingRequest,
@@ -1978,6 +2117,7 @@ declare namespace entities {
         IImportFollowingRequest,
         IImportMutingRequest,
         IImportUserListsRequest,
+        IJobsResponse,
         IMoveRequest,
         IMoveResponse,
         INotificationsRequest,
@@ -2154,6 +2294,8 @@ declare namespace entities {
         UsersResponse,
         UsersAchievementsRequest,
         UsersAchievementsResponse,
+        UsersAvatarsRequest,
+        UsersAvatarsResponse,
         UsersClipsRequest,
         UsersClipsResponse,
         UsersFeaturedNotesRequest,
@@ -2240,6 +2382,13 @@ declare namespace entities {
         Page,
         PageBlock,
         Channel,
+        ContractVersion,
+        ExpressionPack,
+        ExpressionPackEmoji,
+        ExpressionPackVersion,
+        ExpressionChecklist,
+        ExpressionRequestRegulation,
+        ExpressionDiscussionPost,
         QueueCount,
         QueueMetrics,
         QueueJob,
@@ -2259,6 +2408,8 @@ declare namespace entities {
         RoleCondFormulaValueAssignedRole,
         RoleCondFormulaValueCreated,
         RoleCondFormulaFollowersOrFollowingOrNotes,
+        RoleCondFormulaExpressionReviewKappa,
+        RoleCondFormulaExpressionReviewCount,
         RoleCondFormulaValue,
         RoleLite,
         Role,
@@ -2285,6 +2436,135 @@ export { entities }
 
 // @public (undocumented)
 type Error_2 = components['schemas']['Error'];
+
+// @public (undocumented)
+type ExpressionChecklist = components['schemas']['ExpressionChecklist'];
+
+// @public (undocumented)
+type ExpressionDiscussionPost = components['schemas']['ExpressionDiscussionPost'];
+
+// @public (undocumented)
+type ExpressionPack = components['schemas']['ExpressionPack'];
+
+// @public (undocumented)
+type ExpressionPackEmoji = components['schemas']['ExpressionPackEmoji'];
+
+// @public (undocumented)
+type ExpressionPackVersion = components['schemas']['ExpressionPackVersion'];
+
+// @public (undocumented)
+type ExpressionRequestRegulation = components['schemas']['ExpressionRequestRegulation'];
+
+// @public (undocumented)
+type ExpressionsChecklistShowResponse = operations['expressions___checklist___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsDiscussionsCommentRequest = operations['expressions___discussions___comment']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsDiscussionsRequestRequest = operations['expressions___discussions___request']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsDiscussionsRequestResponse = operations['expressions___discussions___request']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsDiscussionsReviewRequest = operations['expressions___discussions___review']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsDiscussionsTimelineRequest = operations['expressions___discussions___timeline']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsDiscussionsTimelineResponse = operations['expressions___discussions___timeline']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksCreateRequest = operations['expressions___packs___create']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksCreateResponse = operations['expressions___packs___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksFollowRequest = operations['expressions___packs___follow']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksListRequest = operations['expressions___packs___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksListResponse = operations['expressions___packs___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksReadRequest = operations['expressions___packs___read']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksShowRequest = operations['expressions___packs___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksShowResponse = operations['expressions___packs___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksUnfollowRequest = operations['expressions___packs___unfollow']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksUpdateRequest = operations['expressions___packs___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksUsableResponse = operations['expressions___packs___usable']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksVersionsCreateRequest = operations['expressions___packs___versions___create']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksVersionsCreateResponse = operations['expressions___packs___versions___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksVersionsListRequest = operations['expressions___packs___versions___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksVersionsListResponse = operations['expressions___packs___versions___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksVersionsShowRequest = operations['expressions___packs___versions___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksVersionsShowResponse = operations['expressions___packs___versions___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksVersionsSubmitRequest = operations['expressions___packs___versions___submit']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsPacksVersionsUnsubmitRequest = operations['expressions___packs___versions___unsubmit']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestRegulationsCreateRequest = operations['expressions___request-regulations___create']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestRegulationsCreateResponse = operations['expressions___request-regulations___create']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestRegulationsListRequest = operations['expressions___request-regulations___list']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestRegulationsListResponse = operations['expressions___request-regulations___list']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestRegulationsShowRequest = operations['expressions___request-regulations___show']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestRegulationsShowResponse = operations['expressions___request-regulations___show']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestRegulationsUpdateRequest = operations['expressions___request-regulations___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestsCompleteRequest = operations['expressions___requests___complete']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestsRejectRequest = operations['expressions___requests___reject']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestsUpdateRequest = operations['expressions___requests___update']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type ExpressionsRequestsWithdrawRequest = operations['expressions___requests___withdraw']['requestBody']['content']['application/json'];
 
 // @public (undocumented)
 type FederationFollowersRequest = operations['federation___followers']['requestBody']['content']['application/json'];
@@ -2670,6 +2950,9 @@ type IImportMutingRequest = operations['i___import-muting']['requestBody']['cont
 
 // @public (undocumented)
 type IImportUserListsRequest = operations['i___import-user-lists']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type IJobsResponse = operations['i___jobs']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type IMoveRequest = operations['i___move']['requestBody']['content']['application/json'];
@@ -3336,6 +3619,12 @@ type ReversiVerifyResponse = operations['reversi___verify']['responses']['200'][
 type Role = components['schemas']['Role'];
 
 // @public (undocumented)
+type RoleCondFormulaExpressionReviewCount = components['schemas']['RoleCondFormulaExpressionReviewCount'];
+
+// @public (undocumented)
+type RoleCondFormulaExpressionReviewKappa = components['schemas']['RoleCondFormulaExpressionReviewKappa'];
+
+// @public (undocumented)
 type RoleCondFormulaFollowersOrFollowingOrNotes = components['schemas']['RoleCondFormulaFollowersOrFollowingOrNotes'];
 
 // @public (undocumented)
@@ -3366,7 +3655,7 @@ type RoleLite = components['schemas']['RoleLite'];
 type RolePolicies = components['schemas']['RolePolicies'];
 
 // @public (undocumented)
-export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "canPublicNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canSearchNotes", "canSearchUsers", "canUseTranslator", "canHideAds", "canCreateChannel", "driveCapacityMb", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable"];
+export const rolePolicies: readonly ["gtlAvailable", "ltlAvailable", "canPublicNote", "mentionLimit", "canInvite", "inviteLimit", "inviteLimitCycle", "inviteExpirationTime", "canManageCustomEmojis", "canManageAvatarDecorations", "canManageAds", "canSearchNotes", "canSearchUsers", "canUseTranslator", "canHideAds", "canCreateChannel", "driveCapacityMb", "driveUploadBandwidthDurationHrCapacityMbPairs", "maxFileSizeMb", "alwaysMarkNsfw", "canUpdateBioMedia", "pinLimit", "antennaLimit", "wordMuteLimit", "webhookLimit", "clipLimit", "noteEachClipsLimit", "userListLimit", "userEachUserListsLimit", "rateLimitFactor", "avatarDecorationLimit", "canImportAntennas", "canImportBlocking", "canImportFollowing", "canImportMuting", "canImportUserLists", "chatAvailability", "uploadableFileTypes", "noteDraftLimit", "scheduledNoteLimit", "watermarkAvailable", "canCreateExpressionPack", "expressionPackDraftLimit", "emojiEachExpressionPackVersionsLimit", "canReviewExpressionPack", "canNominateExpressionPack", "canRequestExpressionPack", "expressionPackRequestLimit", "canCreateExpressionPackRequestRegulation", "selfAssignability"];
 
 // @public (undocumented)
 type RolesListResponse = operations['roles___list']['responses']['200']['content']['application/json'];
@@ -3421,6 +3710,7 @@ type SigninFlowRequest = {
     password?: string;
     token?: string;
     credential?: AuthenticationResponseJSON_2;
+    capableConditionalCreate?: boolean;
     'hcaptcha-response'?: string | null;
     'g-recaptcha-response'?: string | null;
     'turnstile-response'?: string | null;
@@ -3433,9 +3723,15 @@ type SigninFlowResponse = {
     finished: true;
     id: User['id'];
     i: string;
+    state?: string;
+    publicKey?: PublicKeyCredentialCreationOptionsJSON_2;
 } | {
     finished: false;
-    next: 'captcha' | 'password' | 'totp';
+    next: 'captcha' | 'password';
+} | {
+    finished: false;
+    next: 'totp';
+    authRequest?: PublicKeyCredentialRequestOptionsJSON_2;
 } | {
     finished: false;
     next: 'passkey';
@@ -3446,6 +3742,13 @@ type SigninFlowResponse = {
 type SigninWithPasskeyInitResponse = {
     option: PublicKeyCredentialRequestOptionsJSON_2;
     context: string;
+    signinResponse?: (SigninFlowResponse & {
+        finished: true;
+    }) | {
+        finished: false;
+        next: 'password';
+        user: UserDetailedNotMe;
+    };
 };
 
 // @public (undocumented)
@@ -3458,6 +3761,12 @@ type SigninWithPasskeyRequest = {
 type SigninWithPasskeyResponse = {
     signinResponse: SigninFlowResponse & {
         finished: true;
+    };
+} | {
+    signinResponse: {
+        finished: false;
+        next: 'password';
+        user: UserDetailedNotMe;
     };
 };
 
@@ -3532,6 +3841,12 @@ export class Stream extends EventEmitter<StreamEvents> implements IStream {
 export type StreamEvents = {
     _connected_: void;
     _disconnected_: void;
+    _update_available_: [
+        {
+        currentVersion: string;
+        upcomingVersion: string;
+    }
+    ];
 } & BroadcastEvents;
 
 // Warning: (ae-forgotten-export) The symbol "SwitchCase" needs to be exported by the entry point index.d.ts
@@ -3603,6 +3918,12 @@ type UsersAchievementsRequest = operations['users___achievements']['requestBody'
 
 // @public (undocumented)
 type UsersAchievementsResponse = operations['users___achievements']['responses']['200']['content']['application/json'];
+
+// @public (undocumented)
+type UsersAvatarsRequest = operations['users___avatars']['requestBody']['content']['application/json'];
+
+// @public (undocumented)
+type UsersAvatarsResponse = operations['users___avatars']['responses']['200']['content']['application/json'];
 
 // @public (undocumented)
 type UsersClipsRequest = operations['users___clips']['requestBody']['content']['application/json'];
@@ -3780,9 +4101,9 @@ type VerifyEmailRequest = operations['verify-email']['requestBody']['content']['
 
 // Warnings were encountered during analysis:
 //
-// src/streaming.ts:57:3 - (ae-forgotten-export) The symbol "ReconnectingWebSocket" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:236:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
-// src/streaming.types.ts:251:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
+// src/streaming.ts:63:3 - (ae-forgotten-export) The symbol "ReconnectingWebSocket" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:241:4 - (ae-forgotten-export) The symbol "ReversiUpdateKey" needs to be exported by the entry point index.d.ts
+// src/streaming.types.ts:256:4 - (ae-forgotten-export) The symbol "ReversiUpdateSettings" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

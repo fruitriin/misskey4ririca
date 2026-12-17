@@ -40,6 +40,7 @@ import { i18n } from '@/i18n.js';
 
 const props = defineProps<{
 	user: Misskey.entities.UserLite;
+	note?: Misskey.entities.Note;
 	initialComment?: string;
 }>();
 
@@ -54,6 +55,7 @@ function send() {
 	os.apiWithDialog('users/report-abuse', {
 		userId: props.user.id,
 		comment: comment.value,
+		...(props.note?.id && { noteId: props.note.id }),
 	}, undefined).then(res => {
 		os.alert({
 			type: 'success',

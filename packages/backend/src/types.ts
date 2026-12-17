@@ -39,6 +39,8 @@ export const notificationTypes = [
 	'receiveFollowRequest',
 	'followRequestAccepted',
 	'roleAssigned',
+	'expressionReview',
+	'expressionRequest',
 	'chatRoomInvitationReceived',
 	'achievementEarned',
 	'exportCompleted',
@@ -416,7 +418,9 @@ export type Serialized<T> = {
 					? (Serialized<T[K]> | null)
 					: T[K] extends (Record<string, any> | undefined)
 						? (Serialized<T[K]> | undefined)
-						: T[K];
+						: T[K] extends (Record<string, any> | null | undefined)
+							? (Serialized<T[K]> | null | undefined)
+							: T[K];
 };
 
 export type FilterUnionByProperty<

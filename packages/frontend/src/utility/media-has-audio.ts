@@ -4,7 +4,7 @@
  */
 
 export default async function hasAudio(media: HTMLMediaElement) {
-	const cloned = media.cloneNode() as HTMLMediaElement;
+	const cloned = media.cloneNode(true) as HTMLMediaElement;
 	cloned.muted = (cloned as typeof cloned & Partial<HTMLVideoElement>).playsInline = true;
 	cloned.play();
 	await new Promise((resolve) => cloned.addEventListener('playing', resolve));

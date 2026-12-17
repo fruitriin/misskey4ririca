@@ -9,6 +9,7 @@ import { id } from './util/id.js';
 import { MiUser } from './User.js';
 import { MiPage } from './Page.js';
 import { MiUserList } from './UserList.js';
+import { MiGalleryPost } from './GalleryPost.js';
 
 // TODO: このテーブルで管理している情報すべてレジストリで管理するようにしても良いかも
 //       ただ、「emailVerified が true なユーザーを find する」のようなクエリは書けなくなるからウーン
@@ -227,6 +228,18 @@ export class MiUserProfile {
 	@JoinColumn()
 	public pinnedPage: MiPage | null;
 
+	@Column({
+		...id(),
+		nullable: true,
+	})
+	public pinnedGalleryPostId: MiGalleryPost['id'] | null;
+
+	@OneToOne(() => MiGalleryPost, {
+		onDelete: 'SET NULL',
+	})
+	@JoinColumn()
+	public pinnedGalleryPost: MiGalleryPost | null;
+
 	@Index()
 	@Column('boolean', {
 		default: false, select: false,
@@ -334,6 +347,7 @@ export const ACHIEVEMENT_TYPES = [
 	'login800',
 	'login900',
 	'login1000',
+	'aFleetingDream',
 	'passedSinceAccountCreated1',
 	'passedSinceAccountCreated2',
 	'passedSinceAccountCreated3',

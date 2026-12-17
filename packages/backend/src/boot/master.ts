@@ -8,6 +8,7 @@ import * as os from 'node:os';
 import cluster from 'node:cluster';
 import chalk from 'chalk';
 import chalkTemplate from 'chalk-template';
+import type { INestApplicationContext } from '@nestjs/common';
 import Logger from '@/logger.js';
 import { loadConfig } from '@/config.js';
 import type { Config } from '@/config.js';
@@ -16,6 +17,8 @@ import type { LogFormat } from '@/logging/types.js';
 import { showMachineInfo } from '@/misc/show-machine-info.js';
 import { envOption } from '@/env.js';
 import { initTelemetry, shutdownTelemetry } from '@/core/telemetry/telemetry-registry.js';
+import { QueueModule } from '@/core/QueueModule.js';
+import { lowerThreadPriority } from '@/queue/queue-pace.js';
 import { initExtraThreadPool, jobQueue, server } from './common.js';
 import { installShutdownSignalHandlers } from './shutdown-handler.js';
 
@@ -92,6 +95,8 @@ export async function masterMain() {
 		shutdownTasks: [shutdownTelemetry, shutdownLogging],
 		onRegistered: message => bootLogger.info(message),
 	});
+	let serverApp: INestApplicationContext | undefined;
+	let jobQueueApp: INestApplicationContext | undefined;
 
 	bootLogger.info(
 		`mode: [disableClustering: ${envOption.disableClustering}, onlyServer: ${envOption.onlyServer}, onlyQueue: ${envOption.onlyQueue}]`,
@@ -106,9 +111,10 @@ export async function masterMain() {
 			// そのため、メインプロセスでも直接listenするとポートの競合が発生して起動に失敗してしまう。
 			// see: https://nodejs.org/api/cluster.html#cluster
 		} else if (envOption.onlyQueue) {
-			await jobQueue();
+			lowerThreadPriority();
+			jobQueueApp = await jobQueue();
 		} else {
-			await server();
+			serverApp = await server();
 		}
 
 		await spawnWorkers(config.clusterLimit);
@@ -116,13 +122,18 @@ export async function masterMain() {
 		// clusterモジュール無効時
 
 		if (envOption.onlyServer) {
-			await server();
+			serverApp = await server();
 		} else if (envOption.onlyQueue) {
-			await jobQueue();
+			lowerThreadPriority();
+			jobQueueApp = await jobQueue();
 		} else {
-			await server();
-			await jobQueue();
+			serverApp = await server();
+			jobQueueApp = await jobQueue();
 		}
+	}
+
+	if (serverApp) {
+		serverApp.get(QueueModule).startQueueEventListeners();
 	}
 
 	if (envOption.onlyQueue) {
@@ -130,6 +141,10 @@ export async function masterMain() {
 	} else {
 		bootLogger.succ(config.socket ? `Now listening on socket ${config.socket} on ${config.url}` : `Now listening on port ${config.port} on ${config.url}`, null, true);
 	}
+	return {
+		server: serverApp,
+		jobQueue: jobQueueApp,
+	};
 }
 
 function showEnvironment(): void {

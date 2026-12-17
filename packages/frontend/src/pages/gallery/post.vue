@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<div class="body">
 						<div class="title">{{ post.title }}</div>
-						<div class="description"><Mfm v-if="post.description != null" :text="post.description"/></div>
+						<div class="description"><Mfm v-if="post.description != null" :text="post.description" :emojiUrls="post.emojis" :emojiIds="post.emojiIds"/></div>
 						<div class="info">
 							<i class="ti ti-clock"></i> <MkTime :time="post.createdAt" mode="detail"/>
 						</div>
@@ -212,7 +212,19 @@ function showMenu(ev: PointerEvent) {
 
 watch(() => props.postId, fetchPost, { immediate: true });
 
-const headerActions = computed(() => []);
+const headerActions = computed(() => [{
+	icon: 'ti ti-pin',
+	text: i18n.ts.pin,
+	handler: () => {
+		os.apiWithDialog('i/update', {
+			pinnedGalleryPostId: props.postId,
+		});
+	},
+}, {
+	icon: 'ti ti-pencil',
+	text: i18n.ts.edit,
+	handler: edit,
+}]);
 
 const headerTabs = computed(() => []);
 

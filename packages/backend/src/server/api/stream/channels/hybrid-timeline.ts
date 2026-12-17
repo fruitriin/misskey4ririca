@@ -24,6 +24,7 @@ export class HybridTimelineChannel extends Channel {
 	private withRenotes: boolean;
 	private withReplies: boolean;
 	private withFiles: boolean;
+	private withPromotes: boolean;
 
 	constructor(
 		@Inject(REQUEST)
@@ -46,13 +47,16 @@ export class HybridTimelineChannel extends Channel {
 		this.withRenotes = !!(params.withRenotes ?? true);
 		this.withReplies = !!(params.withReplies ?? false);
 		this.withFiles = !!(params.withFiles ?? false);
+		this.withPromotes = !!(params.withPromotes ?? true);
 
 		// Subscribe events
 		this.subscriber.on('notesStream', this.onNote);
+		if (this.withPromotes) this.subscriber.on('circulationStream', this.onPromote);
 	}
 
 	@bindThis
-	private async onNote(note: Packed<'Note'>) {
+	private async forward(type: 'note' | 'promote', note: Packed<'Note'>) {
+		if (note.anonymouslySendToUserId) return;
 		const isMe = this.user!.id === note.userId;
 
 		if (this.withFiles && (note.fileIds == null || note.fileIds.length === 0)) return;
@@ -89,6 +93,8 @@ export class HybridTimelineChannel extends Channel {
 				// 「チャンネル接続主への返信」でもなければ、「チャンネル接続主が行った返信」でもなければ、「投稿者の投稿者自身への返信」でもない場合
 				if (reply.userId !== this.user!.id && !isMe && reply.userId !== note.userId) return;
 			}
+		} else if (note.replyId != null) {
+			if (!(this.following[note.userId]?.withReplies ?? false) && !this.withReplies && !isMe) return;
 		}
 
 		// 純粋なリノート（引用リノートでないリノート）の場合
@@ -98,6 +104,8 @@ export class HybridTimelineChannel extends Channel {
 				const reply = note.renote.reply;
 				// 自分のフォローしていないユーザーの visibility: followers な投稿への返信のリノートは弾く
 				if (reply.visibility === 'followers' && !Object.hasOwn(this.following, reply.userId) && reply.userId !== this.user!.id) return;
+			} else if (note.renote.replyId != null) {
+				if (!(this.following[note.userId]?.withReplies ?? false) && !this.withReplies && !isMe) return;
 			}
 		}
 
@@ -106,12 +114,23 @@ export class HybridTimelineChannel extends Channel {
 		// eslint-disable-next-line no-param-reassign -- これ以降元の Note オブジェクトは見てはいけないので、いっそ再代入した方が安全
 		note = filtered;
 
-		this.send('note', await this.noteEntityService.withMyRenoteReaction(note, this.user?.id ?? null));
+		this.send(type, await this.noteEntityService.withMyRenoteReaction(note, this.user?.id ?? null));
+	}
+
+	@bindThis
+	private async onNote(note: Packed<'Note'>) {
+		await this.forward('note', note);
+	}
+
+	@bindThis
+	private async onPromote(note: Packed<'Note'>) {
+		await this.forward('promote', note);
 	}
 
 	@bindThis
 	public dispose(): void {
 		// Unsubscribe events
 		this.subscriber.off('notesStream', this.onNote);
+		if (this.withPromotes) this.subscriber.off('circulationStream', this.onPromote);
 	}
 }

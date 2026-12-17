@@ -50,7 +50,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<div :class="$style.noteHeaderInfo">
 						<a :href="url" :class="$style.noteHeaderInstanceIconLink" target="_blank" rel="noopener noreferrer">
-							<img :src="serverMetadata.iconUrl || '/favicon.ico'" alt="" :class="$style.noteHeaderInstanceIcon"/>
+							<img :src="serverMetadata.iconUrl || '/favicon.png'" alt="" :class="$style.noteHeaderInstanceIcon"/>
 						</a>
 					</div>
 				</div>
@@ -71,7 +71,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:text="appearNote.text"
 					:author="appearNote.user"
 					:nyaize="'respect'"
-					:emojiUrls="appearNote.emojis"
+					:emojiUrls="appearNote.emojis" :emojiIds="appearNote.emojiIds"
 				/>
 				<a v-if="appearNote.renote != null" :class="$style.rn">RN:</a>
 				<div v-if="appearNote.files && appearNote.files.length > 0">

@@ -146,6 +146,7 @@ export function getAbuseNoteMenu(note: Misskey.entities.Note, text: string): Men
 			noteInfo += `Local Note: ${localUrl}\n`;
 			const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkAbuseReportWindow.vue').then(x => x.default), {
 				user: note.user,
+				note,
 				initialComment: `${noteInfo}-----\n`,
 			}, {
 				closed: () => dispose(),
@@ -228,6 +229,20 @@ export function getNoteMenu(props: {
 			if (Date.now() - new Date(appearNote.createdAt).getTime() < 1000 * 60 && appearNote.userId === $i.id) {
 				claimAchievement('noteDeletedWithin1min');
 			}
+		});
+	}
+
+	function block(): void {
+		os.confirm({
+			type: 'warning',
+			text: i18n.ts.blockConfirm,
+		}).then(({ canceled }) => {
+			if (canceled) return;
+
+			misskeyApi('notes/delete', {
+				noteId: appearNote.id,
+				block: true,
+			});
 		});
 	}
 
@@ -461,17 +476,19 @@ export function getNoteMenu(props: {
 			}
 		}
 
-		menuItems.push({
-			type: 'parent',
-			icon: 'ti ti-user',
-			text: i18n.ts.user,
-			children: async () => {
-				const user = appearNote.userId === $i?.id ? $i : await misskeyApi('users/show', { userId: appearNote.userId });
-				const { menu, cleanup } = getUserMenu(user);
-				cleanups.push(cleanup);
-				return menu;
-			},
-		});
+		if (!appearNote.user.username.includes('.') || appearNote.user.host !== null) {
+			menuItems.push({
+				type: 'parent',
+				icon: 'ti ti-user',
+				text: i18n.ts.user,
+				children: async () => {
+					const user = appearNote.userId === $i?.id ? $i : await misskeyApi('users/show', { userId: appearNote.userId });
+					const { menu, cleanup } = getUserMenu(user);
+					cleanups.push(cleanup);
+					return menu;
+				},
+			});
+		}
 
 		if (appearNote.userId !== $i.id) {
 			menuItems.push({ type: 'divider' });
@@ -513,7 +530,7 @@ export function getNoteMenu(props: {
 			});
 		}
 
-		if (appearNote.userId === $i.id || $i.isModerator || $i.isAdmin) {
+		if (appearNote.userId === $i.id || appearNote.user.username.includes('.') && appearNote.user.host === null || $i.isModerator || $i.isAdmin) {
 			menuItems.push({ type: 'divider' });
 			if (appearNote.userId === $i.id) {
 				menuItems.push({
@@ -528,6 +545,13 @@ export function getNoteMenu(props: {
 					text: i18n.ts.removeFromAntenna,
 					danger: true,
 					action: removeFromAntenna,
+				});
+			}
+			if (appearNote.user.username.includes('.') && appearNote.user.host === null) {
+				menuItems.push({
+					icon: 'ti ti-ban',
+					text: i18n.ts.block,
+					action: block,
 				});
 			}
 			menuItems.push({
@@ -624,31 +648,140 @@ function smallerVisibility(a: Visibility, b: Visibility): Visibility {
 	return 'public';
 }
 
-export function getRenoteMenu(props: {
+function renoteRipple(renoteButton: ShallowRef<HTMLElement | null | undefined>) {
+	const el = renoteButton.value;
+	if (el && prefer.s.animation) {
+		const rect = el.getBoundingClientRect();
+		const x = rect.left + (el.offsetWidth / 2);
+		const y = rect.top + (el.offsetHeight / 2);
+		const { dispose } = os.popup(MkRippleEffect, { x, y }, {
+			end: () => dispose(),
+		});
+	}
+}
+
+export async function getRenoteMenu(props: {
 	note: Misskey.entities.Note;
 	renoteButton: ShallowRef<HTMLElement | null | undefined>;
 	mock?: boolean;
 }) {
 	const appearNote = getAppearNote(props.note) ?? props.note;
+	const favoritedChannels = await favoritedChannelsCache.fetch();
+	let items = [] as MenuItem[];
+	const configuredVisibility = prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility;
+	let localOnly = prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly;
 
-	const channelRenoteItems: MenuItem[] = [];
-	const normalRenoteItems: MenuItem[] = [];
-	const normalExternalChannelRenoteItems: MenuItem[] = [];
+	let visibility = appearNote.visibility;
+	visibility = smallerVisibility(visibility, configuredVisibility);
+	if (appearNote.channel?.isSensitive) {
+		visibility = smallerVisibility(visibility, 'home');
+	}
+
+	if (!appearNote.channel || appearNote.channel.allowRenoteToExternal) {
+		items = items.concat([{
+			text: i18n.ts.renote,
+			icon: 'ti ti-repeat',
+			suffixIcon: prefer.s.rememberNoteVisibility ? (visibility === 'public' ? 'ti-world' : visibility === 'home' ? 'ti-home' : visibility === 'followers' ? 'ti-lock' : 'ti-mail') : undefined,
+			action: async () => {
+				if (localOnly && !appearNote.localOnly) {
+					const { canceled, result } = await os.actions({
+						type: 'warning',
+						text: i18n.ts.thisPostMayBeAnnoyingBecauseYouAreInteractingWithoutFederationToFederatedNote,
+						actions: [{
+							value: 'federate',
+							text: i18n.ts.thisPostMayBeAnnoyingFederate,
+							primary: true,
+						}, {
+							value: 'cancel',
+							text: i18n.ts.thisPostMayBeAnnoyingCancel,
+						}, {
+							value: 'ignore',
+							text: i18n.ts.thisPostMayBeAnnoyingIgnore,
+							danger: true,
+						}],
+					});
+
+					if (canceled) return;
+					if (result === 'cancel') return;
+					if (result === 'federate') {
+						localOnly = false;
+					}
+				}
+
+				renoteRipple(props.renoteButton);
+
+				if (!props.mock) {
+					misskeyApi('notes/create', {
+						localOnly,
+						visibility,
+						renoteId: appearNote.id,
+					}).then((res) => {
+						os.toast(i18n.ts.renoted);
+						globalEvents.emit('notePosted', res.createdNote);
+					});
+				}
+			},
+		}, ...(props.mock ? [] : [{
+			text: i18n.ts.quote,
+			icon: 'ti ti-quote',
+			action: () => {
+				os.post({
+					renote: appearNote,
+				});
+			},
+		}])]);
+	}
+
+	if (favoritedChannels.length) {
+		items = items.concat([{ type: 'divider' }, {
+			type: 'parent',
+			text: i18n.ts.toChannelRenote,
+			icon: 'ti ti-repeat',
+			children: async () => favoritedChannels.map((channel) => {
+				return {
+					text: channel.name,
+					icon: 'ti ti-device-tv',
+					action: () => {
+						renoteRipple(props.renoteButton);
+						if (!props.mock) {
+							misskeyApi('notes/create', {
+								renoteId: appearNote.id,
+								channelId: channel.id,
+							}).then((res) => {
+								os.toast(i18n.ts.renoted);
+								globalEvents.emit('notePosted', res.createdNote);
+							});
+						}
+					},
+				};
+			}),
+		}, {
+			type: 'parent',
+			text: i18n.ts.toChannelQuote,
+			icon: 'ti ti-quote',
+			children: async () => favoritedChannels.map((channel) => {
+				return {
+					text: channel.name,
+					icon: 'ti ti-device-tv',
+					action: () => {
+						if (!props.mock) {
+							os.post({
+								renote: appearNote,
+								channel,
+							});
+						}
+					},
+				};
+			}),
+		}]);
+	}
 
 	if (appearNote.channel) {
-		channelRenoteItems.push(...[{
+		items = items.concat([{ type: 'divider' }, {
 			text: i18n.ts.inChannelRenote,
 			icon: 'ti ti-repeat',
 			action: () => {
-				const el = props.renoteButton.value;
-				if (el && prefer.s.animation) {
-					const rect = el.getBoundingClientRect();
-					const x = rect.left + (el.offsetWidth / 2);
-					const y = rect.top + (el.offsetHeight / 2);
-					const { dispose } = os.popup(MkRippleEffect, { x, y }, {
-						end: () => dispose(),
-					});
-				}
+				renoteRipple(props.renoteButton);
 
 				if (!props.mock) {
 					misskeyApi('notes/create', {
@@ -674,97 +807,7 @@ export function getRenoteMenu(props: {
 		}]);
 	}
 
-	if (!appearNote.channel || appearNote.channel.allowRenoteToExternal) {
-		normalRenoteItems.push(...[{
-			text: i18n.ts.renote,
-			icon: 'ti ti-repeat',
-			action: () => {
-				const el = props.renoteButton.value;
-				if (el && prefer.s.animation) {
-					const rect = el.getBoundingClientRect();
-					const x = rect.left + (el.offsetWidth / 2);
-					const y = rect.top + (el.offsetHeight / 2);
-					const { dispose } = os.popup(MkRippleEffect, { x, y }, {
-						end: () => dispose(),
-					});
-				}
-
-				const configuredVisibility = prefer.s.rememberNoteVisibility ? store.s.visibility : prefer.s.defaultNoteVisibility;
-				const localOnly = prefer.s.rememberNoteVisibility ? store.s.localOnly : prefer.s.defaultNoteLocalOnly;
-
-				let visibility = appearNote.visibility;
-				visibility = smallerVisibility(visibility, configuredVisibility);
-				if (appearNote.channel?.isSensitive) {
-					visibility = smallerVisibility(visibility, 'home');
-				}
-
-				if (!props.mock) {
-					misskeyApi('notes/create', {
-						localOnly,
-						visibility,
-						renoteId: appearNote.id,
-					}).then((res) => {
-						os.toast(i18n.ts.renoted);
-						globalEvents.emit('notePosted', res.createdNote);
-					});
-				}
-			},
-		}, ...(props.mock ? [] : [{
-			text: i18n.ts.quote,
-			icon: 'ti ti-quote',
-			action: () => {
-				os.post({
-					renote: appearNote,
-				});
-			},
-		}])]);
-
-		normalExternalChannelRenoteItems.push({
-			type: 'parent',
-			icon: 'ti ti-repeat',
-			text: appearNote.channel ? i18n.ts.renoteToOtherChannel : i18n.ts.renoteToChannel,
-			children: async () => {
-				const channels = await favoritedChannelsCache.fetch();
-				return channels.filter((channel) => {
-					if (!appearNote.channelId) return true;
-					return channel.id !== appearNote.channelId;
-				}).map((channel) => ({
-					text: channel.name,
-					action: () => {
-						const el = props.renoteButton.value;
-						if (el && prefer.s.animation) {
-							const rect = el.getBoundingClientRect();
-							const x = rect.left + (el.offsetWidth / 2);
-							const y = rect.top + (el.offsetHeight / 2);
-							const { dispose } = os.popup(MkRippleEffect, { x, y }, {
-								end: () => dispose(),
-							});
-						}
-
-						if (!props.mock) {
-							misskeyApi('notes/create', {
-								renoteId: appearNote.id,
-								channelId: channel.id,
-							}).then((res) => {
-								os.toast(i18n.tsx.renotedToX({ name: channel.name }));
-								globalEvents.emit('notePosted', res.createdNote);
-							});
-						}
-					},
-				}));
-			},
-		});
-	}
-
-	const renoteItems = [
-		...normalRenoteItems,
-		...(channelRenoteItems.length > 0 && normalRenoteItems.length > 0) ? [{ type: 'divider' }] as MenuItem[] : [],
-		...channelRenoteItems,
-		...(normalExternalChannelRenoteItems.length > 0 && (normalRenoteItems.length > 0 || channelRenoteItems.length > 0)) ? [{ type: 'divider' }] as MenuItem[] : [],
-		...normalExternalChannelRenoteItems,
-	];
-
 	return {
-		menu: renoteItems,
+		menu: items,
 	};
 }

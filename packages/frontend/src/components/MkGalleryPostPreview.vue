@@ -22,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<article>
 		<header>
-			<MkAvatar :user="post.user" class="avatar" link preview/>
+			<MkAvatar :user="post.user" class="avatar" link preview small/>
 		</header>
 		<footer>
 			<span class="title">{{ post.title }}</span>

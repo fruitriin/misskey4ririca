@@ -21,9 +21,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:message="message"
 			:openOnRemote="openOnRemote"
 			:initialUsername="initialUsername"
+			:useConditionalMediation="useConditionalMediation"
 
+			@passwordProvided="onPasswordProvided"
 			@usernameSubmitted="onUsernameSubmitted"
 			@passkeyClick="onPasskeyLogin"
+			@done="onConditionalMediationDone"
 		/>
 
 		<!-- 2. パスワード入力 -->
@@ -34,6 +37,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 			:user="userInfo!"
 			:needCaptcha="needCaptcha"
+			:initialPassword="password"
 
 			@passwordSubmitted="onPasswordSubmitted"
 		/>
@@ -42,8 +46,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<XTotp
 			v-else-if="page === 'totp'"
 			key="totp"
+			:hasPasskey="totpPageAuthRequest != null"
 
 			@totpSubmitted="onTotpSubmitted"
+			@usePasskey="onSwitchToPasskey"
 		/>
 
 		<!-- 4. パスキー -->
@@ -67,13 +73,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
-import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
-import type { PublicKeyCredentialRequestOptionsJSON, AuthenticationResponseJSON } from '@simplewebauthn/browser';
+import { browserSupportsWebAuthn, startAuthentication, startRegistration, browserSupportsWebAuthnAutofill } from '@simplewebauthn/browser';
+import type { AuthenticationResponseJSON, RegistrationResponseJSON, PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/browser';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
 import type { PwResponse } from '@/components/MkSignin.password.vue';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { showSuspendedDialog } from '@/utility/show-suspended-dialog.js';
 import { i18n } from '@/i18n.js';
+import { nameKey } from '@/utility/client-name.js';
 import * as os from '@/os.js';
 
 import XInput from '@/components/MkSignin.input.vue';
@@ -103,20 +110,57 @@ const waiting = ref(false);
 
 const passwordPageEl = useTemplateRef('passwordPageEl');
 const needCaptcha = ref(false);
+const useConditionalMediation = ref(false);
 
 const userInfo = ref<null | Misskey.entities.UserDetailed>(null);
 const password = ref('');
+const credential = ref<null | AuthenticationResponseJSON>(null);
 
 //#region Passkey Passwordless
 const credentialRequest = shallowRef<PublicKeyCredentialRequestOptionsJSON | null>(null);
+const totpPageAuthRequest = shallowRef<PublicKeyCredentialRequestOptionsJSON | null>(null);
 const passkeyContext = ref('');
 const doingPasskeyFromInputPage = ref(false);
+
+const abortController = new AbortController();
+
+if (browserSupportsWebAuthn()) {
+	browserSupportsWebAuthnAutofill()
+		.then(available => {
+			if (!available) return;
+			useConditionalMediation.value = true;
+			misskeyApi('signin-with-passkey', {}, null, abortController.signal)
+				.then((response) => {
+					if (abortController.signal.aborted) {
+						useConditionalMediation.value = false;
+						return;
+					}
+
+					startAuthentication({ optionsJSON: response.option, useBrowserAutofill: true })
+						.then((credential: AuthenticationResponseJSON) => {
+							onConditionalMediationDone({ context: response.context, credential });
+						})
+						.catch((err: unknown) => {
+							useConditionalMediation.value = false;
+							console.error(err);
+							os.alert({
+								type: 'error',
+								text: i18n.ts.signinFailed,
+							});
+						});
+				})
+				.catch((err: unknown) => {
+					useConditionalMediation.value = false;
+					console.error(err);
+				});
+		});
+}
 
 function onPasskeyLogin(): void {
 	if (browserSupportsWebAuthn()) {
 		doingPasskeyFromInputPage.value = true;
 		waiting.value = true;
-		misskeyApi('signin-with-passkey', {})
+		misskeyApi('signin-with-passkey', {}, null, abortController.signal)
 			.then((res) => {
 				passkeyContext.value = res.context ?? '';
 				credentialRequest.value = res.option;
@@ -128,32 +172,51 @@ function onPasskeyLogin(): void {
 	}
 }
 
-function onPasskeyDone(credential: AuthenticationResponseJSON): void {
+function onConditionalMediationDone(response: { context: string, credential: AuthenticationResponseJSON }): void {
+	doingPasskeyFromInputPage.value = true;
+	passkeyContext.value = response.context;
+	onPasskeyDone(response.credential);
+}
+
+function onPasskeyDone(response: AuthenticationResponseJSON): void {
 	waiting.value = true;
 
 	if (doingPasskeyFromInputPage.value) {
 		misskeyApi('signin-with-passkey', {
-			credential: credential,
+			credential: response,
 			context: passkeyContext.value,
-		}).then((res) => {
+		}).then(async (res) => {
 			if (res.signinResponse == null) {
 				onSigninApiError();
 				return;
 			}
-			emit('login', res.signinResponse);
-			onLoginSucceeded(res.signinResponse);
+			if (res.signinResponse.finished) {
+				emit('login', res.signinResponse);
+				await onLoginSucceeded(res.signinResponse);
+			} else {
+				userInfo.value = res.signinResponse.user as Misskey.entities.UserDetailed;
+				credential.value = response;
+				page.value = res.signinResponse.next as 'input' | 'password' | 'totp' | 'passkey';
+				waiting.value = false;
+			}
 		}).catch(onSigninApiError);
 	} else if (userInfo.value != null) {
 		tryLogin({
 			username: userInfo.value.username,
 			password: password.value,
-			credential: credential,
+			credential: response,
 		});
 	}
 }
 
 function onUseTotp(): void {
 	page.value = 'totp';
+}
+
+function onSwitchToPasskey(): void {
+	if (totpPageAuthRequest.value == null) return;
+	credentialRequest.value = totpPageAuthRequest.value;
+	page.value = 'passkey';
 }
 //#endregion
 
@@ -166,7 +229,12 @@ async function onUsernameSubmitted(username: string) {
 
 	await tryLogin({
 		username,
+		password: password.value || undefined,
 	});
+}
+
+function onPasswordProvided(pw: string) {
+	password.value = pw;
 }
 
 async function onPasswordSubmitted(pw: PwResponse) {
@@ -184,12 +252,13 @@ async function onPasswordSubmitted(pw: PwResponse) {
 	} else {
 		await tryLogin({
 			username: userInfo.value.username,
-			password: pw.password,
+			password: password.value,
 			'hcaptcha-response': pw.captcha.hCaptchaResponse,
 			'm-captcha-response': pw.captcha.mCaptchaResponse,
 			'g-recaptcha-response': pw.captcha.reCaptchaResponse,
 			'turnstile-response': pw.captcha.turnstileResponse,
 			'testcaptcha-response': pw.captcha.testcaptchaResponse,
+			credential: credential.value ?? undefined,
 		});
 	}
 }
@@ -210,6 +279,7 @@ async function onTotpSubmitted(token: string) {
 			username: userInfo.value.username,
 			password: password.value,
 			token,
+			credential: credential.value ?? undefined,
 		});
 	}
 }
@@ -217,6 +287,7 @@ async function onTotpSubmitted(token: string) {
 async function tryLogin(req: Partial<Misskey.entities.SigninFlowRequest>): Promise<Misskey.entities.SigninFlowResponse> {
 	const _req = {
 		username: req.username ?? userInfo.value?.username,
+		capableConditionalCreate: await window.PublicKeyCredential?.getClientCapabilities?.().then(capabilities => capabilities.conditionalCreate) ?? false,
 		...req,
 	};
 
@@ -230,6 +301,19 @@ async function tryLogin(req: Partial<Misskey.entities.SigninFlowRequest>): Promi
 
 	return await misskeyApi('signin-flow', _req).then(async (res) => {
 		if (res.finished) {
+			if (res.state && res.publicKey) {
+				await os.promiseDialog(startRegistration({ optionsJSON: res.publicKey })
+					.then(async (newCredential: RegistrationResponseJSON) => {
+						const name = await nameKey(newCredential.response.attestationObject);
+
+						return await misskeyApi('i/2fa/key-done', {
+							password: password.value,
+							state: res.state,
+							name: name ?? 'Auto-upgraded Passkey',
+							credential: newCredential,
+						}, res.i);
+					}).catch(() => null), null, () => {});
+			}
 			emit('login', res);
 			await onLoginSucceeded(res);
 		} else {
@@ -245,6 +329,7 @@ async function tryLogin(req: Partial<Misskey.entities.SigninFlowRequest>): Promi
 					break;
 				}
 				case 'totp': {
+					totpPageAuthRequest.value = res.authRequest ?? null;
 					page.value = 'totp';
 					break;
 				}
@@ -359,7 +444,7 @@ function onSigninApiError(err?: any): void {
 			os.alert({
 				type: 'error',
 				title: i18n.ts.loginFailed,
-				text: JSON.stringify(err),
+				text: JSON.stringify(err instanceof Error ? err.message : err),
 			});
 		}
 	}
@@ -379,6 +464,7 @@ onBeforeUnmount(() => {
 	password.value = '';
 	needCaptcha.value = false;
 	userInfo.value = null;
+	abortController.abort();
 });
 </script>
 

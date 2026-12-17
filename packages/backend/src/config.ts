@@ -103,11 +103,7 @@ type Source = {
 	outgoingAddress?: string;
 	outgoingAddressFamily?: 'ipv4' | 'ipv6' | 'dual';
 
-	deliverJobConcurrency?: number;
-	inboxJobConcurrency?: number;
 	relationshipJobConcurrency?: number;
-	deliverJobPerSec?: number;
-	inboxJobPerSec?: number;
 	relationshipJobPerSec?: number;
 	deliverJobMaxAttempts?: number;
 	inboxJobMaxAttempts?: number;
@@ -130,6 +126,11 @@ type Source = {
 			enableQueryParamLogging?: boolean,
 		}
 	}
+
+	partitionMigration?: {
+		liveTable?: PartitionMigrationLiveTable;
+		dropOldTables?: boolean;
+	};
 };
 
 export type Config = {
@@ -178,11 +179,7 @@ export type Config = {
 	id: string;
 	outgoingAddress: string | undefined;
 	outgoingAddressFamily: 'ipv4' | 'ipv6' | 'dual' | undefined;
-	deliverJobConcurrency: number | undefined;
-	inboxJobConcurrency: number | undefined;
 	relationshipJobConcurrency: number | undefined;
-	deliverJobPerSec: number | undefined;
-	inboxJobPerSec: number | undefined;
 	relationshipJobPerSec: number | undefined;
 	deliverJobMaxAttempts: number | undefined;
 	inboxJobMaxAttempts: number | undefined;
@@ -231,9 +228,17 @@ export type Config = {
 	perUserNotificationsMaxCount: number;
 	deactivateAntennaThreshold: number;
 	pidFile: string;
+	partitionMigration: {
+		liveTable: PartitionMigrationLiveTable;
+		dropOldTables: boolean;
+	};
 };
 
-export type FulltextSearchProvider = 'sqlLike' | 'sqlPgroonga' | 'meilisearch';
+export type FulltextSearchProvider = 'auto' | 'sqlLike' | 'sqlPgroonga' | 'meilisearch';
+
+const partitionMigrationLiveTables = ['partitioned', 'plain'] as const;
+
+type PartitionMigrationLiveTable = typeof partitionMigrationLiveTables[number];
 
 const _filename = fileURLToPath(import.meta.url);
 const _dirname = dirname(_filename);
@@ -336,11 +341,7 @@ export function loadConfig(): Config {
 		threadPoolSize: config.threadPoolSize ?? 1,
 		outgoingAddress: config.outgoingAddress,
 		outgoingAddressFamily: config.outgoingAddressFamily,
-		deliverJobConcurrency: validateJobConcurrency('deliverJobConcurrency', config.deliverJobConcurrency),
-		inboxJobConcurrency: validateJobConcurrency('inboxJobConcurrency', config.inboxJobConcurrency),
 		relationshipJobConcurrency: validateJobConcurrency('relationshipJobConcurrency', config.relationshipJobConcurrency),
-		deliverJobPerSec: config.deliverJobPerSec,
-		inboxJobPerSec: config.inboxJobPerSec,
 		relationshipJobPerSec: config.relationshipJobPerSec,
 		deliverJobMaxAttempts: config.deliverJobMaxAttempts,
 		inboxJobMaxAttempts: config.inboxJobMaxAttempts,
@@ -358,6 +359,10 @@ export function loadConfig(): Config {
 		deactivateAntennaThreshold: config.deactivateAntennaThreshold ?? (1000 * 60 * 60 * 24 * 7),
 		pidFile: config.pidFile,
 		logging: config.logging,
+		partitionMigration: {
+			liveTable: parsePartitionMigrationLiveTable(config.partitionMigration?.liveTable),
+			dropOldTables: parsePartitionMigrationDropOldTables(config.partitionMigration?.dropOldTables),
+		},
 	};
 }
 
@@ -374,6 +379,22 @@ function validateJobConcurrency(key: string, value: number | undefined) {
 	// BullMQ の Worker は 1 未満の concurrency を受け付けないため、起動時に設定キーを明示して落とす
 	if (typeof value !== 'number' || !Number.isFinite(value) || value < 1) {
 		throw new Error(`${key}=${JSON.stringify(value)} is invalid. It must be a finite number greater than or equal to 1.`);
+	}
+	return value;
+}
+
+function parsePartitionMigrationLiveTable(value: string | undefined): PartitionMigrationLiveTable {
+	if (value == null) return 'partitioned';
+	if (!(partitionMigrationLiveTables as readonly string[]).includes(value)) {
+		throw new Error(`partitionMigration.liveTable="${value}" must be one of ${partitionMigrationLiveTables.join(', ')}.`);
+	}
+	return value as PartitionMigrationLiveTable;
+}
+
+function parsePartitionMigrationDropOldTables(value: unknown): boolean {
+	if (value == null) return false;
+	if (typeof value !== 'boolean') {
+		throw new Error(`partitionMigration.dropOldTables="${String(value)}" must be true or false.`);
 	}
 	return value;
 }

@@ -11,7 +11,7 @@ import { common } from './common.js';
 import type { Component } from 'vue';
 import type { Keymap } from '@/utility/hotkey.js';
 import { i18n } from '@/i18n.js';
-import { alert, confirm, popup, post } from '@/os.js';
+import { alert, confirm, popup, postButtonTriggered } from '@/os.js';
 import { useStream } from '@/stream.js';
 import * as sound from '@/utility/sound.js';
 import { $i } from '@/i.js';
@@ -21,14 +21,17 @@ import { reactionPicker } from '@/utility/reaction-picker.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { claimAchievement, claimedAchievements } from '@/utility/achievements.js';
 import { initializeSw } from '@/utility/initialize-sw.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import { emojiPicker } from '@/utility/emoji-picker.js';
 import { mainRouter } from '@/router.js';
 import { makeHotkey } from '@/utility/hotkey.js';
-import { addCustomEmoji, removeCustomEmojis, updateCustomEmojis } from '@/custom-emojis.js';
+import { fetchCustomEmojis } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { updateCurrentAccount } from '@/accounts.js';
+import { migrateOldSettings } from '@/pref-migrate.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 import { isBirthday } from '@/utility/is-birthday.js';
+import { hasExpressionPolicy } from '@/utility/expression-policies.js';
 
 export async function mainBoot() {
 	const { isClientUpdated, lastVersion } = await common(async () => {
@@ -64,9 +67,32 @@ export async function mainBoot() {
 	reactionPicker.init();
 	emojiPicker.init();
 
-	if (isClientUpdated && $i) {
-		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUpdated.vue')), {}, {
-			closed: () => dispose(),
+	let updatedClosed = Promise.resolve();
+
+	if (isClientUpdated != null && $i) {
+		updatedClosed = new Promise(resolve => {
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkUpdated.vue')), {
+				showAsModal: isClientUpdated,
+			}, {
+				closed: () => {
+					dispose();
+					resolve();
+				},
+			});
+		});
+
+		// prefereces migration
+		// TODO: そのうち消す
+		migrateOldSettings(lastVersion);
+	}
+
+	if ($i) {
+		Promise.all([updatedClosed, prefer.cloudReady]).then(() => {
+			prefer.prunePendingChanges();
+			if (prefer.pendingChanges.value.length === 0) return;
+			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkPreferenceChangesNotice.vue')), {}, {
+				closed: () => dispose(),
+			});
 		});
 	}
 
@@ -311,21 +337,36 @@ export async function mainBoot() {
 						window.location.reload();
 					}
 				}
+
+				misskeyApi('ping').then((meta) => {
+					if (!lastVersion || compareVersions(meta.version, lastVersion) > 0) {
+						stream.emit('_update_available_', {
+							currentVersion: lastVersion,
+							upcomingVersion: meta.version,
+						});
+					}
+				});
 			});
 
-			stream.on('emojiAdded', emojiData => {
-				addCustomEmoji(emojiData.emoji);
+			stream.on('emojiAdded', () => {
+				fetchCustomEmojis(true, $i?.id ?? null);
 			});
 
-			stream.on('emojiUpdated', emojiData => {
-				updateCustomEmojis(emojiData.emojis);
+			stream.on('emojiUpdated', () => {
+				fetchCustomEmojis(true, $i?.id ?? null);
 			});
 
-			stream.on('emojiDeleted', emojiData => {
-				removeCustomEmojis(emojiData.emojis);
+			stream.on('emojiDeleted', () => {
+				fetchCustomEmojis(true, $i?.id ?? null);
 			});
 
 			stream.on('announcementCreated', onAnnouncementCreated);
+
+			stream.on('expressionPackPending', ({ userId }) => {
+				if ($i == null || userId === $i.id) return;
+				if (!hasExpressionPolicy('canReviewExpressionPack') && !hasExpressionPolicy('canNominateExpressionPack')) return;
+				updateCurrentAccount({ hasUnreadExpressionPack: true });
+			});
 
 			const main = markRaw(stream.useChannel('main', null, 'System'));
 
@@ -358,6 +399,10 @@ export async function mainBoot() {
 				updateCurrentAccount({ hasUnreadAnnouncement: false });
 			});
 
+			main.on('readAllExpressionPacks', () => {
+				updateCurrentAccount({ hasUnreadExpressionPack: false });
+			});
+
 			// 個人宛てお知らせが発行されたとき
 			main.on('announcementCreated', onAnnouncementCreated);
 		}
@@ -369,7 +414,7 @@ export async function mainBoot() {
 	const keymap = {
 		'p|n': () => {
 			if ($i == null) return;
-			post();
+			postButtonTriggered(mainRouter.currentRef.value);
 		},
 		'd': async () => {
 			const value = !store.s.darkMode;

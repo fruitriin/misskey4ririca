@@ -68,7 +68,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<div><b>Credit</b></div>
 							<div>
 								<div>Ai-chan illustration: @poteriri@misskey.io</div>
-								<div>BGM: @ys@misskey.design</div>
+								<div v-if="gameMode === '10secarisa'">10sec Arisa illustration: @arisa_love_oji@live-theater.net</div>
+								<div v-else>BGM: @ys@misskey.design</div>
 							</div>
 						</div>
 					</div>
@@ -102,6 +103,7 @@ const {
 		{ label: 'YEN', value: 'yen' },
 		{ label: 'SWEETS', value: 'sweets' },
 		//{ label: 'SPACE', value: 'space' },
+		{ label: '10SEC ARISA', value: '10secarisa' },
 	],
 	initialValue: 'normal',
 });
@@ -119,6 +121,7 @@ function getScoreUnit(gameMode: string) {
 		gameMode === 'yen' ? '円' :
 		gameMode === 'sweets' ? 'kcal' :
 		gameMode === 'space' ? 'pt' :
+		gameMode === '10secarisa' ? 'あり' :
 		'' as never;
 }
 

@@ -7,6 +7,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div :class="[$style.root, { [$style.children]: depth > 1 }]">
 	<div :class="$style.main">
 		<div v-if="note.channel" :class="$style.colorBar" :style="{ background: note.channel.color }"></div>
+		<div v-if="note.visibility === 'followers'" :class="$style.followersBar"></div>
+		<div v-if="note.visibility === 'specified'" :class="$style.specifiedBar"></div>
 		<EmAvatar :class="$style.avatar" :user="note.user" link preview/>
 		<div :class="$style.body">
 			<EmNoteHeader :class="$style.header" :note="note" :mini="true"/>
@@ -89,6 +91,25 @@ if (props.detail) {
 	height: calc(100% - 8px);
 	border-radius: 999px;
 	pointer-events: none;
+}
+
+.followersBar {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	height: calc(100% - 8px);
+	pointer-events: none;
+	border-right: 5px dotted;
+}
+
+.specifiedBar {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	height: calc(100% - 8px);
+	pointer-events: none;
+	border-right: 5px solid;
+	border-radius: 2.5px;
 }
 
 .avatar {

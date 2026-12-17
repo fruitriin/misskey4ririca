@@ -33,6 +33,7 @@ import { ClientServerService } from './web/ClientServerService.js';
 import { OpenApiServerService } from './api/openapi/OpenApiServerService.js';
 import { OAuth2ProviderService } from './oauth/OAuth2ProviderService.js';
 import { registerHttpAccessLog } from './http-access-log.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 const _dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -70,6 +71,7 @@ export class ServerService implements OnApplicationShutdown {
 		private globalEventService: GlobalEventService,
 		private loggerService: LoggerService,
 		private oauth2ProviderService: OAuth2ProviderService,
+		private customEmojiService: CustomEmojiService,
 	) {
 		this.logger = this.loggerService.getLogger('server', 'gray');
 	}
@@ -77,6 +79,7 @@ export class ServerService implements OnApplicationShutdown {
 	@bindThis
 	public async launch(): Promise<void> {
 		const fastify = Fastify({
+			maxParamLength: 256,
 			trustProxy: this.config.trustProxy,
 			logger: false,
 		});
@@ -183,10 +186,14 @@ export class ServerService implements OnApplicationShutdown {
 			const name = pathChunks.shift();
 			const host = pathChunks.pop();
 
-			const emoji = await this.emojisRepository.findOneBy({
-				// `@.` is the spec of ReactionService.decodeReaction
-				host: (host === undefined || host === '.') ? IsNull() : host,
-				name: name,
+			const byId = name?.startsWith('_') ? (await this.customEmojiService.getEmojisByIds([name.slice(1)])).get(name.slice(1)) : undefined;
+			const emoji = (byId != null && byId.host === ((host === undefined || host === '.') ? null : host) ? byId : null) ?? await this.emojisRepository.findOne({
+				where: {
+					// `@.` is the spec of ReactionService.decodeReaction
+					host: (host === undefined || host === '.') ? IsNull() : host,
+					name: name,
+				},
+				order: { id: 'DESC' },
 			});
 
 			reply.header('Content-Security-Policy', 'default-src \'none\'; style-src \'unsafe-inline\'');
@@ -253,43 +260,47 @@ export class ServerService implements OnApplicationShutdown {
 		fastify.register(this.clientServerService.createServer);
 
 		this.streamingApiServerService.attach(fastify.server);
+	}
 
-		const handleListenError = (err: unknown): void => {
-			switch ((err as NodeJS.ErrnoException).code) {
-				case 'EACCES':
-					this.logger.error(`You do not have permission to listen on ${this.config.socket ?? `port ${this.config.port}`}.`);
-					break;
-				case 'EADDRINUSE':
-					this.logger.error(`${this.config.socket ?? `Port ${this.config.port}`} is already in use by another process.`);
-					break;
-				default:
-					this.logger.error(err as Error);
-					break;
-			}
+	@bindThis
+	private handleListenError(err: unknown): void {
+		switch ((err as NodeJS.ErrnoException).code) {
+			case 'EACCES':
+				this.logger.error(`You do not have permission to listen on ${this.config.socket ?? `port ${this.config.port}`}.`);
+				break;
+			case 'EADDRINUSE':
+				this.logger.error(`${this.config.socket ?? `Port ${this.config.port}`} is already in use by another process.`);
+				break;
+			default:
+				this.logger.error(err as Error);
+				break;
+		}
 
-			if (cluster.isWorker) {
-				process.send!('listenFailed');
-			} else {
-				// disableClustering
-				process.exit(1);
-			}
-		};
+		if (cluster.isWorker) {
+			process.send!('listenFailed');
+		} else {
+			// disableClustering
+			process.exit(1);
+		}
+	}
 
+	@bindThis
+	public async ready(): Promise<void> {
 		try {
 			if (this.config.socket) {
 				if (fs.existsSync(this.config.socket)) {
 					fs.unlinkSync(this.config.socket);
 				}
-				await fastify.listen({ path: this.config.socket });
+				await this.#fastify.listen({ path: this.config.socket });
 				if (this.config.chmodSocket) {
 					fs.chmodSync(this.config.socket, this.config.chmodSocket);
 				}
 			} else {
-				await fastify.listen({ port: this.config.port, host: '0.0.0.0' });
+				await this.#fastify.listen({ port: this.config.port, host: '0.0.0.0' });
 			}
-			await fastify.ready();
+			await this.#fastify.ready();
 		} catch (err) {
-			handleListenError(err);
+			this.handleListenError(err);
 			return;
 		}
 	}

@@ -27,11 +27,14 @@ import type {
 	BlockingsRepository,
 	FollowingsRepository,
 	FollowRequestsRepository,
+	GalleryPostsRepository,
 	MiFollowing,
 	MiMeta,
+	MiNote,
 	MiUserNotePining,
 	MiUserProfile,
 	MutingsRepository,
+	NotesRepository,
 	RenoteMutingsRepository,
 	UserMemoRepository,
 	UserNotePiningsRepository,
@@ -48,10 +51,13 @@ import type { AnnouncementService } from '@/core/AnnouncementService.js';
 import type { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { AvatarDecorationService } from '@/core/AvatarDecorationService.js';
 import { ChatService } from '@/core/ChatService.js';
+import type { ExpressionDiscussionService } from '@/core/ExpressionDiscussionService.js';
+import { groupByPrefix } from '@/misc/partition.js';
 import type { OnModuleInit } from '@nestjs/common';
 import type { NoteEntityService } from './NoteEntityService.js';
 import type { PageEntityService } from './PageEntityService.js';
 import { toArray } from '@/misc/prelude/array.js';
+import type { GalleryPostEntityService } from './GalleryPostEntityService.js';
 
 const Ajv = _Ajv.default;
 const ajv = new Ajv();
@@ -88,6 +94,7 @@ export class UserEntityService implements OnModuleInit {
 	private apPersonService: ApPersonService;
 	private noteEntityService: NoteEntityService;
 	private pageEntityService: PageEntityService;
+	private galleryPostEntityService: GalleryPostEntityService;
 	private customEmojiService: CustomEmojiService;
 	private announcementService: AnnouncementService;
 	private roleService: RoleService;
@@ -95,6 +102,7 @@ export class UserEntityService implements OnModuleInit {
 	private idService: IdService;
 	private avatarDecorationService: AvatarDecorationService;
 	private chatService: ChatService;
+	private expressionDiscussionService: ExpressionDiscussionService;
 
 	constructor(
 		private moduleRef: ModuleRef,
@@ -132,8 +140,14 @@ export class UserEntityService implements OnModuleInit {
 		@Inject(DI.userNotePiningsRepository)
 		private userNotePiningsRepository: UserNotePiningsRepository,
 
+		@Inject(DI.notesRepository)
+		private notesRepository: NotesRepository,
+
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
+
+		@Inject(DI.galleryPostsRepository)
+		private galleryPostsRepository: GalleryPostsRepository,
 
 		@Inject(DI.userMemosRepository)
 		private userMemosRepository: UserMemoRepository,
@@ -144,6 +158,7 @@ export class UserEntityService implements OnModuleInit {
 		this.apPersonService = this.moduleRef.get('ApPersonService');
 		this.noteEntityService = this.moduleRef.get('NoteEntityService');
 		this.pageEntityService = this.moduleRef.get('PageEntityService');
+		this.galleryPostEntityService = this.moduleRef.get('GalleryPostEntityService');
 		this.customEmojiService = this.moduleRef.get('CustomEmojiService');
 		this.announcementService = this.moduleRef.get('AnnouncementService');
 		this.roleService = this.moduleRef.get('RoleService');
@@ -151,6 +166,7 @@ export class UserEntityService implements OnModuleInit {
 		this.idService = this.moduleRef.get('IdService');
 		this.avatarDecorationService = this.moduleRef.get('AvatarDecorationService');
 		this.chatService = this.moduleRef.get('ChatService');
+		this.expressionDiscussionService = this.moduleRef.get('ExpressionDiscussionService');
 	}
 
 	//#region Validators
@@ -402,6 +418,15 @@ export class UserEntityService implements OnModuleInit {
 		return `${this.config.url}/users/${userId}`;
 	}
 
+	@bindThis
+	private async findPinnedNotes(pins: MiUserNotePining[]): Promise<Map<MiNote['id'], MiNote>> {
+		const notes = new Map<MiNote['id'], MiNote>();
+		for (const ids of groupByPrefix(pins.map(pin => pin.noteId)).values()) {
+			for (const note of await this.notesRepository.findBy({ id: In(ids) })) notes.set(note.id, note);
+		}
+		return notes;
+	}
+
 	public async pack<S extends 'MeDetailed' | 'UserDetailedNotMe' | 'UserDetailed' | 'UserLite' = 'UserLite'>(
 		src: MiUser['id'] | MiUser,
 		me?: { id: MiUser['id']; } | null | undefined,
@@ -456,9 +481,17 @@ export class UserEntityService implements OnModuleInit {
 			} else {
 				pins = await this.userNotePiningsRepository.createQueryBuilder('pin')
 					.where('pin.userId = :userId', { userId: user.id })
-					.innerJoinAndSelect('pin.note', 'note')
 					.orderBy('pin.id', 'DESC')
 					.getMany();
+
+				if (pins.length > 0) {
+					const pinnedNotes = await this.findPinnedNotes(pins);
+
+					for (const pin of pins) {
+						pin.note = pinnedNotes.get(pin.noteId) ?? null;
+					}
+					pins = pins.filter(pin => pin.note != null);
+				}
 			}
 		}
 
@@ -475,10 +508,12 @@ export class UserEntityService implements OnModuleInit {
 		const isModerator = isMe && isDetailed ? this.roleService.isModerator(user) : undefined;
 		const isAdmin = isMe && isDetailed ? this.roleService.isAdministrator(user) : undefined;
 		const unreadAnnouncements = isMe && isDetailed ?
-			(await this.announcementService.getUnreadAnnouncements(user)).map((announcement) => ({
+			await Promise.all((await this.announcementService.getUnreadAnnouncements(user)).map(async (announcement) => ({
 				createdAt: this.idService.parse(announcement.id).date.toISOString(),
 				...announcement,
-			})) : null;
+				emojis: await this.customEmojiService.packEmojiIds(announcement.emojiIds),
+				emojiIds: announcement.emojiIds ?? undefined,
+			}))) : null;
 
 		const notificationsInfo = isMe && isDetailed ? await this.getNotificationsInfo(user.id) : null;
 
@@ -490,7 +525,7 @@ export class UserEntityService implements OnModuleInit {
 			host: user.host,
 			avatarUrl: (user.avatarId == null ? null : user.avatarUrl) ?? this.getIdenticonUrl(user),
 			avatarBlurhash: (user.avatarId == null ? null : user.avatarBlurhash),
-			avatarDecorations: user.avatarDecorations.length > 0 ? this.avatarDecorationService.getAll().then(decorations => user.avatarDecorations.filter(ud => decorations.some(d => d.id === ud.id)).map(ud => ({
+			avatarDecorations: user.avatarDecorations.length > 0 ? Promise.all([this.avatarDecorationService.getAll(), this.roleService.getUserPolicies(user.id)]).then(([decorations, policies]) => user.avatarDecorations.filter(ud => decorations.some(d => d.id === ud.id)).slice(0, policies.avatarDecorationLimit).map(ud => ({
 				id: ud.id,
 				angle: ud.angle || undefined,
 				flipH: ud.flipH || undefined,
@@ -511,7 +546,8 @@ export class UserEntityService implements OnModuleInit {
 				faviconUrl: instance.faviconUrl,
 				themeColor: instance.themeColor,
 			} : undefined) : undefined,
-			emojis: this.customEmojiService.populateEmojis(user.emojis, user.host),
+			emojis: this.customEmojiService.populateTextEmojis(user, user.host).then(x => x ?? {}),
+			emojiIds: user.emojiIds ?? undefined,
 			onlineStatus: this.getOnlineStatus(user),
 			// パフォーマンス上の理由で、明示的に設定しない場合はローカルユーザーのみ取得
 			badgeRoles: (this.meta.showRoleBadgesOfRemoteUsers || user.host == null) ? this.roleService.getUserBadgeRoles(user.id).then((rs) => rs
@@ -555,6 +591,8 @@ export class UserEntityService implements OnModuleInit {
 				}),
 				pinnedPageId: profile!.pinnedPageId,
 				pinnedPage: profile!.pinnedPageId ? this.pageEntityService.pack(profile!.pinnedPageId, me) : null,
+				pinnedGalleryPostId: profile!.pinnedGalleryPostId,
+				pinnedGalleryPost: profile!.pinnedGalleryPostId ? this.galleryPostsRepository.findOneBy({ id: profile!.pinnedGalleryPostId, userId: user.id }).then(post => post ? this.galleryPostEntityService.pack(post, me) : null) : null,
 				publicReactions: this.isLocalUser(user) ? profile!.publicReactions : false, // https://github.com/misskey-dev/misskey/issues/12964
 				followersVisibility: profile!.followersVisibility,
 				followingVisibility: profile!.followingVisibility,
@@ -606,6 +644,7 @@ export class UserEntityService implements OnModuleInit {
 				hasUnreadMentions: false, // 後方互換性のため
 				hasUnreadChatMessages: this.chatService.hasUnreadMessages(user.id),
 				hasUnreadAnnouncement: unreadAnnouncements!.length > 0,
+				hasUnreadExpressionPack: this.expressionDiscussionService.hasUnreadExpressionPack(user.id),
 				unreadAnnouncements,
 				hasUnreadAntenna: this.getHasUnreadAntenna(user.id),
 				hasUnreadChannel: false, // 後方互換性のため
@@ -699,8 +738,15 @@ export class UserEntityService implements OnModuleInit {
 					userRelations = await this.getRelations(meId, _userIds);
 					pinNotes = await this.userNotePiningsRepository.createQueryBuilder('pin')
 						.where('pin.userId IN (:...userIds)', { userIds: _userIds })
-						.innerJoinAndSelect('pin.note', 'note')
 						.getMany()
+						.then(async pins => {
+							if (pins.length === 0) return pins;
+							const pinnedNotes = await this.findPinnedNotes(pins);
+							for (const pin of pins) {
+								pin.note = pinnedNotes.get(pin.noteId) ?? null;
+							}
+							return pins.filter(pin => pin.note != null);
+						})
 						.then(pinsNotes => {
 							const map = new Map<MiUser['id'], MiUserNotePining[]>();
 							for (const note of pinsNotes) {

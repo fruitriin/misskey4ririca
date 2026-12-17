@@ -48,7 +48,7 @@ import * as Misskey from 'misskey-js';
 import { extractAvgColorFromBlurhash } from '@@/js/extract-avg-color-from-blurhash.js';
 import MkImgWithBlurhash from '../MkImgWithBlurhash.vue';
 import MkA from './MkA.vue';
-import { getStaticImageUrl } from '@/utility/media-proxy.js';
+import { getProxiedImageUrl, getStaticImageUrl } from '@/utility/media-proxy.js';
 import { acct, userPage } from '@@/js/user.js';
 import MkUserOnlineIndicator from '@/components/MkUserOnlineIndicator.vue';
 import { prefer } from '@/preferences.js';
@@ -61,34 +61,40 @@ type DecorationEditorDecoration = Omit<Misskey.entities.UserDetailed['avatarDeco
 
 const props = withDefaults(defineProps<{
 	user: Misskey.entities.User;
+	small?: boolean;
 	target?: string | null;
 	link?: boolean;
 	preview?: boolean;
 	indicator?: boolean;
 	decorations?: DecorationEditorDecoration[];
 	forceShowDecoration?: boolean;
+	forceHideDecoration?: boolean;
 }>(), {
 	target: null,
+	small: false,
 	link: false,
 	preview: false,
 	indicator: false,
 	decorations: undefined,
 	forceShowDecoration: false,
+	forceHideDecoration: false,
 });
 
 const emit = defineEmits<{
 	(ev: 'click', v: PointerEvent): void;
 }>();
 
-const showDecoration = props.forceShowDecoration || prefer.s.showAvatarDecorations;
+const showDecoration = (props.forceShowDecoration || prefer.s.showAvatarDecorations) && !props.forceHideDecoration;
 
 const bound = computed(() => props.link
 	? { to: userPage(props.user), target: props.target }
 	: {});
 
 const url = computed(() => {
-	if (prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.avatar) return getStaticImageUrl(props.user.avatarUrl);
-	return props.user.avatarUrl;
+	const baseUrl = props.small ? getProxiedImageUrl(props.user.avatarUrl, 'emoji') : props.user.avatarUrl;
+	return prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.avatar
+		? getStaticImageUrl(baseUrl)
+		: baseUrl;
 });
 
 function onClick(ev: PointerEvent): void {
@@ -210,6 +216,7 @@ watch(() => props.user.avatarBlurhash, () => {
 		height: 100%;
 		padding: 50%;
 		pointer-events: none;
+		line-height: 0;
 
 		> .earLeft,
 		> .earRight {
