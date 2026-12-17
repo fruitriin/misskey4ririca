@@ -92,7 +92,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<template #icon><i class="ti ti-message"></i></template>
 					<template #default>{{ i18n.ts.feedback }}</template>
 				</FormLink>
-				<button :class="$style.main" class="_button" @click="donateCherryPick">
+				<button v-if="!isStandaloneServing" :class="$style.main" class="_button" @click="donateCherryPick">
 					<span :class="$style.icon"><i class="ti ti-pig-money"></i></span>
 					<!-- <span :class="$style.text">{{ i18n.tsx.supportThisInstance({ name: instance.name ?? host }) }}</span> -->
 					<span :class="$style.text">{{ i18n.tsx.supportThisInstance({ name: i18n.ts._hata._common.cherryPickBaseSoftware }) }}</span>
@@ -148,6 +148,7 @@ import MkKeyValue from '@/components/MkKeyValue.vue';
 import MkLink from '@/components/MkLink.vue';
 import MkInfo from '@/components/MkInfo.vue';
 import { donateCherryPick } from '@/utility/donate-cherrypick.js';
+import { isStandaloneServing } from '@/utility/ririca-bridge.js';
 import { resolveFeedbackUrl } from '@/utility/feedback-url.js';
 
 const initStats = () => misskeyApi('stats', {});
