@@ -10,6 +10,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<SearchText>{{ i18n.ts._settings.notificationsBanner }}</SearchText>
 		</MkFeatureBanner>
 
+		<!-- ririca: standalone（MissRirica シェル）配信ではこの端末へのプッシュをシェルが
+		     管理するため、その設定への導線を最上部に置く（シェル専用 UI のため日本語直書き） -->
+		<MkButton v-if="isStandaloneServing" primary rounded @click="openRiricaNotificationSettings">
+			<i class="ti ti-bell-cog"></i> MissRirica の通知設定を開く（この端末のプッシュ）
+		</MkButton>
+
 		<FormSection first>
 			<template #label>{{ i18n.ts.notificationRecieveConfig }}</template>
 			<div class="_gaps_s">
@@ -80,6 +86,7 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkPushNotificationAllowButton from '@/components/MkPushNotificationAllowButton.vue';
 import MkFeatureBanner from '@/components/MkFeatureBanner.vue';
+import { isStandaloneServing, openRiricaNotificationSettings } from '@/utility/ririca-bridge.js';
 
 const $i = ensureSignin();
 
