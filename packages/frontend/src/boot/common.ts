@@ -31,6 +31,7 @@ import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { launchPlugins } from '@/plugin.js';
 import { popup } from '@/os.js';
+import { isStandaloneServing } from '@/utility/ririca-bridge.js';
 import { initTelemetry } from '@/telemetry.js';
 import { initViewportInset } from '@/utility/viewport-inset.js';
 
@@ -403,7 +404,8 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		pendingSidebarRepair = pendingSidebarRepair.then(repairExternalNotificationsSidebar).then(repairHatagoesSidebar);
 	}, { deep: true });
 
-	if (instance.swPublickey && ('PushManager' in window) && $i && $i.token && showPushNotificationDialog == null) {
+	// ririca: standalone（MissRirica シェル）配信ではプッシュ通知をシェルが扱い、ブラウザの購読はできないので案内を出さない
+	if (!isStandaloneServing && instance.swPublickey && ('PushManager' in window) && $i && $i.token && showPushNotificationDialog == null) {
 		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkPushNotification.vue')), {}, {
 			closed: () => dispose(),
 		});

@@ -42,7 +42,7 @@
 								</div>
 							</div>
 							<p style="margin:0;font-size:.92rem;line-height:1.75;text-align:center;text-wrap:pretty;overflow-wrap:anywhere">{{ descriptionText }}</p>
-							<p v-if="registrationNotice" id="peek-registration-notice" class="peek-registration-notice" role="status"><span>{{ registrationNotice }}</span></p>
+							<p v-if="registrationNotice && !isStandaloneServing" id="peek-registration-notice" class="peek-registration-notice" role="status"><span>{{ registrationNotice }}</span></p>
 							<div v-if="statsEnabled" class="peek-stats">
 								<div class="peek-stat">
 									<span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;letter-spacing:.04em;color:var(--hk-muted)"><i class="ti ti-activity" style="font-size:15px"></i>{{ v.L.active }}</span>
@@ -57,7 +57,7 @@
 							</div>
 							<div style="display:flex;gap:6px">
 								<button type="button" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 12px;border:0;border-radius:999px;background:var(--hk-accentFill);color:var(--hk-onAccent);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-0" data-auth-action="login" @click="v.openDLogin"><i class="ti ti-login-2" style="font-size:18px"></i>{{ v.L.login }}</button>
-								<button type="button" :disabled="instance.registrationClosed" :title="registrationNotice || undefined" :aria-describedby="registrationNotice ? 'peek-registration-notice' : undefined" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 12px;border:0;border-radius:999px;background:var(--hk-tabActiveBg);box-shadow:0 0 0 1px var(--hk-divider) inset;color:var(--hk-fgStrong);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-1" data-auth-action="signup" @click="v.openDJoin"><i class="ti ti-user-plus" style="font-size:18px"></i>{{ v.L.join }}</button>
+								<button v-if="!isStandaloneServing" type="button" :disabled="instance.registrationClosed" :title="registrationNotice || undefined" :aria-describedby="registrationNotice ? 'peek-registration-notice' : undefined" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 12px;border:0;border-radius:999px;background:var(--hk-tabActiveBg);box-shadow:0 0 0 1px var(--hk-divider) inset;color:var(--hk-fgStrong);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-1" data-auth-action="signup" @click="v.openDJoin"><i class="ti ti-user-plus" style="font-size:18px"></i>{{ v.L.join }}</button>
 							</div>
 						</aside>
 					</template>
@@ -173,11 +173,11 @@
 						<div style="display:flex;flex-direction:column;gap:8px;padding-bottom:10px">
 							<div v-if="statsEnabled" class="peek-stats"><div class="peek-stat"><span style="display:flex;align-items:center;gap:5px;font-size:.72rem;font-weight:700;color:var(--hk-muted)"><i class="ti ti-activity" style="font-size:14px"></i>{{ v.L.active }}</span><strong style="font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.activeAvg }}<small style="margin-left:2px;font-size:.7rem;font-weight:400">{{ v.L.unit }}</small></strong></div><div class="peek-stat"><span style="display:flex;align-items:center;gap:5px;font-size:.72rem;font-weight:700;color:var(--hk-muted)"><i class="ti ti-users" style="font-size:14px"></i>{{ v.L.members }}</span><strong style="font-size:1.25rem;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--hk-fgStrong)">{{ v.members }}<small style="margin-left:2px;font-size:.7rem;font-weight:400">{{ v.L.unit }}</small></strong></div></div>
 						</div>
-						<p v-if="registrationNotice" id="peek-registration-notice" class="peek-registration-notice" role="status"><span>{{ registrationNotice }}</span></p>
+						<p v-if="registrationNotice && !isStandaloneServing" id="peek-registration-notice" class="peek-registration-notice" role="status"><span>{{ registrationNotice }}</span></p>
 					</WelcomeMenuBody>
 					<div style="display:flex;gap:6px">
 						<button type="button" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:0;border-radius:999px;background:var(--hk-accentFill);color:var(--hk-onAccent);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-28" data-auth-action="login" @click="v.openMLogin"><i class="ti ti-login-2" style="font-size:18px"></i>{{ v.L.login }}</button>
-						<button type="button" :disabled="instance.registrationClosed" :title="registrationNotice || undefined" :aria-describedby="registrationNotice && sheetOpen ? 'peek-registration-notice' : undefined" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:0;border-radius:999px;background:var(--hk-tabActiveBg);box-shadow:0 0 0 1px var(--hk-divider) inset;color:var(--hk-fgStrong);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-29" data-auth-action="signup" @click="v.openMJoin"><i class="ti ti-user-plus" style="font-size:18px"></i>{{ v.L.join }}</button>
+						<button v-if="!isStandaloneServing" type="button" :disabled="instance.registrationClosed" :title="registrationNotice || undefined" :aria-describedby="registrationNotice && sheetOpen ? 'peek-registration-notice' : undefined" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;border:0;border-radius:999px;background:var(--hk-tabActiveBg);box-shadow:0 0 0 1px var(--hk-divider) inset;color:var(--hk-fgStrong);font:inherit;font-weight:700;cursor:pointer;transition:transform 120ms ease" class="peek-state-29" data-auth-action="signup" @click="v.openMJoin"><i class="ti ti-user-plus" style="font-size:18px"></i>{{ v.L.join }}</button>
 					</div>
 				</template>
 				<template #apps>
@@ -222,6 +222,7 @@ import { publicAssetUrl } from '@/utility/welcome-public-notes.js';
 import { sanitizeServerDescription } from '@/utility/sanitize-server-description.js';
 import { registrationDocument } from '@/utility/registration-consent.js';
 import { useScopedPopupTheme } from '@/utility/scoped-popup-theme.js';
+import { isStandaloneServing, openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 // 旗鯖fork(2026-11-19): HataGoes は Hatask に統合したので、紹介するアプリは3つ
 type AppId = 'hatask' | 'hatady' | 'hatafeed';
@@ -301,6 +302,8 @@ function restoreAuthFocus(trigger: Element | null, action: 'login' | 'signup') {
 }
 
 function signin() {
+	// ririca: standalone（MissRirica シェル）配信ではログインをシェルの Riricaメニューに任せる
+	if (openRiricaLauncher()) return;
 	if (dialogOpen.value) return;
 	const trigger = window.document.activeElement;
 	dialogOpen.value = true; popup.value = null;
@@ -308,7 +311,8 @@ function signin() {
 }
 
 function signup() {
-	if (instance.registrationClosed || dialogOpen.value) return;
+	// ririca: standalone 配信ではアカウント作成の導線を出さない（ストア規約対応）
+	if (isStandaloneServing || instance.registrationClosed || dialogOpen.value) return;
 	const trigger = window.document.activeElement;
 	dialogOpen.value = true; popup.value = null;
 	const { dispose } = authPopup(XSignupBranchDialog, { autoSet: true }, { closed: () => { dialogOpen.value = false; dispose(); restoreAuthFocus(trigger, 'signup'); } });
