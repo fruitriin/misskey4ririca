@@ -20,6 +20,8 @@ import { mainRouter } from '@/router.js';
 import { genEmbedCode } from '@/utility/get-embed-code.js';
 import { prefer } from '@/preferences.js';
 import { getPluginHandlers } from '@/plugin.js';
+import { instance } from '@/instance.js';
+import { refreshCurrentAccount } from '@/accounts.js';
 
 export function getUserMenu(user: Misskey.entities.UserDetailed, router: Router = mainRouter) {
 	const meId = $i ? $i.id : null;
@@ -265,6 +267,8 @@ export function getUserMenu(user: Misskey.entities.UserDetailed, router: Router 
 								userId: user.id,
 							}).then(() => {
 								list.userIds?.push(user.id);
+								// 保存されているキャッシュにも反映されるよう、破棄して次回取得し直す
+								userListsCache.delete();
 							});
 						} else {
 							os.apiWithDialog('users/lists/pull', {
@@ -272,6 +276,7 @@ export function getUserMenu(user: Misskey.entities.UserDetailed, router: Router 
 								userId: user.id,
 							}).then(() => {
 								list.userIds?.splice(list.userIds.indexOf(user.id), 1);
+								userListsCache.delete();
 							});
 						}
 					}));
@@ -357,6 +362,39 @@ export function getUserMenu(user: Misskey.entities.UserDetailed, router: Router 
 
 		// フォローしたとしても user.isFollowing はリアルタイム更新されないので不便なため
 		//if (user.isFollowing) {
+
+		if ($i?.policies.canSendPoints) {
+			const me = $i;
+			const pointName = instance.pointName ?? i18n.ts.point;
+			menuItems.push({
+				icon: 'ti ti-coin',
+				text: i18n.tsx.sendPoints({ pointName }),
+				action: async () => {
+					const { canceled, result } = await os.inputNumber({
+						title: i18n.tsx.sendPointsTo({ name: user.name ?? user.username, pointName: pointName }),
+					});
+					if (canceled || !result) return;
+					const points = result;
+					if (points <= 0) {
+						await os.alert({ type: 'error', text: String(i18n.ts.pointsMustBePositive) });
+						return;
+					}
+					if (me.points != null && points > me.points) {
+						await os.alert({ type: 'error', text: String(i18n.tsx.notEnoughPoints({ pointName })) });
+						return;
+					}
+					os.confirm({
+						type: 'warning',
+						text: i18n.tsx.sendPointsConfirm({ name: user.name ?? user.username, pointName, points }),
+					}).then(async ({ canceled }) => {
+						if (canceled) return;
+						await misskeyApi('point/send', { userId: user.id, points });
+						await refreshCurrentAccount();
+					});
+				},
+			});
+		}
+
 		const withRepliesRef = ref(user.withReplies ?? false);
 
 		menuItems.push({

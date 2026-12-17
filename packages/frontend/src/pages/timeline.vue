@@ -9,13 +9,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkTip v-if="isBasicTimeline(src)" :k="`tl.${src}`" style="margin-bottom: var(--MI-margin);">
 			{{ i18n.ts._timelineDescription[src] }}
 		</MkTip>
-		<MkPostForm v-if="prefer.r.showFixedPostForm.value" :class="$style.postForm" class="_panel" fixed style="margin-bottom: var(--MI-margin);"/>
+		<MkPostForm v-if="prefer.r.showFixedPostForm.value || (src.startsWith('channel:') && prefer.r.showFixedPostFormInChannel)" :class="$style.postForm" class="_panel" fixed style="margin-bottom: var(--MI-margin);" :channel="src.startsWith('channel:') ? currentChannel : undefined"/>
 		<MkStreamingNotesTimeline
 			ref="tlComponent"
 			:key="src + withRenotes + withReplies + onlyFiles + withSensitive"
 			:class="$style.tl"
-			:src="(src.split(':')[0] as (BasicTimelineType | 'list'))"
-			:list="src.split(':')[1]"
+			:src="(src.split(':')[0] as (BasicTimelineType | 'list' | 'channel' | 'antenna' | 'hashtag'))"
+			:list="src.startsWith('list:') ? srcId : undefined"
+			:channel="src.startsWith('channel:') ? srcId : undefined"
+			:antenna="src.startsWith('antenna:') ? srcId : undefined"
+			:hashtag="src.startsWith('hashtag:') ? srcId : undefined"
 			:withRenotes="withRenotes"
 			:withReplies="withReplies"
 			:withSensitive="withSensitive"
@@ -27,11 +30,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { computed, watch, provide, useTemplateRef, ref, onMounted, onActivated } from 'vue';
+import { computed, watch, provide, useTemplateRef, ref, shallowRef, onMounted, onActivated, onUnmounted } from 'vue';
+import * as Misskey from 'misskey-js';
 import type { Tab } from '@/components/global/MkPageHeader.tabs.vue';
 import type { MenuItem } from '@/types/menu.js';
 import type { BasicTimelineType } from '@/timelines.js';
 import type { PageHeaderItem } from '@/types/page-header.js';
+import type { TimelineHeaderItem } from '@/timeline-header.js';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
 import MkPostForm from '@/components/MkPostForm.vue';
 import * as os from '@/os.js';
@@ -40,21 +45,55 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { definePage } from '@/page.js';
 import { antennasCache, userListsCache, favoritedChannelsCache } from '@/cache.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { deepMerge } from '@/utility/merge.js';
 import { miLocalStorage } from '@/local-storage.js';
 import { availableBasicTimelines, hasWithReplies, isAvailableBasicTimeline, isBasicTimeline, basicTimelineIconClass } from '@/timelines.js';
 import { prefer } from '@/preferences.js';
+import { getTimelineHeaderItemDef } from '@/timeline-header.js';
+import { isLocalTimelineAvailable, isGlobalTimelineAvailable } from '@/scripts/get-timeline-available.js';
 
 const tlComponent = useTemplateRef('tlComponent');
 
-type TimelinePageSrc = BasicTimelineType | `list:${string}`;
+type TimelinePageSrc = BasicTimelineType | `list:${string}` | `channel:${string}` | `antenna:${string}` | `hashtag:${string}`;
 
 const srcWhenNotSignin = ref<'local' | 'global'>(isAvailableBasicTimeline('local') ? 'local' : 'global');
 const src = computed<TimelinePageSrc>({
 	get: () => ($i ? store.r.tl.value.src : srcWhenNotSignin.value),
 	set: (x) => saveSrc(x),
 });
+const srcId = computed<string | undefined>(() => src.value.includes(':') ? src.value.split(':')[1] : undefined);
+
+const currentChannel = shallowRef<Misskey.entities.Channel | undefined>(undefined);
+const timelineHashtagContext = ref<string | null>(null);
+
+watch(src, async (newSrc) => {
+	if (newSrc.startsWith('channel:')) {
+		const channelId = newSrc.split(':')[1];
+		currentChannel.value = undefined;
+		const channel = await misskeyApi('channels/show', { channelId });
+		if (src.value === newSrc) {
+			currentChannel.value = channel;
+		}
+	} else {
+		currentChannel.value = undefined;
+	}
+}, { immediate: true });
+
+watch(src, (newSrc) => {
+	if (newSrc.startsWith('hashtag:')) {
+		const tag = newSrc.substring('hashtag:'.length);
+		timelineHashtagContext.value = tag;
+		store.set('postFormHashtags', tag);
+		store.set('postFormWithHashtags', true);
+	} else if (timelineHashtagContext.value != null && store.s.postFormHashtags === timelineHashtagContext.value) {
+		store.set('postFormHashtags', '');
+		store.set('postFormWithHashtags', false);
+		timelineHashtagContext.value = null;
+	}
+}, { immediate: true });
+
 const withRenotes = computed<boolean>({
 	get: () => store.r.tl.value.filter.withRenotes,
 	set: (x) => saveTlFilter('withRenotes', x),
@@ -78,6 +117,7 @@ const withReplies = computed<boolean>({
 	},
 	set: (x) => saveTlFilter('withReplies', x),
 });
+
 const onlyFiles = computed<boolean>({
 	get: () => {
 		if (['local', 'social'].includes(src.value) && localSocialTLFilterSwitchStore.value === 'withReplies') {
@@ -203,6 +243,12 @@ onMounted(() => {
 onActivated(() => {
 	switchTlIfNeeded();
 });
+onUnmounted(() => {
+	if (timelineHashtagContext.value != null && store.s.postFormHashtags === timelineHashtagContext.value) {
+		store.set('postFormHashtags', '');
+		store.set('postFormWithHashtags', false);
+	}
+});
 
 const headerActions = computed<PageHeaderItem[]>(() => {
 	const items: PageHeaderItem[] = [{
@@ -264,32 +310,36 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 	return items;
 });
 
-const headerTabs = computed(() => [...(prefer.r.pinnedUserLists.value.map(l => ({
-	key: 'list:' + l.id,
-	title: l.name,
-	icon: 'ti ti-star',
-	iconOnly: true,
-}))), ...availableBasicTimelines().map(tl => ({
-	key: tl,
-	title: i18n.ts._timelines[tl],
-	icon: basicTimelineIconClass(tl),
-	iconOnly: true,
-})), {
-	icon: 'ti ti-list',
-	title: i18n.ts.lists,
-	iconOnly: true,
-	onClick: chooseList,
-}, {
-	icon: 'ti ti-antenna',
-	title: i18n.ts.antennas,
-	iconOnly: true,
-	onClick: chooseAntenna,
-}, {
-	icon: 'ti ti-device-tv',
-	title: i18n.ts.channel,
-	iconOnly: true,
-	onClick: chooseChannel,
-}] as Tab[]);
+const headerTabs = computed(() => store.r.timelineHeader.value.map((tab: TimelineHeaderItem) => {
+	if ((tab === 'local' || tab === 'social') && !isLocalTimelineAvailable) {
+		return {};
+	} else if (tab === 'global' && !isGlobalTimelineAvailable) {
+		return {};
+	}
+
+	const tabDef = getTimelineHeaderItemDef(tab);
+	if (!tabDef) {
+		return {};
+	}
+
+	return {
+		...(!['channels', 'antennas', 'lists'].includes(tab) ? {
+			key: tab,
+		} : {}),
+		title: tabDef.title,
+		icon: tabDef.icon,
+		iconOnly: tabDef.iconOnly,
+		...(tab === 'lists' ? {
+			onClick: (ev: PointerEvent) => chooseList(ev),
+		} : {}),
+		...(tab === 'antennas' ? {
+			onClick: (ev: PointerEvent) => chooseAntenna(ev),
+		} : {}),
+		...(tab === 'channels' ? {
+			onClick: (ev: PointerEvent) => chooseChannel(ev),
+		} : {}),
+	};
+}) as Tab[]);
 
 const headerTabsWhenNotLogin = computed(() => [...availableBasicTimelines().map(tl => ({
 	key: tl,
@@ -300,7 +350,7 @@ const headerTabsWhenNotLogin = computed(() => [...availableBasicTimelines().map(
 
 definePage(() => ({
 	title: i18n.ts.timeline,
-	icon: isBasicTimeline(src.value) ? basicTimelineIconClass(src.value) : 'ti ti-home',
+	icon: src.value.startsWith('hashtag:') ? 'ti ti-hash' : isBasicTimeline(src.value) ? basicTimelineIconClass(src.value) : 'ti ti-home',
 }));
 </script>
 

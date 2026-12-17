@@ -11,9 +11,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 		$style.root,
 		(video.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive,
 	]"
+	@mousedown="onPointerDown"
+	@touchstart="onPointerDown"
+	@mouseup="onPointerUp"
+	@mouseleave="onPointerUp"
+	@touchend="onPointerUp"
+	@touchcancel="onPointerUp"
 	@contextmenu.stop="onContextmenu"
 >
-	<button v-if="hide" :class="$style.hidden" @click="reveal">
+	<button v-if="isActuallyHidden" :class="$style.hidden" @click="reveal">
 		<div :class="$style.hiddenTextWrapper">
 			<b v-if="video.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ i18n.ts.sensitive }}{{ prefer.s.dataSaver.media ? ` (${i18n.ts.video}${video.size ? ' ' + bytes(video.size) : ''})` : '' }}</b>
 			<b v-else style="display: block;"><i class="ti ti-movie"></i> {{ prefer.s.dataSaver.media && video.size ? bytes(video.size) : i18n.ts.video }}</b>
@@ -48,7 +54,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import type { MediaComponentExposes } from '@/types/media-component.js';
 import bytes from '@/filters/bytes.js';
@@ -68,13 +74,30 @@ const emit = defineEmits<{
 
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss
 const hide = ref(shouldHideFileByDefault(props.video));
+const isRevealingByTap = ref(false);
+const isActuallyHidden = computed(() => hide.value && !isRevealingByTap.value);
 
 async function reveal() {
+	if (prefer.s.revealSensitiveMediaByTapHold) {
+		return;
+	}
+
 	if (!(await canRevealFile(props.video))) {
 		return;
 	}
 
 	hide.value = false;
+}
+
+function onPointerDown() {
+	if (!prefer.s.revealSensitiveMediaByTapHold) return;
+	if (!hide.value) return;
+	isRevealingByTap.value = true;
+}
+
+function onPointerUp() {
+	if (!prefer.s.revealSensitiveMediaByTapHold) return;
+	isRevealingByTap.value = false;
 }
 
 function showMenu(ev: PointerEvent) {

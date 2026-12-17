@@ -8,6 +8,7 @@ import { id } from './util/id.js';
 import { MiDriveFile } from './DriveFile.js';
 
 @Entity('user')
+@Index('IDX_user_local_id', ['id'], { where: '"host" IS NULL' })
 @Index(['usernameLower', 'host'], { unique: true })
 export class MiUser {
 	@PrimaryColumn(id())
@@ -153,7 +154,7 @@ export class MiUser {
 		offsetY?: number;
 	}[];
 
-	@Index()
+	@Index('IDX_USER_TAGS', { type: 'gin' })
 	@Column('varchar', {
 		length: 128, array: true, default: '{}',
 	})
@@ -163,6 +164,12 @@ export class MiUser {
 		default: 0,
 	})
 	public score: number;
+
+	@Column('integer', {
+		default: 0,
+		comment: 'The accumulated points from login bonus and other sources.',
+	})
+	public points: number;
 
 	@Column('boolean', {
 		default: false,
@@ -278,7 +285,6 @@ export class MiUser {
 	})
 	public followersUri: string | null;
 
-	@Index({ unique: true })
 	@Column('char', {
 		length: 16, nullable: true, unique: true,
 		comment: 'The native access token of the User. It will be null if the origin of the user is local.',

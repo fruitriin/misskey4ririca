@@ -16,6 +16,7 @@ import type { GlobalEvents, StreamEventEmitter } from '@/core/GlobalEventService
 import { MiFollowing, MiUserProfile } from '@/models/_.js';
 import type { MiMeta } from '@/models/_.js';
 import { CacheService } from '@/core/CacheService.js';
+import { shouldHideMutedUserReactionEvent } from '@/misc/hide-muted-user-reactions.js';
 import { bindThis } from '@/decorators.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import type { MiAccessToken } from '@/models/AccessToken.js';
@@ -29,6 +30,7 @@ import { UserListChannel } from '@/server/api/stream/channels/user-list.js';
 import { ClipChannel } from '@/server/api/stream/channels/clip.js';
 import { HashtagChannel } from '@/server/api/stream/channels/hashtag.js';
 import { RoleTimelineChannel } from '@/server/api/stream/channels/role-timeline.js';
+import { MediaTimelineChannel } from '@/server/api/stream/channels/media-timeline.js';
 import { AntennaChannel } from '@/server/api/stream/channels/antenna.js';
 import { ChannelChannel } from '@/server/api/stream/channels/channel.js';
 import { DriveChannel } from '@/server/api/stream/channels/drive.js';
@@ -37,6 +39,8 @@ import { QueueStatsChannel } from '@/server/api/stream/channels/queue-stats.js';
 import { AdminChannel } from '@/server/api/stream/channels/admin.js';
 import { ChatUserChannel } from '@/server/api/stream/channels/chat-user.js';
 import { ChatRoomChannel } from '@/server/api/stream/channels/chat-room.js';
+import { CallsRoomChannel } from '@/server/api/stream/channels/calls-room.js';
+import { CallsRoomsChannel } from '@/server/api/stream/channels/calls-rooms.js';
 import { ReversiChannel } from '@/server/api/stream/channels/reversi.js';
 import { ReversiGameChannel } from '@/server/api/stream/channels/reversi-game.js';
 import type { ChannelRequest } from './channel.js';
@@ -247,6 +251,14 @@ export default class Connection {
 		// TODO: ugcVisibilityForVisitor が local の場合の扱いを NoteEntityService.shouldHideNote と揃える
 		if (this.user == null && this.meta.ugcVisibilityForVisitor === 'none') return;
 
+		// ミュートした本人にだけ、その人のリアクション増減を流さない。自分のリアクションは残す。
+		if (shouldHideMutedUserReactionEvent({
+			type: data.type,
+			reactorUserId: data.type === 'reacted' || data.type === 'unreacted' ? data.body.body?.userId : null,
+			viewerUserId: this.user?.id,
+			mutedUserIds: this.userIdsWhoMeMuting,
+		})) return;
+
 		this.sendMessageToWs('noteUpdated', {
 			id: data.body.id,
 			type: data.type,
@@ -362,6 +374,7 @@ export default class Connection {
 			case 'localTimeline': return LocalTimelineChannel;
 			case 'hybridTimeline': return HybridTimelineChannel;
 			case 'globalTimeline': return GlobalTimelineChannel;
+			case 'mediaTimeline': return MediaTimelineChannel;
 			case 'userList': return UserListChannel;
 			case 'clip': return ClipChannel;
 			case 'hashtag': return HashtagChannel;
@@ -374,6 +387,8 @@ export default class Connection {
 			case 'admin': return AdminChannel;
 			case 'chatUser': return ChatUserChannel;
 			case 'chatRoom': return ChatRoomChannel;
+			case 'callsRoom': return CallsRoomChannel;
+			case 'callsRooms': return CallsRoomsChannel;
 			case 'reversi': return ReversiChannel;
 			case 'reversiGame': return ReversiGameChannel;
 

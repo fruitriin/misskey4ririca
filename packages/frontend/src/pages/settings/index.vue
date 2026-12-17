@@ -131,10 +131,20 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/settings/sounds',
 		active: currentPage.value?.route.name === 'sounds',
 	}, {
+		icon: 'ti ti-phone',
+		text: i18n.ts._calls.settings,
+		to: '/settings/calls',
+		active: currentPage.value?.route.name === 'calls',
+	}, {
 		icon: 'ti ti-plug',
 		text: i18n.ts.plugins,
 		to: '/settings/plugin',
 		active: currentPage.value?.route.name === 'plugin',
+	}, {
+		icon: 'ti ti-columns',
+		text: i18n.ts._timelineHeader.timelineHeader,
+		to: '/settings/timelineHeader',
+		active: currentPage.value?.route.name === 'timelineHeader',
 	}],
 }, {
 	items: [{
@@ -260,11 +270,21 @@ definePage(() => INFO.value);
 				width: 34%;
 				padding-right: 32px;
 				box-sizing: border-box;
+				background: var(--MI-realtimeSkySidebarBg, var(--MI_THEME-navBg));
+				-webkit-backdrop-filter: var(--MI-blur, blur(14px));
+				backdrop-filter: var(--MI-blur, blur(14px));
+				border-radius: 12px 0 0 12px;
+				padding: 16px;
 			}
 
 			> .main {
 				flex: 1;
 				min-width: 0;
+				background: var(--MI-realtimeSkyPanelBg, var(--MI_THEME-panel));
+				-webkit-backdrop-filter: var(--MI-blur, blur(14px));
+				backdrop-filter: var(--MI-blur, blur(14px));
+				border-radius: 0 12px 12px 0;
+				padding: 16px;
 			}
 		}
 	}

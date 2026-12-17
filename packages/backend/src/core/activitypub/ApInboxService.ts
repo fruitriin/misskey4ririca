@@ -19,6 +19,8 @@ import { acquireApObjectLock } from '@/misc/distributed-lock.js';
 import { concat, toArray, toSingle, unique } from '@/misc/prelude/array.js';
 import type Logger from '@/logger.js';
 import { IdService } from '@/core/IdService.js';
+import { InboxRuleService } from '@/core/InboxRuleService.js';
+import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { StatusError } from '@/misc/status-error.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
@@ -70,6 +72,8 @@ export class ApInboxService {
 		private noteEntityService: NoteEntityService,
 		private utilityService: UtilityService,
 		private idService: IdService,
+		private inboxRuleService: InboxRuleService,
+		private moderationLogService: ModerationLogService,
 		private abuseReportService: AbuseReportService,
 		private userFollowingService: UserFollowingService,
 		private apAudienceService: ApAudienceService,
@@ -80,19 +84,19 @@ export class ApInboxService {
 		private noteCreateService: NoteCreateService,
 		private noteDeleteService: NoteDeleteService,
 		private apResolverService: ApResolverService,
-		private apDbResolverService: ApDbResolverService,
-		private apLoggerService: ApLoggerService,
 		private apNoteService: ApNoteService,
 		private apPersonService: ApPersonService,
 		private apQuestionService: ApQuestionService,
 		private queueService: QueueService,
 		private globalEventService: GlobalEventService,
+		private apLoggerService: ApLoggerService,
+		private apDbResolverService: ApDbResolverService,
 	) {
 		this.logger = this.apLoggerService.logger;
 	}
 
 	@bindThis
-	public async performActivity(actor: MiRemoteUser, activity: IObject, resolver?: Resolver): Promise<string | void> {
+	public async performActivity(actor: MiRemoteUser, activity: IObject, resolver?: Resolver, receipt?: { id: string; timestamp: number }): Promise<string | void> {
 		let result = undefined as string | void;
 		if (isCollectionOrOrderedCollection(activity)) {
 			const results = [] as [string, string | void][];
@@ -104,14 +108,14 @@ export class ApInboxService {
 				throw new Error(`skipping activity: collection would surpass recursion limit: ${this.utilityService.extractDbHost(actor.uri)}`);
 			}
 
-			for (const item of items) {
+			for (const [index, item] of items.entries()) {
 				const act = await resolver.resolve(item);
 				if (act.id == null || this.utilityService.extractDbHost(act.id) !== this.utilityService.extractDbHost(actor.uri)) {
 					this.logger.debug('skipping activity: activity id is null or mismatching');
 					continue;
 				}
 				try {
-					results.push([getApId(item), await this.performOneActivity(actor, act, resolver)]);
+					results.push([getApId(item), await this.performOneActivity(actor, act, resolver, receipt ? { ...receipt, id: `${receipt.id}:${index}` } : undefined)]);
 				} catch (err) {
 					if (err instanceof Error || typeof err === 'string') {
 						this.logger.error(err);
@@ -126,7 +130,7 @@ export class ApInboxService {
 				result = results.map(([id, reason]) => `${id}: ${reason}`).join('\n');
 			}
 		} else {
-			result = await this.performOneActivity(actor, activity, resolver);
+			result = await this.performOneActivity(actor, activity, resolver, receipt);
 		}
 
 		// ついでにリモートユーザーの情報が古かったら更新しておく
@@ -149,11 +153,31 @@ export class ApInboxService {
 	}
 
 	@bindThis
-	public async performOneActivity(actor: MiRemoteUser, activity: IObject, resolver?: Resolver): Promise<string | void> {
+	public async performOneActivity(actor: MiRemoteUser, activity: IObject, resolver?: Resolver, receipt?: { id: string; timestamp: number }): Promise<string | void> {
 		if (actor.isSuspended) return;
 
+		const followRequestCounts = isFollow(activity) ? await this.inboxRuleService.recordFollowRequest(actor, receipt?.id, receipt?.timestamp) : undefined;
+		const rules = await this.inboxRuleService.getRules();
+		// Share the resolved object between condition evaluation and import.
+		let resolvedObject: Promise<IObject> | undefined;
+		const resolveObject = (object: string | IObject) => resolvedObject ??= (async () => {
+			// eslint-disable-next-line no-param-reassign
+			resolver ??= await this.apResolverService.createResolver();
+			return await resolver.resolve(object);
+		})();
+		for (const rule of rules) {
+			const result = await this.inboxRuleService.evalCond(activity, actor, rule.condFormula, followRequestCounts, resolveObject);
+			if (result && rule.action.type === 'reject') {
+				await this.moderationLogService.log(actor, 'inboxRejected', {
+					activity,
+					rule: rule,
+				});
+				return 'skip: rejected by rule' + rule.id;
+			}
+		}
+
 		if (isCreate(activity)) {
-			return await this.create(actor, activity, resolver);
+			return await this.create(actor, resolvedObject ? { ...activity, object: await resolvedObject } : activity, resolver);
 		} else if (isDelete(activity)) {
 			return await this.delete(actor, activity);
 		} else if (isUpdate(activity)) {
@@ -323,19 +347,17 @@ export class ApInboxService {
 		if (!this.utilityService.isFederationAllowedUri(uri)) return;
 
 		const activityUri = getApId(activity);
-		const unlock = await acquireApObjectLock(this.redisClient, activityUri);
+		// リレーでは対象ノートのロック内で既存判定も行う。同じ URI のロックを二重に取らない。
+		const unlock = fromRelay && activityUri === uri ? null : await acquireApObjectLock(this.redisClient, activityUri);
 
 		try {
-			// 既に同じURIを持つものが登録されていないかチェック
-			const exist = await this.apNoteService.fetchNote(uri);
-			if (exist) {
-				return;
-			}
+			if (!fromRelay && await this.apDbResolverService.hasNoteFromApId(uri)) return;
 
 			// Announce対象をresolve
 			let renote;
 			try {
-				renote = await this.apNoteService.resolveNote(target, { resolver });
+				renote = await this.apNoteService.resolveNote(target, { resolver, skipExisting: fromRelay });
+				if (fromRelay && renote == null) return;
 				if (renote == null) return 'announce target is null';
 			} catch (err) {
 				// 対象が4xxならスキップ
@@ -381,7 +403,7 @@ export class ApInboxService {
 				uri,
 			});
 		} finally {
-			unlock();
+			unlock?.();
 		}
 	}
 
@@ -465,8 +487,7 @@ export class ApInboxService {
 		const unlock = await acquireApObjectLock(this.redisClient, uri);
 
 		try {
-			const exist = await this.apNoteService.fetchNote(note);
-			if (exist) return 'skip: note exists';
+			if (await this.apDbResolverService.hasNoteFromApId(note)) return 'skip: note exists';
 
 			await this.apNoteService.createNote(note, actor, resolver, silent);
 			return 'ok';
@@ -791,11 +812,13 @@ export class ApInboxService {
 
 	@bindThis
 	private async update(actor: MiRemoteUser, activity: IUpdate, resolver?: Resolver): Promise<string> {
+		const uri = getApId(activity);
+
 		if (actor.uri !== getApId(activity.actor)) {
 			return 'skip: invalid actor';
 		}
 
-		this.logger.debug('Update');
+		this.logger.debug(`Update: ${uri}`);
 
 		// eslint-disable-next-line no-param-reassign
 		resolver ??= await this.apResolverService.createResolver();
@@ -811,8 +834,45 @@ export class ApInboxService {
 		} else if (getApType(object) === 'Question') {
 			await this.apQuestionService.updateQuestion(object, actor, resolver).catch(err => console.error(err));
 			return 'ok: Question updated';
+		} else if (getApType(object) === 'Note') {
+			await this.updateNote(resolver, actor, object, false, activity);
+			return 'ok: Note updated';
 		} else {
 			return `skip: Unknown type: ${getApType(object)}`;
+		}
+	}
+
+	@bindThis
+	private async updateNote(resolver: Resolver, actor: MiRemoteUser, note: IObject, silent = false, activity?: IUpdate): Promise<string> {
+		const uri = getApId(note);
+
+		if (typeof note === 'object') {
+			if (actor.uri !== note.attributedTo) {
+				return 'skip: actor.uri !== note.attributedTo';
+			}
+
+			if (typeof note.id === 'string') {
+				if (this.utilityService.extractDbHost(actor.uri) !== this.utilityService.extractDbHost(note.id)) {
+					return 'skip: host in actor.uri !== note.id';
+				}
+			}
+		}
+
+		const unlock = await acquireApObjectLock(this.redisClient, uri);
+
+		try {
+			//const exist = await this.apNoteService.fetchNote(note);
+			//if (exist) return 'skip: note exists';
+			await this.apNoteService.updateNote(note, resolver, silent);
+			return 'ok';
+		} catch (err) {
+			if (err instanceof StatusError && err.isClientError) {
+				return `skip ${err.statusCode}`;
+			} else {
+				throw err;
+			}
+		} finally {
+			unlock();
 		}
 	}
 

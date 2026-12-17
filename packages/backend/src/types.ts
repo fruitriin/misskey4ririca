@@ -44,8 +44,10 @@ export const notificationTypes = [
 	'exportCompleted',
 	'login',
 	'createToken',
+	'pointReceived',
 	'app',
 	'test',
+	'loginBonus',
 ] as const;
 
 export const groupedNotificationTypes = [
@@ -64,6 +66,7 @@ export const mutedNoteReasons = ['word', 'manual', 'spam', 'other'] as const;
 
 export const followingVisibilities = ['public', 'followers', 'private'] as const;
 export const followersVisibilities = ['public', 'followers', 'private'] as const;
+export const pointsVisibilities = ['public', 'followers', 'private'] as const;
 
 /**
  * ユーザーがエクスポートできるものの種類
@@ -80,6 +83,9 @@ export const userExportableEntities = ['antenna', 'blocking', 'clip', 'customEmo
 export const userImportableEntities = ['antenna', 'blocking', 'customEmoji', 'following', 'muting', 'userList'] as const;
 
 export const moderationLogTypes = [
+	'inboxRejected',
+	'setInboxRule',
+	'deleteInboxRule',
 	'updateServerSettings',
 	'suspend',
 	'unsuspend',
@@ -138,6 +144,19 @@ export const moderationLogTypes = [
 ] as const;
 
 export type ModerationLogPayloads = {
+	inboxRejected: {
+		activity: any;
+		rule: any;
+	};
+	setInboxRule: {
+		userId: string;
+		rule: any;
+	};
+	deleteInboxRule: {
+		userId: string;
+		rule: any;
+	};
+
 	updateServerSettings: {
 		before: any | null;
 		after: any | null;

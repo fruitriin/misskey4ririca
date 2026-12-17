@@ -75,6 +75,8 @@ import { packedChatRoomInvitationSchema } from '@/models/json-schema/chat-room-i
 import { packedChatRoomMembershipSchema } from '@/models/json-schema/chat-room-membership.js';
 import { packedAchievementNameSchema, packedAchievementSchema } from '@/models/json-schema/achievement.js';
 import { packedNoteDraftSchema } from '@/models/json-schema/note-draft.js';
+import { packedEventSchema } from '@/models/json-schema/event.js';
+import { packedCallsParticipantSchema, packedCallsRoomSchema } from '@/models/json-schema/calls-room.js';
 
 export const refs = {
 	UserLite: packedUserLiteSchema,
@@ -147,6 +149,9 @@ export const refs = {
 	ChatRoom: packedChatRoomSchema,
 	ChatRoomInvitation: packedChatRoomInvitationSchema,
 	ChatRoomMembership: packedChatRoomMembershipSchema,
+	Event: packedEventSchema,
+	CallsRoom: packedCallsRoomSchema,
+	CallsParticipant: packedCallsParticipantSchema,
 };
 
 export type Packed<x extends keyof typeof refs> = SchemaType<typeof refs[x]>;

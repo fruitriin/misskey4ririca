@@ -30,7 +30,6 @@ jobs:
       matrix:
         node-version-file:
           - .node-version
-          - .github/min.node-version
         include:
           # カバレッジの収集は実行時間が伸びるので、メインのNodeバージョンでのみ行う
           - node-version-file: .node-version
@@ -95,7 +94,6 @@ jobs:
       matrix:
         node-version-file:
           - .node-version
-          - .github/min.node-version
         include:
           # カバレッジの収集は実行時間が伸びるので、メインのNodeバージョンでのみ行う
           - node-version-file: .node-version
@@ -148,7 +146,6 @@ jobs:
       matrix:
         node-version-file:
           - .node-version
-          #- .github/min.node-version
 
     services:
       postgres:

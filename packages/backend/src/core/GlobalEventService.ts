@@ -22,6 +22,7 @@ import type { MiWebhook } from '@/models/Webhook.js';
 import type { MiSystemWebhook } from '@/models/SystemWebhook.js';
 import type { MiMeta } from '@/models/Meta.js';
 import { MiAvatarDecoration, MiChatMessage, MiChatRoom, MiReversiGame, MiRole, MiRoleAssignment } from '@/models/_.js';
+import type { MiCallsRoom } from '@/models/CallsRoom.js';
 import type { Packed } from '@/misc/json-schema.js';
 import { DI } from '@/di-symbols.js';
 import type { Config } from '@/config.js';
@@ -31,6 +32,28 @@ import type Emitter from 'strict-event-emitter-types';
 import type { EventEmitter } from 'events';
 
 //#region Stream type-body definitions
+type CallsRoomEventBase = { sequence: number; roomRevision: number; occurredAt: string };
+type CallsParticipantWithUser = Packed<'CallsParticipant'> & {
+	user: (Packed<'UserLite'> & { isFollowing: boolean; isFollowed: boolean }) | null;
+};
+export interface CallsRoomEventTypes {
+	title: CallsRoomEventBase & { title: string };
+	lifecycle: CallsRoomEventBase & { state: 'scheduled' | 'open' | 'ended' | 'cancelled'; reason?: 'host-timeout' };
+	participant: CallsRoomEventBase & { participantId: string; action: 'joined' | 'left' | 'removed' | 'updated'; participant?: CallsParticipantWithUser; moderatorUserIds?: string[] };
+	role: CallsRoomEventBase & { participantId: string; role: 'host' | 'speaker' | 'listener'; isMuted?: boolean };
+	speakerRequest: CallsRoomEventBase & { participantId: string; requested: boolean };
+	mute: CallsRoomEventBase & { participantId: string; isMuted: boolean; forced?: boolean };
+	speaking: CallsRoomEventBase & { participantIds: string[] };
+	track: CallsRoomEventBase & { participantId: string; publicationId: string; available: boolean; mediaKind: 'audio' | 'video'; mediaSource?: 'microphone' | 'camera' | 'screen' };
+	videoStopped: CallsRoomEventBase & { participantId: string; mediaSource: 'camera' | 'screen' };
+	revoked: CallsRoomEventBase & { participantId?: string; connectionId?: string; generation?: number; reason: 'access' | 'moderation' | 'room-ended' | 'logout' | 'stale-generation' | 'replaced' };
+}
+
+export interface CallsRoomsEventTypes {
+	created: { roomId: MiCallsRoom['id'] };
+	updated: { roomId: MiCallsRoom['id']; action: 'open' | 'ended' | 'cancelled' | 'participants' | 'title' };
+}
+
 export interface BroadcastTypes {
 	emojiAdded: {
 		emoji: Packed<'EmojiDetailed'>;
@@ -113,6 +136,7 @@ export interface NoteEventTypes {
 	updated: {
 		cw: string | null;
 		text: string;
+		updatedAt: string;
 	};
 	reacted: {
 		reaction: string;
@@ -238,6 +262,7 @@ export interface InternalEventTypes {
 	userChangeSuspendedState: { id: MiUser['id']; isSuspended: MiUser['isSuspended']; };
 	userChangeDeletedState: { id: MiUser['id']; isDeleted: MiUser['isDeleted']; };
 	userTokenRegenerated: { id: MiUser['id']; oldToken: string; newToken: string; };
+	accessTokensRevoked: { userId: MiUser['id']; };
 	remoteUserUpdated: { id: MiUser['id']; };
 	localUserUpdated: { id: MiUser['id']; };
 	follow: { followerId: MiUser['id']; followeeId: MiUser['id']; };
@@ -272,6 +297,9 @@ export interface InternalEventTypes {
 	unmute: { muterId: MiUser['id']; muteeId: MiUser['id']; };
 	userListMemberAdded: { userListId: MiUserList['id']; memberId: MiUser['id']; };
 	userListMemberRemoved: { userListId: MiUserList['id']; memberId: MiUser['id']; };
+	localEmojisUpdated: null;
+	inboxRulesUpdated: null;
+	adsUpdated: null;
 }
 
 export type EventTypesToEventPayload<T> = EventUnionFromDictionary<UndefinedAsNullAll<SerializedAll<T>>>;
@@ -329,6 +357,14 @@ export type GlobalEvents = {
 	chatRoom: {
 		name: `chatRoomStream:${MiChatRoom['id']}`;
 		payload: EventTypesToEventPayload<ChatEventTypes>;
+	};
+	callsRoom: {
+		name: `callsRoomStream:${MiCallsRoom['id']}`;
+		payload: EventTypesToEventPayload<CallsRoomEventTypes>;
+	};
+	callsRooms: {
+		name: 'callsRoomsStream';
+		payload: EventTypesToEventPayload<CallsRoomsEventTypes>;
 	};
 	reversi: {
 		name: `reversiStream:${MiUser['id']}`;
@@ -446,6 +482,16 @@ export class GlobalEventService {
 	@bindThis
 	public publishChatRoomStream<K extends keyof ChatEventTypes>(toRoomId: MiChatRoom['id'], type: K, value?: ChatEventTypes[K]): void {
 		this.publish(`chatRoomStream:${toRoomId}`, type, typeof value === 'undefined' ? null : value);
+	}
+
+	@bindThis
+	public publishCallsRoomStream<K extends keyof CallsRoomEventTypes>(roomId: MiCallsRoom['id'], type: K, value: CallsRoomEventTypes[K]): void {
+		this.publish(`callsRoomStream:${roomId}`, type, value);
+	}
+
+	@bindThis
+	public publishCallsRoomsStream<K extends keyof CallsRoomsEventTypes>(type: K, value: CallsRoomsEventTypes[K]): void {
+		this.publish('callsRoomsStream', type, value);
 	}
 
 	@bindThis

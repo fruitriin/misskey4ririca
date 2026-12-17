@@ -32,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span :class="$style.headerRightButtonText">{{ targetChannel.name }}</span>
 				</button>
 			</template>
-			<button v-if="visibility !== 'specified'" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="targetChannel != null" @click="toggleLocalOnly">
+			<button v-if="visibility !== 'specified'" v-tooltip="i18n.ts._visibility.disableFederation" class="_button" :class="[$style.headerRightItem, { [$style.danger]: localOnly }]" :disabled="isChannelLocalOnly" @click="toggleLocalOnly">
 				<span v-if="!localOnly"><i class="ti ti-rocket"></i></span>
 				<span v-else><i class="ti ti-rocket-off"></i></span>
 			</button>
@@ -119,7 +119,7 @@ import * as mfm from 'mfm-js';
 import * as Misskey from 'misskey-js';
 import insertTextAtCursor from 'insert-text-at-cursor';
 import { toASCII } from 'punycode.js';
-import { host, url } from '@@/js/config.js';
+import { apiUrl, host, url } from '@@/js/config.js';
 import MkUploaderItems from './MkUploaderItems.vue';
 import type { ShallowRef } from 'vue';
 import type { PostFormProps } from '@/types/post-form.js';
@@ -223,6 +223,19 @@ const justEndedComposition = ref(false);
 const renoteTargetNote: ShallowRef<PostFormProps['renote'] | null> = shallowRef(props.renote);
 const replyTargetNote: ShallowRef<PostFormProps['reply'] | null> = shallowRef(props.reply);
 const targetChannel = shallowRef(props.channel);
+const isChannelLocalOnly = computed(() => targetChannel.value?.isLocalOnly ?? false);
+
+function applyChannelPostDefaults() {
+	if (targetChannel.value) {
+		visibility.value = 'public';
+		if (isChannelLocalOnly.value)	localOnly.value = true;
+	}
+}
+
+watch(() => props.channel, (channel) => {
+	targetChannel.value = channel;
+	applyChannelPostDefaults();
+});
 
 const serverDraftId = ref<string | null>(null);
 const postFormActions = getPluginHandlers('post_form_action');
@@ -235,6 +248,10 @@ const uploader = useUploader({
 	multiple: true,
 });
 
+type NoteUpdateResponse = {
+	updatedNote: Misskey.entities.Note;
+};
+
 onUnmounted(() => {
 	uploader.dispose();
 });
@@ -245,6 +262,10 @@ uploader.events.on('itemUploaded', ctx => {
 });
 
 const draftKey = computed((): string => {
+	if (props.updateMode && props.initialNote) {
+		return `edit:${props.initialNote.id}`;
+	}
+
 	let key = targetChannel.value ? `channel:${targetChannel.value.id}` : '';
 
 	if (renoteTargetNote.value) {
@@ -281,15 +302,17 @@ const placeholder = computed((): string => {
 const submitText = computed((): string => {
 	return scheduledAt.value != null
 		? i18n.ts.schedule
-		: renoteTargetNote.value
-			? i18n.ts.quote
-			: replyTargetNote.value
-				? i18n.ts.reply
-				: i18n.ts.note;
+		: props.updateMode
+			? i18n.ts.edit
+			: renoteTargetNote.value
+				? i18n.ts.quote
+				: replyTargetNote.value
+					? i18n.ts.reply
+					: i18n.ts.note;
 });
 
 const submitIcon = computed((): string => {
-	return posted.value ? 'ti ti-check' : scheduledAt.value != null ? 'ti ti-calendar-time' : replyTargetNote.value ? 'ti ti-arrow-back-up' : renoteTargetNote.value ? 'ti ti-quote' : 'ti ti-send';
+	return posted.value ? 'ti ti-check' : scheduledAt.value != null ? 'ti ti-calendar-time' : props.updateMode ? 'ti ti-edit' : replyTargetNote.value ? 'ti ti-arrow-back-up' : renoteTargetNote.value ? 'ti ti-quote' : 'ti ti-send';
 });
 
 const textLength = computed((): number => {
@@ -384,10 +407,7 @@ if ($i.isSilenced && visibility.value === 'public') {
 	visibility.value = 'home';
 }
 
-if (targetChannel.value) {
-	visibility.value = 'public';
-	localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
-}
+applyChannelPostDefaults();
 
 // 公開以外へのリプライ時は元の公開範囲を引き継ぐ
 if (replyTargetNote.value && ['home', 'followers', 'specified'].includes(replyTargetNote.value.visibility)) {
@@ -524,7 +544,7 @@ function updateFileName(file: Misskey.entities.DriveFile, name: Misskey.entities
 function setVisibility() {
 	if (targetChannel.value) {
 		visibility.value = 'public';
-		localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
+		if (isChannelLocalOnly.value)	localOnly.value = true;
 		return;
 	}
 
@@ -547,8 +567,12 @@ function setVisibility() {
 async function toggleLocalOnly() {
 	if (targetChannel.value) {
 		visibility.value = 'public';
-		localOnly.value = true; // TODO: チャンネルが連合するようになった折には消す
-		return;
+
+		// ローカルのみなチャンネルはここでreturnさせてあげる必要がある。
+		if (isChannelLocalOnly.value)	{
+			localOnly.value = true;
+			return;
+		}
 	}
 
 	const neverShowInfo = miLocalStorage.getItem('neverShowLocalOnlyInfo');
@@ -1080,14 +1104,39 @@ async function post(ev?: PointerEvent) {
 	}
 
 	posting.value = true;
-	misskeyApi('notes/create', postData, token).then((res) => {
+	const postPromise: Promise<NoteUpdateResponse | { createdNote: Misskey.entities.Note }> = props.updateMode
+		? window.fetch(`${apiUrl}/notes/update`, {
+			method: 'POST',
+			body: JSON.stringify({
+				...postData,
+				noteId: props.initialNote!.id,
+				i: token ?? $i.token,
+			}),
+			credentials: 'omit',
+			cache: 'no-cache',
+			headers: {
+				'Content-Type': 'application/json',
+			},
+		}).then(async (response) => {
+			const body = response.status === 204 ? null : await response.json();
+			if (response.status === 200) return body as NoteUpdateResponse;
+			throw body.error;
+		})
+		: misskeyApi('notes/create', postData, token);
+
+	postPromise.then((res) => {
+		const returnedNote = 'updatedNote' in res ? res.updatedNote : res.createdNote;
 		if (props.freezeAfterPosted) {
 			posted.value = true;
 		} else {
 			clear();
 		}
 
-		globalEvents.emit('notePosted', res.createdNote);
+		if ('updatedNote' in res) {
+			globalEvents.emit('noteUpdated', returnedNote);
+		} else {
+			globalEvents.emit('notePosted', returnedNote);
+		}
 
 		nextTick(() => {
 			deleteDraft();
@@ -1293,7 +1342,10 @@ async function openAccountMenu(ev: PointerEvent) {
 				replyTargetNote.value = draft.reply;
 				reactionAcceptance.value = draft.reactionAcceptance;
 				scheduledAt.value = draft.scheduledAt ?? null;
-				if (draft.channel) targetChannel.value = draft.channel as unknown as Misskey.entities.Channel;
+				if (draft.channel) {
+					targetChannel.value = draft.channel as unknown as Misskey.entities.Channel;
+					applyChannelPostDefaults();
+				}
 
 				serverDraftId.value = draft.id;
 			},
@@ -1412,12 +1464,15 @@ onMounted(() => {
 	if (cwInputEl.value) cwAutocomplete = new Autocomplete(cwInputEl.value, cw);
 	if (hashtagsInputEl.value) hashtagAutocomplete = new Autocomplete(hashtagsInputEl.value, hashtags);
 
-	nextTick(() => {
-		// 書きかけの投稿を復元
-		if (!props.instant && !props.mention && !props.specified && !props.mock) {
-			const draft = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}')[draftKey.value] as StoredDrafts[string] | undefined;
-			if (draft != null) {
-				text.value = draft.data.text;
+		nextTick(() => {
+			// 明示的な初期文面がある共有導線では、下書き復元よりその内容を優先する
+			const shouldRestoreDraft = !props.instant && !props.mention && !props.specified && !props.mock && props.initialText == null;
+
+			// 書きかけの投稿を復元
+			if (shouldRestoreDraft) {
+				const draft = JSON.parse(miLocalStorage.getItem('drafts') ?? '{}')[draftKey.value] as StoredDrafts[string] | undefined;
+				if (draft != null) {
+					text.value = draft.data.text;
 				useCw.value = draft.data.useCw;
 				cw.value = draft.data.cw;
 				visibility.value = draft.data.visibility;

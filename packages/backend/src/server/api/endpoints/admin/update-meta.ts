@@ -6,9 +6,12 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { DI } from '@/di-symbols.js';
 import type { MiMeta } from '@/models/Meta.js';
+import type { Config } from '@/config.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
+import { envOption } from '@/env.js';
+import { ApiError } from '@/server/api/error.js';
 
 export const meta = {
 	tags: ['admin'],
@@ -16,11 +19,28 @@ export const meta = {
 	requireCredential: true,
 	requireAdmin: true,
 	kind: 'write:admin:meta',
+
+	errors: {
+		invalidEmojiSuggestionEndpoint: {
+			message: 'Emoji suggestion endpoint must be a valid HTTP or HTTPS URL.',
+			code: 'INVALID_EMOJI_SUGGESTION_ENDPOINT',
+			id: '92f74984-c5c6-430a-a1ce-399eea985ea2',
+		},
+		invalidLoginBonusPointsRange: {
+			message: 'Minimum login bonus points must not exceed maximum points.',
+			code: 'INVALID_LOGIN_BONUS_POINTS_RANGE',
+			id: '6e2ffe67-587e-41f9-887f-3355e95161e7',
+		},
+	},
 } as const;
 
 export const paramDef = {
 	type: 'object',
 	properties: {
+		enableLoginBonus: { type: 'boolean' },
+		loginBonusResetTime: { type: 'string', pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' },
+		loginBonusMinPoints: { type: 'integer', minimum: 1, maximum: 2147483647 },
+		loginBonusMaxPoints: { type: 'integer', minimum: 1, maximum: 2147483647 },
 		disableRegistration: { type: 'boolean', nullable: true },
 		pinnedUsers: {
 			type: 'array', nullable: true, items: {
@@ -62,9 +82,20 @@ export const paramDef = {
 		app192IconUrl: { type: 'string', nullable: true },
 		app512IconUrl: { type: 'string', nullable: true },
 		backgroundImageUrl: { type: 'string', nullable: true },
+		backgroundImageUrls: {
+			type: 'array', nullable: true,
+			items: {
+				type: 'object',
+				properties: {
+					url: { type: 'string' },
+				},
+				required: ['url'],
+			},
+		},
 		logoImageUrl: { type: 'string', nullable: true },
 		name: { type: 'string', nullable: true },
 		shortName: { type: 'string', nullable: true },
+		pointName: { type: 'string', nullable: true },
 		description: { type: 'string', nullable: true },
 		defaultLightTheme: { type: 'string', nullable: true },
 		defaultDarkTheme: { type: 'string', nullable: true },
@@ -163,6 +194,11 @@ export const paramDef = {
 		perUserHomeTimelineCacheMax: { type: 'integer' },
 		perUserListTimelineCacheMax: { type: 'integer' },
 		enableReactionsBuffering: { type: 'boolean' },
+		emojiSuggestionEnabled: { type: 'boolean' },
+		emojiSuggestionEndpoint: { type: 'string', nullable: true },
+		emojiSuggestionApiKey: { type: 'string', nullable: true },
+		emojiSuggestionTimeoutMs: { type: 'integer', minimum: 1 },
+		emojiSuggestionMaxSuggestions: { type: 'integer', minimum: 1, maximum: 16 },
 		notesPerOneAd: { type: 'integer' },
 		silencedHosts: {
 			type: 'array',
@@ -235,6 +271,9 @@ export const paramDef = {
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(
+		@Inject(DI.config)
+		private config: Config,
+
 		@Inject(DI.meta)
 		private serverSettings: MiMeta,
 
@@ -243,9 +282,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const set = {} as Partial<MiMeta>;
+			const isRootUser = !envOption.managed || this.config.rootUserName === me.username;
 
-			if (typeof ps.disableRegistration === 'boolean') {
-				set.disableRegistration = ps.disableRegistration;
+			if (isRootUser) {
+				if (typeof ps.disableRegistration === 'boolean') {
+					set.disableRegistration = ps.disableRegistration;
+				}
 			}
 
 			if (Array.isArray(ps.pinnedUsers)) {
@@ -325,6 +367,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				set.backgroundImageUrl = ps.backgroundImageUrl;
 			}
 
+			if (ps.backgroundImageUrls != null) {
+				set.backgroundImageUrls = ps.backgroundImageUrls.filter(x => x.url != null && x.url !== '');
+			}
+
 			if (ps.logoImageUrl !== undefined) {
 				set.logoImageUrl = ps.logoImageUrl;
 			}
@@ -335,6 +381,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			if (ps.shortName !== undefined) {
 				set.shortName = ps.shortName;
+			}
+
+			if (ps.pointName !== undefined) {
+				set.pointName = ps.pointName;
 			}
 
 			if (ps.description !== undefined) {
@@ -356,12 +406,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				};
 			}
 
-			if (ps.cacheRemoteFiles !== undefined) {
-				set.cacheRemoteFiles = ps.cacheRemoteFiles;
-			}
+			if (isRootUser) {
+				if (ps.cacheRemoteFiles !== undefined) {
+					set.cacheRemoteFiles = ps.cacheRemoteFiles;
+				}
 
-			if (ps.cacheRemoteSensitiveFiles !== undefined) {
-				set.cacheRemoteSensitiveFiles = ps.cacheRemoteSensitiveFiles;
+				if (ps.cacheRemoteSensitiveFiles !== undefined) {
+					set.cacheRemoteSensitiveFiles = ps.cacheRemoteSensitiveFiles;
+				}
 			}
 
 			if (ps.emailRequiredForSignup !== undefined) {
@@ -538,68 +590,70 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				set.inquiryUrl = ps.inquiryUrl;
 			}
 
-			if (ps.useObjectStorage !== undefined) {
-				set.useObjectStorage = ps.useObjectStorage;
-			}
-
-			if (ps.objectStorageBaseUrl !== undefined) {
-				set.objectStorageBaseUrl = ps.objectStorageBaseUrl;
-			}
-
-			if (ps.objectStorageBucket !== undefined) {
-				set.objectStorageBucket = ps.objectStorageBucket;
-			}
-
-			if (ps.objectStoragePrefix !== undefined) {
-				set.objectStoragePrefix = ps.objectStoragePrefix;
-			}
-
-			if (ps.objectStorageEndpoint !== undefined) {
-				set.objectStorageEndpoint = ps.objectStorageEndpoint;
-			}
-
-			if (ps.objectStorageRegion !== undefined) {
-				set.objectStorageRegion = ps.objectStorageRegion;
-			}
-
-			if (ps.objectStoragePort !== undefined) {
-				set.objectStoragePort = ps.objectStoragePort;
-			}
-
-			if (ps.objectStorageAccessKey !== undefined) {
-				set.objectStorageAccessKey = ps.objectStorageAccessKey;
-			}
-
-			if (ps.objectStorageSecretKey !== undefined) {
-				set.objectStorageSecretKey = ps.objectStorageSecretKey;
-			}
-
-			if (ps.objectStorageUseSSL !== undefined) {
-				set.objectStorageUseSSL = ps.objectStorageUseSSL;
-			}
-
-			if (ps.objectStorageUseProxy !== undefined) {
-				set.objectStorageUseProxy = ps.objectStorageUseProxy;
-			}
-
-			if (ps.objectStorageSetPublicRead !== undefined) {
-				set.objectStorageSetPublicRead = ps.objectStorageSetPublicRead;
-			}
-
-			if (ps.objectStorageS3ForcePathStyle !== undefined) {
-				set.objectStorageS3ForcePathStyle = ps.objectStorageS3ForcePathStyle;
-			}
-
-			if (ps.deeplAuthKey !== undefined) {
-				if (ps.deeplAuthKey === '') {
-					set.deeplAuthKey = null;
-				} else {
-					set.deeplAuthKey = ps.deeplAuthKey;
+			if (isRootUser) {
+				if (ps.useObjectStorage !== undefined) {
+					set.useObjectStorage = ps.useObjectStorage;
 				}
-			}
 
-			if (ps.deeplIsPro !== undefined) {
-				set.deeplIsPro = ps.deeplIsPro;
+				if (ps.objectStorageBaseUrl !== undefined) {
+					set.objectStorageBaseUrl = ps.objectStorageBaseUrl;
+				}
+
+				if (ps.objectStorageBucket !== undefined) {
+					set.objectStorageBucket = ps.objectStorageBucket;
+				}
+
+				if (ps.objectStoragePrefix !== undefined) {
+					set.objectStoragePrefix = ps.objectStoragePrefix;
+				}
+
+				if (ps.objectStorageEndpoint !== undefined) {
+					set.objectStorageEndpoint = ps.objectStorageEndpoint;
+				}
+
+				if (ps.objectStorageRegion !== undefined) {
+					set.objectStorageRegion = ps.objectStorageRegion;
+				}
+
+				if (ps.objectStoragePort !== undefined) {
+					set.objectStoragePort = ps.objectStoragePort;
+				}
+
+				if (ps.objectStorageAccessKey !== undefined) {
+					set.objectStorageAccessKey = ps.objectStorageAccessKey;
+				}
+
+				if (ps.objectStorageSecretKey !== undefined) {
+					set.objectStorageSecretKey = ps.objectStorageSecretKey;
+				}
+
+				if (ps.objectStorageUseSSL !== undefined) {
+					set.objectStorageUseSSL = ps.objectStorageUseSSL;
+				}
+
+				if (ps.objectStorageUseProxy !== undefined) {
+					set.objectStorageUseProxy = ps.objectStorageUseProxy;
+				}
+
+				if (ps.objectStorageSetPublicRead !== undefined) {
+					set.objectStorageSetPublicRead = ps.objectStorageSetPublicRead;
+				}
+
+				if (ps.objectStorageS3ForcePathStyle !== undefined) {
+					set.objectStorageS3ForcePathStyle = ps.objectStorageS3ForcePathStyle;
+				}
+
+				if (ps.deeplAuthKey !== undefined) {
+					if (ps.deeplAuthKey === '') {
+						set.deeplAuthKey = null;
+					} else {
+						set.deeplAuthKey = ps.deeplAuthKey;
+					}
+				}
+
+				if (ps.deeplIsPro !== undefined) {
+					set.deeplIsPro = ps.deeplIsPro;
+				}
 			}
 
 			if (ps.enableIpLogging !== undefined) {
@@ -654,8 +708,10 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				set.enableStatsForFederatedInstances = ps.enableStatsForFederatedInstances;
 			}
 
-			if (ps.enableServerMachineStats !== undefined) {
-				set.enableServerMachineStats = ps.enableServerMachineStats;
+			if (isRootUser) {
+				if (ps.enableServerMachineStats !== undefined) {
+					set.enableServerMachineStats = ps.enableServerMachineStats;
+				}
 			}
 
 			if (ps.enableIdenticonGeneration !== undefined) {
@@ -674,32 +730,62 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				set.manifestJsonOverride = ps.manifestJsonOverride;
 			}
 
-			if (ps.enableFanoutTimeline !== undefined) {
-				set.enableFanoutTimeline = ps.enableFanoutTimeline;
-			}
+			if (isRootUser) {
+				if (ps.enableFanoutTimeline !== undefined) {
+					set.enableFanoutTimeline = ps.enableFanoutTimeline;
+				}
 
-			if (ps.enableFanoutTimelineDbFallback !== undefined) {
-				set.enableFanoutTimelineDbFallback = ps.enableFanoutTimelineDbFallback;
-			}
+				if (ps.enableFanoutTimelineDbFallback !== undefined) {
+					set.enableFanoutTimelineDbFallback = ps.enableFanoutTimelineDbFallback;
+				}
 
-			if (ps.perLocalUserUserTimelineCacheMax !== undefined) {
-				set.perLocalUserUserTimelineCacheMax = ps.perLocalUserUserTimelineCacheMax;
-			}
+				if (ps.perLocalUserUserTimelineCacheMax !== undefined) {
+					set.perLocalUserUserTimelineCacheMax = ps.perLocalUserUserTimelineCacheMax;
+				}
 
-			if (ps.perRemoteUserUserTimelineCacheMax !== undefined) {
-				set.perRemoteUserUserTimelineCacheMax = ps.perRemoteUserUserTimelineCacheMax;
-			}
+				if (ps.perRemoteUserUserTimelineCacheMax !== undefined) {
+					set.perRemoteUserUserTimelineCacheMax = ps.perRemoteUserUserTimelineCacheMax;
+				}
 
-			if (ps.perUserHomeTimelineCacheMax !== undefined) {
-				set.perUserHomeTimelineCacheMax = ps.perUserHomeTimelineCacheMax;
-			}
+				if (ps.perUserHomeTimelineCacheMax !== undefined) {
+					set.perUserHomeTimelineCacheMax = ps.perUserHomeTimelineCacheMax;
+				}
 
-			if (ps.perUserListTimelineCacheMax !== undefined) {
-				set.perUserListTimelineCacheMax = ps.perUserListTimelineCacheMax;
+				if (ps.perUserListTimelineCacheMax !== undefined) {
+					set.perUserListTimelineCacheMax = ps.perUserListTimelineCacheMax;
+				}
 			}
 
 			if (ps.enableReactionsBuffering !== undefined) {
 				set.enableReactionsBuffering = ps.enableReactionsBuffering;
+			}
+
+			if (ps.emojiSuggestionEnabled !== undefined) {
+				set.emojiSuggestionEnabled = ps.emojiSuggestionEnabled;
+			}
+
+			if (ps.emojiSuggestionEndpoint !== undefined) {
+				const value = (ps.emojiSuggestionEndpoint ?? '').trim();
+				if (value && (!URL.canParse(value) || !['http:', 'https:'].includes(new URL(value).protocol))) {
+					throw new ApiError(meta.errors.invalidEmojiSuggestionEndpoint);
+				}
+				set.emojiSuggestionEndpoint = value === '' ? null : value;
+			}
+
+			if (ps.emojiSuggestionApiKey !== undefined) {
+				if (ps.emojiSuggestionApiKey === '') {
+					set.emojiSuggestionApiKey = null;
+				} else if (ps.emojiSuggestionApiKey !== 'Masked') {
+					set.emojiSuggestionApiKey = ps.emojiSuggestionApiKey;
+				}
+			}
+
+			if (ps.emojiSuggestionTimeoutMs !== undefined) {
+				set.emojiSuggestionTimeoutMs = ps.emojiSuggestionTimeoutMs;
+			}
+
+			if (ps.emojiSuggestionMaxSuggestions !== undefined) {
+				set.emojiSuggestionMaxSuggestions = ps.emojiSuggestionMaxSuggestions;
 			}
 
 			if (ps.notesPerOneAd !== undefined) {
@@ -710,34 +796,36 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				set.bannedEmailDomains = ps.bannedEmailDomains;
 			}
 
-			if (ps.urlPreviewEnabled !== undefined) {
-				set.urlPreviewEnabled = ps.urlPreviewEnabled;
-			}
+			if (isRootUser) {
+				if (ps.urlPreviewEnabled !== undefined) {
+					set.urlPreviewEnabled = ps.urlPreviewEnabled;
+				}
 
-			if (ps.urlPreviewAllowRedirect !== undefined) {
-				set.urlPreviewAllowRedirect = ps.urlPreviewAllowRedirect;
-			}
+				if (ps.urlPreviewAllowRedirect !== undefined) {
+					set.urlPreviewAllowRedirect = ps.urlPreviewAllowRedirect;
+				}
 
-			if (ps.urlPreviewTimeout !== undefined) {
-				set.urlPreviewTimeout = ps.urlPreviewTimeout;
-			}
+				if (ps.urlPreviewTimeout !== undefined) {
+					set.urlPreviewTimeout = ps.urlPreviewTimeout;
+				}
 
-			if (ps.urlPreviewMaximumContentLength !== undefined) {
-				set.urlPreviewMaximumContentLength = ps.urlPreviewMaximumContentLength;
-			}
+				if (ps.urlPreviewMaximumContentLength !== undefined) {
+					set.urlPreviewMaximumContentLength = ps.urlPreviewMaximumContentLength;
+				}
 
-			if (ps.urlPreviewRequireContentLength !== undefined) {
-				set.urlPreviewRequireContentLength = ps.urlPreviewRequireContentLength;
-			}
+				if (ps.urlPreviewRequireContentLength !== undefined) {
+					set.urlPreviewRequireContentLength = ps.urlPreviewRequireContentLength;
+				}
 
-			if (ps.urlPreviewUserAgent !== undefined) {
-				const value = (ps.urlPreviewUserAgent ?? '').trim();
-				set.urlPreviewUserAgent = value === '' ? null : ps.urlPreviewUserAgent;
-			}
+				if (ps.urlPreviewUserAgent !== undefined) {
+					const value = (ps.urlPreviewUserAgent ?? '').trim();
+					set.urlPreviewUserAgent = value === '' ? null : ps.urlPreviewUserAgent;
+				}
 
-			if (ps.summalyProxy !== undefined || ps.urlPreviewSummaryProxyUrl !== undefined) {
-				const value = ((ps.urlPreviewSummaryProxyUrl ?? ps.summalyProxy) ?? '').trim();
-				set.urlPreviewSummaryProxyUrl = value === '' ? null : value;
+				if (ps.summalyProxy !== undefined || ps.urlPreviewSummaryProxyUrl !== undefined) {
+					const value = ((ps.urlPreviewSummaryProxyUrl ?? ps.summalyProxy) ?? '').trim();
+					set.urlPreviewSummaryProxyUrl = value === '' ? null : value;
+				}
 			}
 
 			if (Array.isArray(ps.urlPreviewSensitiveList)) {
@@ -792,7 +880,27 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				set.showRoleBadgesOfRemoteUsers = ps.showRoleBadgesOfRemoteUsers;
 			}
 
+			if (ps.enableLoginBonus !== undefined) {
+				set.enableLoginBonus = ps.enableLoginBonus;
+			}
+			if (ps.loginBonusResetTime !== undefined) {
+				set.loginBonusResetTime = ps.loginBonusResetTime;
+			}
+			if (ps.loginBonusMinPoints !== undefined) {
+				set.loginBonusMinPoints = ps.loginBonusMinPoints;
+			}
+			if (ps.loginBonusMaxPoints !== undefined) {
+				set.loginBonusMaxPoints = ps.loginBonusMaxPoints;
+			}
+
 			const before = await this.metaService.fetch(true);
+			if (ps.loginBonusMinPoints !== undefined || ps.loginBonusMaxPoints !== undefined) {
+				const minPoints = ps.loginBonusMinPoints ?? before.loginBonusMinPoints;
+				const maxPoints = ps.loginBonusMaxPoints ?? before.loginBonusMaxPoints;
+				if (minPoints > maxPoints) {
+					throw new ApiError(meta.errors.invalidLoginBonusPointsRange);
+				}
+			}
 
 			await this.metaService.update(set);
 

@@ -4,11 +4,14 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { In } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
-import type { DriveFilesRepository, ChannelsRepository } from '@/models/_.js';
+import type { DriveFilesRepository, ChannelsRepository, UsersRepository } from '@/models/_.js';
 import { ChannelEntityService } from '@/core/entities/ChannelEntityService.js';
 import { DI } from '@/di-symbols.js';
 import { RoleService } from '@/core/RoleService.js';
+import { ChannelService } from '@/core/ChannelService.js';
+import { ChannelFollowingService } from '@/core/ChannelFollowingService.js';
 import { MAX_CHANNEL_PINNED_NOTES } from '@/const.js';
 import { ApiError } from '../../error.js';
 
@@ -65,6 +68,14 @@ export const paramDef = {
 		color: { type: 'string', minLength: 1, maxLength: 16 },
 		isSensitive: { type: 'boolean', nullable: true },
 		allowRenoteToExternal: { type: 'boolean', nullable: true },
+		isLocalOnly: { type: 'boolean', optional: true },
+		isUnlisted: { type: 'boolean', optional: true },
+		isFollowApprovalRequired: { type: 'boolean', optional: true },
+		transferAdminUserId: { type: 'string', format: 'misskey:id', optional: true },
+		collaboratorIds: {
+			type: 'array',
+			items: { type: 'string', format: 'misskey:id' },
+		},
 	},
 	required: ['channelId'],
 } as const;
@@ -78,9 +89,14 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.driveFilesRepository)
 		private driveFilesRepository: DriveFilesRepository,
 
+		@Inject(DI.usersRepository)
+		private usersRepository: UsersRepository,
+
 		private channelEntityService: ChannelEntityService,
 
 		private roleService: RoleService,
+		private channelService: ChannelService,
+		private channelFollowingService: ChannelFollowingService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const channel = await this.channelsRepository.findOneBy({
@@ -92,13 +108,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			const iAmModerator = await this.roleService.isModerator(me);
-			if (channel.userId !== me.id && !iAmModerator) {
+			const canEdit = await this.channelService.canEditChannel(channel, me, iAmModerator);
+			if (!canEdit) {
 				throw new ApiError(meta.errors.accessDenied);
 			}
 
-			// eslint:disable-next-line:no-unnecessary-initializer
 			let banner = undefined;
-			if (ps.bannerId != null) {
+			if (ps.bannerId != null && ps.bannerId !== channel.bannerId) {
 				banner = await this.driveFilesRepository.findOneBy({
 					id: ps.bannerId,
 					userId: me.id,
@@ -111,16 +127,54 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				banner = null;
 			}
 
-			await this.channelsRepository.update(channel.id, {
-				...(ps.name !== undefined ? { name: ps.name } : {}),
+			if (ps.collaboratorIds !== undefined) {
+				const requestedCollaboratorIds = ps.collaboratorIds;
+				const currentCollaboratorIds = Array.isArray(channel.collaboratorIds) ? channel.collaboratorIds : [];
+				const collaboratorsChanged = currentCollaboratorIds.length !== requestedCollaboratorIds.length ||
+					currentCollaboratorIds.some(id => !requestedCollaboratorIds.includes(id));
+
+				if (collaboratorsChanged) {
+					if (channel.userId !== me.id && !iAmModerator) {
+						throw new ApiError(meta.errors.accessDenied);
+					}
+					const users = requestedCollaboratorIds.length === 0 ? [] : await this.usersRepository.findBy({
+						id: In(requestedCollaboratorIds),
+					});
+					if (users.length !== requestedCollaboratorIds.length) {
+						throw new ApiError({
+							message: 'One or more collaborator user IDs are invalid.',
+							code: 'INVALID_COLLABORATOR_USER_IDS',
+							id: '3e7c9a2b-4f8c-4d1e-9b7a-3f6e8c7d9a1b',
+						});
+					}
+					await this.channelService.setCollaborators(channel, requestedCollaboratorIds);
+				}
+			}
+
+			if (ps.isLocalOnly !== undefined) channel.isLocalOnly = ps.isLocalOnly;
+			if (ps.transferAdminUserId !== undefined && channel.userId === me.id) {
+				channel.userId = ps.transferAdminUserId;
+			}
+
+			const updates = {
+				...(ps.name ? { name: ps.name } : {}),
 				...(ps.description !== undefined ? { description: ps.description } : {}),
-				...(ps.pinnedNoteIds !== undefined ? { pinnedNoteIds: ps.pinnedNoteIds } : {}),
-				...(ps.color !== undefined ? { color: ps.color } : {}),
+				...(ps.pinnedNoteIds ? { pinnedNoteIds: ps.pinnedNoteIds } : {}),
+				...(ps.color ? { color: ps.color } : {}),
 				...(typeof ps.isArchived === 'boolean' ? { isArchived: ps.isArchived } : {}),
-				...(banner ? { bannerId: banner.id } : {}),
+				...(banner !== undefined ? { bannerId: banner?.id ?? null } : {}),
 				...(typeof ps.isSensitive === 'boolean' ? { isSensitive: ps.isSensitive } : {}),
 				...(typeof ps.allowRenoteToExternal === 'boolean' ? { allowRenoteToExternal: ps.allowRenoteToExternal } : {}),
-			});
+				...(ps.isLocalOnly !== undefined ? { isLocalOnly: ps.isLocalOnly } : {}),
+				...(ps.isUnlisted !== undefined ? { isUnlisted: ps.isUnlisted } : {}),
+				...(ps.transferAdminUserId !== undefined && channel.userId === ps.transferAdminUserId ? { userId: ps.transferAdminUserId } : {}),
+			};
+			if (Object.keys(updates).length > 0) {
+				await this.channelsRepository.update(channel.id, updates);
+			}
+			if (ps.isFollowApprovalRequired !== undefined) {
+				await this.channelFollowingService.setFollowApprovalRequired(channel, ps.isFollowApprovalRequired);
+			}
 
 			return await this.channelEntityService.pack(channel.id, me);
 		});

@@ -4,10 +4,11 @@
  */
 
 import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import promiseLimit from 'promise-limit';
 import { In } from 'typeorm';
 import * as Redis from 'ioredis';
 import { DI } from '@/di-symbols.js';
-import type { PollsRepository, EmojisRepository, MiMeta } from '@/models/_.js';
+import type { PollsRepository, EmojisRepository, MiMeta, NotesRepository } from '@/models/_.js';
 import type { Config } from '@/config.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import type { MiNote } from '@/models/Note.js';
@@ -25,7 +26,7 @@ import { UtilityService } from '@/core/UtilityService.js';
 import { bindThis } from '@/decorators.js';
 import { checkHttps } from '@/misc/check-https.js';
 import { IdentifiableError } from '@/misc/identifiable-error.js';
-import { getOneApId, getApId, getOneApHrefNullable, validPost, isEmoji, getApType } from '../type.js';
+import { getOneApId, getApId, getApIds, getOneApHrefNullable, validPost, isEmoji, getApType, isActor, isCreate, isPost, isOrderedCollection } from '../type.js';
 import { ApLoggerService } from '../ApLoggerService.js';
 import { ApMfmService } from '../ApMfmService.js';
 import { ApDbResolverService } from '../ApDbResolverService.js';
@@ -36,8 +37,17 @@ import { extractApHashtags } from './tag.js';
 import { ApMentionService } from './ApMentionService.js';
 import { ApQuestionService } from './ApQuestionService.js';
 import { ApImageService } from './ApImageService.js';
+import { NoteUpdateService } from '@/core/NoteUpdateService.js';
 import type { Resolver } from '../ApResolverService.js';
-import type { IObject, IPost } from '../type.js';
+import type { IObject, IPost, ApObject } from '../type.js';
+
+const backfillReferenceLimit = 10;
+const backfillDepthLimit = 2;
+
+type BackfillContext = {
+	resolver: Resolver;
+	attempted: Set<string>;
+};
 
 @Injectable()
 export class ApNoteService {
@@ -55,6 +65,9 @@ export class ApNoteService {
 
 		@Inject(DI.pollsRepository)
 		private pollsRepository: PollsRepository,
+
+		@Inject(DI.notesRepository)
+		private notesRepository: NotesRepository,
 
 		@Inject(DI.emojisRepository)
 		private emojisRepository: EmojisRepository,
@@ -74,6 +87,7 @@ export class ApNoteService {
 		private apQuestionService: ApQuestionService,
 		private pollService: PollService,
 		private noteCreateService: NoteCreateService,
+		private noteUpdateService: NoteUpdateService,
 		private noteEntityService: NoteEntityService,
 		private apDbResolverService: ApDbResolverService,
 		private apLoggerService: ApLoggerService,
@@ -124,11 +138,90 @@ export class ApNoteService {
 		return await this.apDbResolverService.getNoteFromApId(object);
 	}
 
+	// 参照先を先に保存し、親子のノートのロックを同時に保持しない。
+	@bindThis
+	private async backfillPost(post: IObject, uri: string, context: BackfillContext, ancestors: string[], actor?: MiRemoteUser): Promise<MiNote | null> {
+		if (!isPost(post) || post.id !== uri || !post.published || !post.attributedTo) return null;
+		if (!(Date.parse(post.published) <= Date.now()) || !getApIds(post.to).some(this.apAudienceService.isPublic)) return null;
+		if (this.validateNote(post, uri, actor) || !checkHttps(uri)) return null;
+		const author = getOneApId(post.attributedTo);
+		if (this.utilityService.isUriLocal(author) || !this.utilityService.isFederationAllowedUri(author)) return null;
+
+		const references = unique([post.inReplyTo ? getApId(post.inReplyTo) : undefined, post._misskey_quote, post.quoteUrl].filter(x => x != null));
+		for (const target of references) {
+			if (!checkHttps(target) || !this.utilityService.isFederationAllowedUri(target)) return null;
+			const existing = await this.fetchNote(target);
+			if (existing) {
+				if (existing.localOnly || existing.visibility !== 'public') return null;
+				continue;
+			}
+			if (this.utilityService.isUriLocal(target) || target === uri || ancestors.includes(target) || ancestors.length >= backfillDepthLimit) return null;
+			if (context.attempted.has(target) || context.attempted.size >= backfillReferenceLimit) return null;
+			context.attempted.add(target);
+
+			// 埋め込まれた別サーバーの投稿は信用せず、必ず参照先のURIから取得する。
+			const referenced = await context.resolver.resolve(target);
+			if (!await this.backfillPost(referenced, target, context, [...ancestors, uri])) return null;
+		}
+
+		return this.resolveNote(post, { sentFrom: new URL(uri), resolver: context.resolver, backfill: { actor } });
+	}
+
+	// プロフィール表示とフォロー成立時で同じ取得枠を使う。
+	@bindThis
+	public async backfillOutbox(user: MiRemoteUser): Promise<void> {
+		try {
+			if (user.isDeleted || user.isSuspended || user.movedToUri || !user.uri) return;
+			if (!this.utilityService.isFederationAllowedUri(user.uri) || this.utilityService.isUriLocal(user.uri)) return;
+			if (!await this.redisClient.set(`outboxBackfill:${user.id}`, '1', 'EX', 3600, 'NX')) return;
+
+			const resolver = await this.apResolverService.createResolver();
+			resolver.skipFeatured = true;
+			const context: BackfillContext = { resolver, attempted: new Set() };
+			const actorUrl = new URL(user.uri);
+			const resolve = async (value: string | IObject) => {
+				if (typeof value === 'string' && new URL(value).origin !== actorUrl.origin) {
+					throw new Error('Outbox reference has a different origin');
+				}
+				return await resolver.resolve(value);
+			};
+
+			const actor = await resolve(user.uri);
+			if (!isActor(actor) || actor.id !== user.uri || !actor.outbox) return;
+			const outbox = await resolve(actor.outbox);
+			if (!isOrderedCollection(outbox)) return;
+
+			let items = outbox.orderedItems;
+			if (outbox.first) {
+				const page = await resolve(outbox.first);
+				if (getApType(page) !== 'OrderedCollectionPage') return;
+				items = (page as IObject & { orderedItems?: ApObject }).orderedItems;
+			}
+
+			for (const item of toArray(items).slice(0, 20)) {
+				try {
+					const activity = await resolve(item);
+					if (!isCreate(activity) || getApId(activity.actor) !== user.uri) continue;
+					const uri = getApId(activity.object);
+					if (new URL(uri).origin !== actorUrl.origin) continue;
+					if (await this.fetchNote(uri)) continue;
+
+					const post = await resolve(activity.object);
+					await this.backfillPost(post, uri, context, [], user);
+				} catch (err) {
+					this.logger.debug(`Skipping outbox item for ${user.id}: ${err}`);
+				}
+			}
+		} catch (err) {
+			this.logger.debug(`Failed to backfill outbox for ${user.id}: ${err}`);
+		}
+	}
+
 	/**
 	 * Noteを作成します。
 	 */
 	@bindThis
-	public async createNote(value: string | IObject, actor?: MiRemoteUser, resolver?: Resolver, silent = false): Promise<MiNote | null> {
+	public async createNote(value: string | IObject, actor?: MiRemoteUser, resolver?: Resolver, silent: boolean | 'backfill' = false): Promise<MiNote | null> {
 		// eslint-disable-next-line no-param-reassign
 		if (resolver == null) resolver = await this.apResolverService.createResolver();
 
@@ -210,6 +303,7 @@ export class ApNoteService {
 
 		// eslint-disable-next-line no-param-reassign
 		actor ??= await this.apPersonService.resolvePerson(uri, resolver) as MiRemoteUser;
+		if (silent === 'backfill' && (actor.uri !== uri || actor.isDeleted || actor.movedToUri)) return null;
 
 		// 解決した投稿者が凍結されていたらスキップ
 		if (actor.isSuspended) {
@@ -237,9 +331,16 @@ export class ApNoteService {
 			if (file) files.push(file);
 		}
 
+		// Backfillの参照先は取得済み。削除・公開範囲変更があっても通常の取得に戻さない。
+		const resolveReference = async (target: string | IObject, sharedResolver?: Resolver) => {
+			if (silent !== 'backfill') return this.resolveNote(target, { resolver: sharedResolver });
+			const existing = await this.fetchNote(getApId(target));
+			return existing?.visibility === 'public' && !existing.localOnly ? existing : null;
+		};
+
 		// リプライ
 		const reply: MiNote | null = note.inReplyTo
-			? await this.resolveNote(note.inReplyTo, { resolver })
+			? await resolveReference(note.inReplyTo, resolver)
 				.then(async x => {
 					if (x == null) {
 						this.logger.warn('Specified inReplyTo, but not found');
@@ -272,7 +373,7 @@ export class ApNoteService {
 			> => {
 				if (!/^https?:/.test(uri)) return { status: 'permerror' };
 				try {
-					const res = await this.resolveNote(uri);
+					const res = await resolveReference(uri);
 					if (res == null) return { status: 'permerror' };
 					if (res.userHost === null && res.localOnly) return { status: 'permerror' };
 					return { status: 'ok', res };
@@ -288,6 +389,7 @@ export class ApNoteService {
 
 			quote = results.filter((x): x is { status: 'ok', res: MiNote } => x.status === 'ok').map(x => x.res).at(0);
 			if (!quote) {
+				if (silent === 'backfill') return null;
 				if (results.some(x => x.status === 'temperror')) {
 					throw new Error('quote resolve failed');
 				}
@@ -296,6 +398,7 @@ export class ApNoteService {
 
 		// vote
 		if (reply && reply.hasPoll) {
+			if (silent === 'backfill' && note.name) return null;
 			const poll = await this.pollsRepository.findOneByOrFail({ noteId: reply.id });
 
 			const tryCreateVote = async (name: string, index: number): Promise<null> => {
@@ -356,6 +459,91 @@ export class ApNoteService {
 		}
 	}
 
+	@bindThis
+	public async updateNote(value: string | IObject, resolver?: Resolver, silent = false): Promise<MiNote | null> {
+		if (resolver == null) resolver = await this.apResolverService.createResolver();
+
+		const object = await resolver.resolve(value);
+		const entryUri = getApId(value);
+
+		const err = this.validateNote(object, entryUri);
+		if (err) {
+			this.logger.error(err.message, {
+				resolver: { history: resolver.getHistory() },
+				value,
+				object,
+			});
+			throw new Error('invalid note');
+		}
+
+		const note = object as IPost;
+
+		// 投稿者をフェッチ
+		if (note.attributedTo == null) {
+			throw new Error('invalid note.attributedTo: ' + note.attributedTo);
+		}
+
+		const actor = await this.apPersonService.resolvePerson(getOneApId(note.attributedTo), resolver) as MiRemoteUser;
+
+		// 投稿者が凍結されていたらスキップ
+		if (actor.isSuspended) {
+			throw new Error('actor has been suspended');
+		}
+
+		const b_note = await this.notesRepository.findOneBy({
+			uri: entryUri,
+		}).then(x => {
+			if (x == null) throw new Error('note not found');
+			return x;
+		});
+
+		const limit = promiseLimit<MiDriveFile | null>(2);
+		const files = (await Promise.all(toArray(note.attachment).map(attach => (
+			limit(() => this.apImageService.resolveImage(actor, {
+				...attach,
+				sensitive: note.sensitive, // Noteがsensitiveなら添付もsensitiveにする
+			}))
+		)))).filter((x): x is MiDriveFile => x != null);
+
+		const cw = note.summary === '' ? null : note.summary;
+
+		// テキストのパース
+		let text: string | null = null;
+		if (note.source?.mediaType === 'text/x.misskeymarkdown' && typeof note.source.content === 'string') {
+			text = note.source.content;
+		} else if (typeof note._misskey_content !== 'undefined') {
+			text = note._misskey_content;
+		} else if (typeof note.content === 'string') {
+			text = this.apMfmService.htmlToMfm(note.content, { tag: note.tag, hasQuote: !!(note._misskey_quote ?? note.quoteUrl) });
+		}
+
+		const apHashtags = extractApHashtags(note.tag);
+
+		const emojis = await this.extractEmojis(note.tag ?? [], actor.host).catch(e => {
+			this.logger.info(`extractEmojis: ${e}`);
+			return [];
+		});
+
+		const apEmojis = emojis.map(emoji => emoji.name);
+
+		const poll = await this.apQuestionService.extractPollFromQuestion(note, resolver).catch(() => undefined);
+
+		try {
+			return await this.noteUpdateService.update(actor, {
+				updatedAt: note.updated ? new Date(note.updated) : null,
+				files,
+				cw,
+				text,
+				apHashtags,
+				apEmojis,
+				poll,
+			}, b_note);
+		} catch (err: any) {
+			this.logger.warn(`note update failed: ${err}`);
+			throw err;
+		}
+	}
+
 	/**
 	 * Noteを解決します。
 	 *
@@ -363,7 +551,7 @@ export class ApNoteService {
 	 * リモートサーバーからフェッチしてMisskeyに登録しそれを返します。
 	 */
 	@bindThis
-	public async resolveNote(value: string | IObject, options: { sentFrom?: URL, resolver?: Resolver } = {}): Promise<MiNote | null> {
+	public async resolveNote(value: string | IObject, options: { sentFrom?: URL, resolver?: Resolver, skipExisting?: boolean, backfill?: { actor?: MiRemoteUser } } = {}): Promise<MiNote | null> {
 		const uri = getApId(value);
 
 		if (!this.utilityService.isFederationAllowedUri(uri)) {
@@ -374,8 +562,12 @@ export class ApNoteService {
 
 		try {
 			//#region このサーバーに既に登録されていたらそれを返す
-			const exist = await this.fetchNote(uri);
-			if (exist) return exist;
+			if (options.skipExisting) {
+				if (await this.apDbResolverService.hasNoteFromApId(uri)) return null;
+			} else {
+				const exist = await this.fetchNote(uri);
+				if (exist) return exist;
+			}
 			//#endregion
 
 			if (this.utilityService.isUriLocal(uri)) {
@@ -386,7 +578,7 @@ export class ApNoteService {
 			// ここでuriの代わりに添付されてきたNote Objectが指定されていると、サーバーフェッチを経ずにノートが生成されるが
 			// 添付されてきたNote Objectは偽装されている可能性があるため、常にuriを指定してサーバーフェッチを行う。
 			const createFrom = options.sentFrom?.origin === new URL(uri).origin ? value : uri;
-			return await this.createNote(createFrom, undefined, options.resolver, true);
+			return await this.createNote(createFrom, options.backfill?.actor, options.resolver, options.backfill ? 'backfill' : true);
 		} finally {
 			unlock();
 		}

@@ -32,7 +32,7 @@ import { maybeMakeRelative, parseUrlForDisplay } from '@@/js/url.js';
 import type { MkABehavior } from '@/components/global/MkA.vue';
 import * as os from '@/os.js';
 import { useTooltip } from '@/composables/use-tooltip.js';
-import { isEnabledUrlPreview } from '@/utility/url-preview.js';
+import { getLocalUrlCard, isEnabledUrlPreview } from '@/utility/url-preview.js';
 
 const props = withDefaults(defineProps<{
 	url: string;
@@ -60,6 +60,7 @@ if (props.showUrlPreview && isEnabledUrlPreview.value) {
 	});
 
 	useTooltip(el, (showing) => {
+		if (getLocalUrlCard(props.url) != null) return;
 		previewShowing = showing;
 		const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkUrlPreviewPopup.vue')), {
 			showing,

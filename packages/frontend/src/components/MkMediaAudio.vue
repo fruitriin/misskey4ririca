@@ -10,9 +10,15 @@ SPDX-License-Identifier: AGPL-3.0-only
 		$style.root,
 		(audio.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive,
 	]"
+	@mousedown="onPointerDown"
+	@touchstart="onPointerDown"
+	@mouseup="onPointerUp"
+	@mouseleave="onPointerUp"
+	@touchend="onPointerUp"
+	@touchcancel="onPointerUp"
 	@contextmenu.stop="onContextmenu"
 >
-	<button v-if="hide" :class="$style.hidden" @click="reveal">
+	<button v-if="isActuallyHidden" :class="$style.hidden" @click="reveal">
 		<div :class="$style.hiddenTextWrapper">
 			<b v-if="audio.isSensitive" style="display: block;"><i class="ti ti-eye-exclamation"></i> {{ i18n.ts.sensitive }}{{ prefer.s.dataSaver.media ? ` (${i18n.ts.audio}${audio.size ? ' ' + bytes(audio.size) : ''})` : '' }}</b>
 			<b v-else style="display: block;"><i class="ti ti-music"></i> {{ prefer.s.dataSaver.media && audio.size ? bytes(audio.size) : i18n.ts.audio }}</b>
@@ -79,7 +85,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import bytes from '@/filters/bytes.js';
 import { i18n } from '@/i18n.js';
@@ -98,13 +104,30 @@ const emit = defineEmits<{
 
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss
 const hide = ref(shouldHideFileByDefault(props.audio));
+const isRevealingByTap = ref(false);
+const isActuallyHidden = computed(() => hide.value && !isRevealingByTap.value);
 
 async function reveal() {
+	if (prefer.s.revealSensitiveMediaByTapHold) {
+		return;
+	}
+
 	if (!(await canRevealFile(props.audio))) {
 		return;
 	}
 
 	hide.value = false;
+}
+
+function onPointerDown() {
+	if (!prefer.s.revealSensitiveMediaByTapHold) return;
+	if (!hide.value) return;
+	isRevealingByTap.value = true;
+}
+
+function onPointerUp() {
+	if (!prefer.s.revealSensitiveMediaByTapHold) return;
+	isRevealingByTap.value = false;
 }
 
 function showMenu(ev: PointerEvent) {

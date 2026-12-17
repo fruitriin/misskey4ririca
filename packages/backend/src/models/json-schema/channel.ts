@@ -65,6 +65,10 @@ export const packedChannelSchema = {
 			type: 'number',
 			nullable: false, optional: false,
 		},
+		followersCount: {
+			type: 'number',
+			nullable: false, optional: false,
+		},
 		notesCount: {
 			type: 'number',
 			nullable: false, optional: false,
@@ -78,6 +82,10 @@ export const packedChannelSchema = {
 			optional: false, nullable: false,
 		},
 		isFollowing: {
+			type: 'boolean',
+			optional: true, nullable: false,
+		},
+		hasPendingFollowRequest: {
 			type: 'boolean',
 			optional: true, nullable: false,
 		},
@@ -97,6 +105,26 @@ export const packedChannelSchema = {
 				optional: false, nullable: false,
 				ref: 'Note',
 			},
+		},
+		collaboratorIds: {
+			type: 'array',
+			optional: true, nullable: false,
+			items: {
+				type: 'string',
+				format: 'id',
+			},
+		},
+		isLocalOnly: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		isUnlisted: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		isFollowApprovalRequired: {
+			type: 'boolean',
+			optional: false, nullable: false,
 		},
 	},
 } as const;

@@ -21,6 +21,11 @@ function containsFocusTrappedElements(el: HTMLElement): boolean {
 	});
 }
 
+function getZIndex(el: HTMLElement): number {
+	// MkWindow はフォーカストラップに登録されず、前面に移動するたびにインラインの z-index が変わる。
+	return focusTrapElements.get(el) ?? (Number(el.style.zIndex) || 0);
+}
+
 function getHighestZIndexElement(): { el: HTMLElement; zIndex: number; } | null {
 	let highestZIndexElement: HTMLElement | null = null;
 	let highestZIndex = -Infinity;
@@ -63,6 +68,7 @@ function releaseFocusTrap(el: HTMLElement): void {
 				highestZIndexElement != null &&
 				siblingEl !== highestZIndexElement.el &&
 				!siblingEl.contains(highestZIndexElement.el) &&
+				getZIndex(siblingEl) <= highestZIndexElement.zIndex &&
 				!ignoreElements.includes(siblingEl.tagName.toLowerCase())
 			) {
 				siblingEl.inert = true;
@@ -74,7 +80,7 @@ function releaseFocusTrap(el: HTMLElement): void {
 	}
 }
 
-function applyFocusTrap(el: HTMLElement, hasInteractionWithOtherFocusTrappedEls: boolean): void {
+function applyFocusTrap(el: HTMLElement, zIndex: number, hasInteractionWithOtherFocusTrappedEls: boolean): void {
 	if (el.inert === true) {
 		el.inert = false;
 	}
@@ -83,6 +89,10 @@ function applyFocusTrap(el: HTMLElement, hasInteractionWithOtherFocusTrappedEls:
 		el.parentElement.childNodes.forEach((siblingNode) => {
 			const siblingEl = getHTMLElementOrNull(siblingNode);
 			if (!siblingEl) return;
+			if (siblingEl !== el && getZIndex(siblingEl) > zIndex) {
+				siblingEl.inert = false;
+				return;
+			}
 			if (
 				siblingEl !== el &&
 				(
@@ -94,7 +104,7 @@ function applyFocusTrap(el: HTMLElement, hasInteractionWithOtherFocusTrappedEls:
 				siblingEl.inert = true;
 			}
 		});
-		applyFocusTrap(el.parentElement, hasInteractionWithOtherFocusTrappedEls);
+		applyFocusTrap(el.parentElement, zIndex, hasInteractionWithOtherFocusTrappedEls);
 	}
 }
 
@@ -104,9 +114,9 @@ export function focusTrap(el: HTMLElement, { zIndex, hasInteractionWithOtherFocu
 	if (highestZIndexElement != null && zIndex < highestZIndexElement.zIndex) {
 		// Keep the lower layer registered so it can become active when the higher layer is released.
 		focusTrapElements.set(el, zIndex);
-		applyFocusTrap(highestZIndexElement.el, hasInteractionWithOtherFocusTrappedEls);
+		applyFocusTrap(highestZIndexElement.el, highestZIndexElement.zIndex, hasInteractionWithOtherFocusTrappedEls);
 	} else {
-		applyFocusTrap(el, hasInteractionWithOtherFocusTrappedEls);
+		applyFocusTrap(el, zIndex, hasInteractionWithOtherFocusTrappedEls);
 		focusTrapElements.set(el, zIndex);
 	}
 

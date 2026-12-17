@@ -44,6 +44,7 @@ import { TickChartsProcessorService } from './processors/TickChartsProcessorServ
 import { AggregateRetentionProcessorService } from './processors/AggregateRetentionProcessorService.js';
 import { ExportFavoritesProcessorService } from './processors/ExportFavoritesProcessorService.js';
 import { RelationshipProcessorService } from './processors/RelationshipProcessorService.js';
+import { NotifyWeeklyStatsReadyProcessorService } from './processors/NotifyWeeklyStatsReadyProcessorService.js';
 
 @Module({
 	imports: [
@@ -88,6 +89,7 @@ import { RelationshipProcessorService } from './processors/RelationshipProcessor
 		AggregateRetentionProcessorService,
 		CheckExpiredMutingsProcessorService,
 		CheckModeratorsActivityProcessorService,
+		NotifyWeeklyStatsReadyProcessorService,
 		CleanRemoteNotesProcessorService,
 		QueueProcessorService,
 	],

@@ -14,9 +14,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			sandbox="allow-popups allow-popups-to-escape-sandbox allow-scripts allow-storage-access-by-user-activation allow-same-origin"
 			referrerpolicy="strict-origin-when-cross-origin"
 			scrolling="no"
-			:allow="player.allow == null ? 'autoplay;encrypted-media;fullscreen' : player.allow.filter(x => ['autoplay', 'clipboard-write', 'fullscreen', 'encrypted-media', 'picture-in-picture', 'web-share'].includes(x)).join(';')"
+			:allow="playerPermissions"
 			:class="$style.playerIframe"
-			:src="transformPlayerUrl(player.url)"
+			:src="transformPlayerUrl(player.url, autoplay)"
 			:style="{ border: 0 }"
 		></iframe>
 		<span v-else>invalid url</span>
@@ -45,6 +45,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 		</MkButton>
 	</div>
 </template>
+<MkUrlCallsCard v-else-if="localCard?.kind === 'calls'" :roomId="localCard.id"/>
+<MkUrlEventCard v-else-if="localCard?.kind === 'event'" :eventId="localCard.id"/>
 <div v-else>
 	<component :is="self ? 'MkA' : 'a'" :class="[$style.link, { [$style.compact]: compact }]" :[attr]="maybeRelativeUrl" rel="nofollow noopener" :target="target" :title="url">
 		<div v-if="thumbnail && !sensitive" :class="$style.thumbnail" :style="prefer.s.dataSaver.urlPreviewThumbnail ? '' : { backgroundImage: `url('${thumbnail}')` }">
@@ -73,7 +75,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</MkButton>
 		</div>
 		<div v-if="!playerEnabled && player.url" :class="$style.action">
-			<MkButton :small="true" inline @click="playerEnabled = true">
+			<MkButton :small="true" inline @click="enablePlayer">
 				<i class="ti ti-player-play"></i> {{ i18n.ts.enablePlayer }}
 			</MkButton>
 			<MkButton v-if="!isMobile" :small="true" inline @click="openPlayer()">
@@ -94,7 +96,9 @@ import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import MkButton from '@/components/MkButton.vue';
-import { transformPlayerUrl } from '@/utility/url-preview.js';
+import MkUrlCallsCard from '@/components/MkUrlCallsCard.vue';
+import MkUrlEventCard from '@/components/MkUrlEventCard.vue';
+import { getLocalUrlCard, transformPlayerUrl } from '@/utility/url-preview.js';
 import { store } from '@/store.js';
 import { prefer } from '@/preferences.js';
 
@@ -126,6 +130,13 @@ const sitename = computed(() => summalyResult.value?.sitename ?? null);
 const sensitive = computed(() => summalyResult.value?.sensitive ?? false);
 const player = computed(() => summalyResult.value?.player ?? { url: null, width: null, height: null });
 const playerEnabled = ref(false); // 初期値はsummaly取り終わったあとに設定
+const autoplay = ref(false);
+const playerPermissions = computed(() => {
+	const allowed = ['clipboard-write', 'fullscreen', 'encrypted-media', 'picture-in-picture', 'web-share'];
+	if (autoplay.value) allowed.push('autoplay');
+	const requested = summalyResult.value?.player?.allow ?? ['autoplay', 'encrypted-media', 'fullscreen'];
+	return requested.filter(x => allowed.includes(x)).join(';');
+});
 const tweetId = ref<string | null>(null);
 const tweetExpanded = ref(false); // 初期値はsummaly取り終わったあとに設定
 let tweetExpandedByUser = false;
@@ -143,8 +154,9 @@ onDeactivated(() => {
 	playerEnabled.value = false;
 });
 
-const requestUrl = new URL(props.url, window.location.href);
+const requestUrl = new URL(props.url, local);
 if (!['http:', 'https:'].includes(requestUrl.protocol)) throw new Error('invalid url');
+const localCard = getLocalUrlCard(requestUrl.href);
 
 if (requestUrl.hostname === 'twitter.com' || requestUrl.hostname === 'mobile.twitter.com' || requestUrl.hostname === 'x.com' || requestUrl.hostname === 'mobile.x.com') {
 	const m = requestUrl.pathname.match(/^\/.+\/status(?:es)?\/(\d+)/);
@@ -157,43 +169,46 @@ if (requestUrl.hostname === 'music.youtube.com' && requestUrl.pathname.match('^/
 
 requestUrl.hash = '';
 
-window.fetch(`/url?url=${encodeURIComponent(requestUrl.href)}&lang=${versatileLang}`)
-	.then(res => {
-		if (!res.ok) {
+if (localCard == null) {
+	window.fetch(`/url?url=${encodeURIComponent(requestUrl.href)}&lang=${versatileLang}`)
+		.then(res => {
+			if (!res.ok) {
+				if (_DEV_) {
+					console.warn(`[HTTP${res.status}] Failed to fetch url preview`);
+				}
+				return null;
+			}
+			return res.json();
+		})
+		.catch(err => {
 			if (_DEV_) {
-				console.warn(`[HTTP${res.status}] Failed to fetch url preview`);
+				console.warn('Failed to fetch url preview', err);
 			}
 			return null;
-		}
-
-		return res.json();
-	})
-	.catch(err => {
-		if (_DEV_) {
-			console.warn('Failed to fetch url preview', err);
-		}
-		return null;
-	})
-	.then((info: SummalyResult | null) => {
-		if (!info || info.url == null) {
+		})
+		.then((info: SummalyResult | null) => {
 			fetching.value = false;
-			unknownUrl.value = true;
-			autoExpandTweet();
-			return;
-		}
-
-		fetching.value = false;
-		unknownUrl.value = false;
-
-		summalyResult.value = info;
-
-		if (!info.sensitive) {
-			autoExpandTweet();
-			if (!isDeactivated) {
-				playerEnabled.value = (props.showActions && prefer.s.expandUrlPreviewAutomatically);
+			if (!info || info.url == null) {
+				unknownUrl.value = true;
+				autoExpandTweet();
+				return;
 			}
-		}
-	});
+			summalyResult.value = info;
+			if (!info.sensitive) {
+				autoExpandTweet();
+				if (!isDeactivated && props.showActions) {
+					// Type4ny のプレイヤー自動表示は再生せず、上流の自動展開を選んだ場合だけ再生設定に従う。
+					autoplay.value = prefer.s.expandUrlPreviewAutomatically && prefer.s.autoplayEmbededPlayerOfUrlPreview;
+					playerEnabled.value = prefer.s.alwaysShowPlayer || prefer.s.expandUrlPreviewAutomatically;
+				}
+			}
+		});
+}
+
+function enablePlayer() {
+	autoplay.value = prefer.s.autoplayEmbededPlayerOfUrlPreview;
+	playerEnabled.value = true;
+}
 
 function setTweetExpanded(expanded: boolean) {
 	tweetExpandedByUser = true;
@@ -201,7 +216,7 @@ function setTweetExpanded(expanded: boolean) {
 }
 
 function autoExpandTweet() {
-	if (props.detail && !tweetExpandedByUser) tweetExpanded.value = true;
+	if ((props.detail || prefer.s.alwaysExpandTweet) && !tweetExpandedByUser) tweetExpanded.value = true;
 }
 
 function adjustTweetHeight(message: MessageEvent) {
@@ -214,10 +229,8 @@ function adjustTweetHeight(message: MessageEvent) {
 }
 
 function openPlayer(): void {
-	if (!summalyResult.value) return;
-
 	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkYouTubePlayer.vue')), {
-		urlOrSummalyResult: summalyResult.value,
+		url: requestUrl.href,
 	}, {
 		closed: () => {
 			dispose();

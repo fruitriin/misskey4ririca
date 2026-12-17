@@ -17,12 +17,14 @@ import { MiAccessToken } from '@/models/AccessToken.js';
 import { MiAd } from '@/models/Ad.js';
 import { MiAnnouncement } from '@/models/Announcement.js';
 import { MiAnnouncementRead } from '@/models/AnnouncementRead.js';
+import { MiAnnouncementReaction } from '@/models/AnnouncementReaction.js';
 import { MiAntenna } from '@/models/Antenna.js';
 import { MiApp } from '@/models/App.js';
 import { MiAvatarDecoration } from '@/models/AvatarDecoration.js';
 import { MiAuthSession } from '@/models/AuthSession.js';
 import { MiBlocking } from '@/models/Blocking.js';
 import { MiChannelFollowing } from '@/models/ChannelFollowing.js';
+import { MiChannelFollowRequest } from '@/models/ChannelFollowRequest.js';
 import { MiChannelFavorite } from '@/models/ChannelFavorite.js';
 import { MiChannelMuting } from '@/models/ChannelMuting.js';
 import { MiClip } from '@/models/Clip.js';
@@ -31,11 +33,13 @@ import { MiClipFavorite } from '@/models/ClipFavorite.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
 import { MiDriveFolder } from '@/models/DriveFolder.js';
 import { MiEmoji } from '@/models/Emoji.js';
+import { MiEmojiRequest } from '@/models/EmojiRequest.js';
 import { MiFollowing } from '@/models/Following.js';
 import { MiFollowRequest } from '@/models/FollowRequest.js';
 import { MiGalleryLike } from '@/models/GalleryLike.js';
 import { MiGalleryPost } from '@/models/GalleryPost.js';
 import { MiHashtag } from '@/models/Hashtag.js';
+import { MiHashtagFollowing } from '@/models/HashtagFollowing.js';
 import { MiInstance } from '@/models/Instance.js';
 import { MiMeta } from '@/models/Meta.js';
 import { MiModerationLog } from '@/models/ModerationLog.js';
@@ -60,6 +64,7 @@ import { MiSignin } from '@/models/Signin.js';
 import { MiSwSubscription } from '@/models/SwSubscription.js';
 import { MiUsedUsername } from '@/models/UsedUsername.js';
 import { MiUser } from '@/models/User.js';
+import { MiInboxRule } from '@/models/InboxRule.js';
 import { MiUserIp } from '@/models/UserIp.js';
 import { MiUserKeypair } from '@/models/UserKeypair.js';
 import { MiUserList } from '@/models/UserList.js';
@@ -83,10 +88,14 @@ import { MiChatMessage } from '@/models/ChatMessage.js';
 import { MiChatRoom } from '@/models/ChatRoom.js';
 import { MiChatRoomMembership } from '@/models/ChatRoomMembership.js';
 import { MiChatRoomInvitation } from '@/models/ChatRoomInvitation.js';
+import { MiCallsModerationLog } from '@/models/CallsModerationLog.js';
+import { MiCallsParticipant } from '@/models/CallsParticipant.js';
+import { MiCallsRoom } from '@/models/CallsRoom.js';
 import { MiBubbleGameRecord } from '@/models/BubbleGameRecord.js';
 import { MiReversiGame } from '@/models/ReversiGame.js';
 import { MiChatApproval } from '@/models/ChatApproval.js';
 import { MiSystemAccount } from '@/models/SystemAccount.js';
+import { MiEvent } from '@/models/Event.js';
 
 pg.types.setTypeParser(20, Number);
 
@@ -178,8 +187,10 @@ class MyCustomLogger implements Logger {
 }
 
 export const entities = [
+	MiInboxRule,
 	MiAnnouncement,
 	MiAnnouncementRead,
+	MiAnnouncementReaction,
 	MiMeta,
 	MiInstance,
 	MiApp,
@@ -215,7 +226,9 @@ export const entities = [
 	MiPoll,
 	MiPollVote,
 	MiEmoji,
+	MiEmojiRequest,
 	MiHashtag,
+	MiHashtagFollowing,
 	MiSwSubscription,
 	MiSystemAccount,
 	MiAbuseUserReport,
@@ -232,6 +245,7 @@ export const entities = [
 	MiRelay,
 	MiChannel,
 	MiChannelFollowing,
+	MiChannelFollowRequest,
 	MiChannelFavorite,
 	MiChannelMuting,
 	MiRegistryItem,
@@ -251,9 +265,13 @@ export const entities = [
 	MiChatRoom,
 	MiChatRoomMembership,
 	MiChatRoomInvitation,
+	MiCallsRoom,
+	MiCallsParticipant,
+	MiCallsModerationLog,
 	MiChatApproval,
 	MiBubbleGameRecord,
 	MiReversiGame,
+	MiEvent,
 	...charts,
 ];
 

@@ -41,6 +41,7 @@ type Source = {
 	trustProxy?: FastifyServerOptions['trustProxy'];
 	chmodSocket?: string;
 	enableIpRateLimit?: boolean;
+	guestTimelinePagesPerMinute?: number;
 	disableHsts?: boolean;
 	db: {
 		host: string;
@@ -83,6 +84,27 @@ type Source = {
 		replayIntegration?: Parameters<typeof SentryVue.replayIntegration>[0] | null;
 	};
 
+	adminUserName?: string;
+	adminPassword?: string;
+	rootUserName?: string;
+	rootPassword?: string;
+
+	objectStorage?: {
+		useObjectStorage: boolean;
+		objectStorageBaseUrl: string;
+		objectStorageBucket: string;
+		objectStoragePrefix: string;
+		objectStorageEndpoint: string;
+		objectStorageRegion: string;
+		objectStoragePort?: number;
+		objectStorageAccessKey: string;
+		objectStorageSecretKey: string;
+		objectStorageUseSSL?: boolean;
+		objectStorageUseProxy?: boolean;
+		objectStorageSetPublicRead?: boolean;
+		objectStorageS3ForcePathStyle?: boolean;
+	};
+
 	publishTarballInsteadOfProvideRepositoryUrl?: boolean;
 
 	setupPassword?: string;
@@ -113,11 +135,26 @@ type Source = {
 	inboxJobMaxAttempts?: number;
 
 	mediaProxy?: string;
+	urlPreviewSummaryProxyUrl?: string;
 	videoThumbnailGenerator?: string;
+	cloudflareRealtime?: {
+		enabled?: boolean;
+		appId: string;
+		appSecret: string;
+		maxSessionsPerApplication?: number;
+		maxPublishedTracksPerApplication?: number;
+		disabledApplicationIds?: string[];
+		turn?: {
+			tokenId: string;
+			apiToken: string;
+			ttl?: number;
+		};
+	};
 
 	perChannelMaxNoteCacheCount?: number;
 	perUserNotificationsMaxCount?: number;
 	deactivateAntennaThreshold?: number;
+	maxLocalUsers?: number;
 	pidFile: string;
 
 	logging?: {
@@ -139,6 +176,7 @@ export type Config = {
 	trustProxy: NonNullable<FastifyServerOptions['trustProxy']>;
 	chmodSocket: string | undefined;
 	enableIpRateLimit: boolean;
+	guestTimelinePagesPerMinute: number;
 	disableHsts: boolean | undefined;
 	db: {
 		host: string;
@@ -178,6 +216,19 @@ export type Config = {
 	id: string;
 	outgoingAddress: string | undefined;
 	outgoingAddressFamily: 'ipv4' | 'ipv6' | 'dual' | undefined;
+	cloudflareRealtime: {
+		enabled: boolean;
+		appId: string;
+		appSecret: string;
+		maxSessionsPerApplication: number;
+		maxPublishedTracksPerApplication: number;
+		disabledApplicationIds: string[];
+		turn?: {
+			tokenId: string;
+			apiToken: string;
+			ttl: number;
+		};
+	} | undefined;
 	deliverJobConcurrency: number | undefined;
 	inboxJobConcurrency: number | undefined;
 	relationshipJobConcurrency: number | undefined;
@@ -214,6 +265,7 @@ export type Config = {
 	rootDir: string;
 	mediaProxy: string;
 	externalMediaProxyEnabled: boolean;
+	urlPreviewSummaryProxyUrl: string | null;
 	videoThumbnailGenerator: string | null;
 	redis: RedisOptionsResolved;
 	redisForPubsub: RedisOptionsResolved;
@@ -230,6 +282,26 @@ export type Config = {
 	perChannelMaxNoteCacheCount: number;
 	perUserNotificationsMaxCount: number;
 	deactivateAntennaThreshold: number;
+	maxLocalUsers: number;
+	adminUserName: string | undefined;
+	adminPassword: string | undefined;
+	rootUserName: string | undefined;
+	rootPassword: string | undefined;
+	objectStorage?: {
+		useObjectStorage?: boolean;
+		objectStorageBaseUrl?: string;
+		objectStorageBucket?: string;
+		objectStoragePrefix?: string;
+		objectStorageEndpoint?: string;
+		objectStorageRegion?: string;
+		objectStoragePort?: number;
+		objectStorageAccessKey?: string;
+		objectStorageSecretKey?: string;
+		objectStorageUseSSL?: boolean;
+		objectStorageUseProxy?: boolean;
+		objectStorageSetPublicRead?: boolean;
+		objectStorageS3ForcePathStyle?: boolean;
+	};
 	pidFile: string;
 };
 
@@ -270,6 +342,30 @@ export function loadConfig(): Config {
 	const frontendEmbedManifestExists = fs.existsSync(resolve(projectBuiltDir, '_frontend_embed_vite_/manifest.json'));
 
 	const config = loadYaml(fs.readFileSync(path, 'utf-8')) as Source;
+	const guestTimelinePagesPerMinute = config.guestTimelinePagesPerMinute ?? 5;
+	if (!Number.isSafeInteger(guestTimelinePagesPerMinute) || guestTimelinePagesPerMinute < 0) {
+		throw new Error('guestTimelinePagesPerMinute must be a non-negative integer');
+	}
+	if (config.cloudflareRealtime != null) {
+		if (config.cloudflareRealtime.appId.trim() === '' || config.cloudflareRealtime.appSecret.trim() === '') {
+			throw new Error('cloudflareRealtime.appId and appSecret must both be non-empty');
+		}
+		if (config.cloudflareRealtime.turn != null) {
+			if (config.cloudflareRealtime.turn.tokenId.trim() === '' || config.cloudflareRealtime.turn.apiToken.trim() === '') {
+				throw new Error('cloudflareRealtime.turn.tokenId and apiToken must both be non-empty');
+			}
+			const ttl = config.cloudflareRealtime.turn.ttl ?? 3600;
+			if (!Number.isSafeInteger(ttl) || ttl < 60 || ttl > 86400) {
+				throw new Error('cloudflareRealtime.turn.ttl must be an integer between 60 and 86400 seconds');
+			}
+		}
+		for (const [name, value] of Object.entries({
+			maxSessionsPerApplication: config.cloudflareRealtime.maxSessionsPerApplication ?? 100,
+			maxPublishedTracksPerApplication: config.cloudflareRealtime.maxPublishedTracksPerApplication ?? 64,
+		})) {
+			if (!Number.isSafeInteger(value) || value < 1 || value > 10_000) throw new Error(`cloudflareRealtime.${name} must be an integer between 1 and 10000`);
+		}
+	}
 
 	const url = tryCreateUrl(config.url ?? process.env.MISSKEY_URL ?? '');
 	const version = meta.version;
@@ -306,6 +402,7 @@ export function loadConfig(): Config {
 		chmodSocket: config.chmodSocket,
 		disableHsts: config.disableHsts,
 		enableIpRateLimit: config.enableIpRateLimit ?? true,
+		guestTimelinePagesPerMinute,
 		host,
 		hostname,
 		scheme,
@@ -336,6 +433,19 @@ export function loadConfig(): Config {
 		threadPoolSize: config.threadPoolSize ?? 1,
 		outgoingAddress: config.outgoingAddress,
 		outgoingAddressFamily: config.outgoingAddressFamily,
+		cloudflareRealtime: config.cloudflareRealtime == null ? undefined : {
+			enabled: config.cloudflareRealtime.enabled ?? true,
+			appId: config.cloudflareRealtime.appId,
+			appSecret: config.cloudflareRealtime.appSecret,
+			maxSessionsPerApplication: config.cloudflareRealtime.maxSessionsPerApplication ?? 100,
+			maxPublishedTracksPerApplication: config.cloudflareRealtime.maxPublishedTracksPerApplication ?? 64,
+			disabledApplicationIds: config.cloudflareRealtime.disabledApplicationIds ?? [],
+			turn: config.cloudflareRealtime.turn == null ? undefined : {
+				tokenId: config.cloudflareRealtime.turn.tokenId,
+				apiToken: config.cloudflareRealtime.turn.apiToken,
+				ttl: config.cloudflareRealtime.turn.ttl ?? 3600,
+			},
+		},
 		deliverJobConcurrency: validateJobConcurrency('deliverJobConcurrency', config.deliverJobConcurrency),
 		inboxJobConcurrency: validateJobConcurrency('inboxJobConcurrency', config.inboxJobConcurrency),
 		relationshipJobConcurrency: validateJobConcurrency('relationshipJobConcurrency', config.relationshipJobConcurrency),
@@ -346,6 +456,7 @@ export function loadConfig(): Config {
 		inboxJobMaxAttempts: config.inboxJobMaxAttempts,
 		mediaProxy: externalMediaProxy ?? internalMediaProxy,
 		externalMediaProxyEnabled: externalMediaProxy !== null && externalMediaProxy !== internalMediaProxy,
+		urlPreviewSummaryProxyUrl: validateUrlPreviewSummaryProxyUrl(config.urlPreviewSummaryProxyUrl),
 		videoThumbnailGenerator: config.videoThumbnailGenerator ?
 			config.videoThumbnailGenerator.endsWith('/') ? config.videoThumbnailGenerator.substring(0, config.videoThumbnailGenerator.length - 1) : config.videoThumbnailGenerator
 			: null,
@@ -356,6 +467,12 @@ export function loadConfig(): Config {
 		perChannelMaxNoteCacheCount: config.perChannelMaxNoteCacheCount ?? 1000,
 		perUserNotificationsMaxCount: config.perUserNotificationsMaxCount ?? 500,
 		deactivateAntennaThreshold: config.deactivateAntennaThreshold ?? (1000 * 60 * 60 * 24 * 7),
+		maxLocalUsers: config.maxLocalUsers ?? -1,
+		adminUserName: config.adminUserName,
+		adminPassword: config.adminPassword,
+		rootUserName: config.rootUserName,
+		rootPassword: config.rootPassword,
+		objectStorage: config.objectStorage ?? {},
 		pidFile: config.pidFile,
 		logging: config.logging,
 	};
@@ -367,6 +484,18 @@ function tryCreateUrl(url: string) {
 	} catch (_) {
 		throw new Error(`url="${url}" is not a valid URL.`);
 	}
+}
+
+function validateUrlPreviewSummaryProxyUrl(value: string | undefined) {
+	const proxyUrl = value?.trim();
+	if (proxyUrl == null || proxyUrl === '') return null;
+
+	// 管理画面（meta）の値より優先するので、書き間違いは起動時に設定キーを明示して落とす
+	const parsedUrl = URL.parse(proxyUrl);
+	if (parsedUrl == null || (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:')) {
+		throw new Error(`urlPreviewSummaryProxyUrl=${JSON.stringify(value)} is invalid. It must be an http or https URL.`);
+	}
+	return proxyUrl;
 }
 
 function validateJobConcurrency(key: string, value: number | undefined) {

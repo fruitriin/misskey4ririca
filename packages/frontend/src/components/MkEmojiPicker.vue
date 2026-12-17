@@ -4,7 +4,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div class="omfetrab" :class="['s' + size, 'w' + width, 'h' + height, { asDrawer, asWindow }]" :style="{ maxHeight: maxHeight ? maxHeight + 'px' : undefined }">
+<div class="omfetrab _popup" :class="['s' + size, 'w' + width, 'h' + height, { asDrawer, asWindow, allowWideCustomEmojis: prefer.s.allowWideCustomEmojisInPicker }]" :style="{ maxHeight: maxHeight ? maxHeight + 'px' : undefined }">
 	<input
 		ref="searchEl"
 		:value="q"
@@ -29,6 +29,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:disabled="!canReact(emoji)"
 					:title="emoji.name"
 					tabindex="0"
+					@pointerenter="(ev) => startPreview(`:${emoji.name}:`, ev)"
+					@pointerleave="leavePreview"
+					@pointerdown="(ev) => startTouchPreview(`:${emoji.name}:`, ev)"
+					@pointerup="endTouchPreview"
+					@pointercancel="cancelTouchPreview"
 					@click="chosen(emoji, $event)"
 				>
 					<MkCustomEmoji class="emoji" :name="emoji.name" :fallbackToImage="true"/>
@@ -41,9 +46,38 @@ SPDX-License-Identifier: AGPL-3.0-only
 					class="_button item"
 					:title="emoji.name"
 					tabindex="0"
+					@pointerenter="(ev) => startPreview(emoji.char, ev)"
+					@pointerleave="leavePreview"
+					@pointerdown="(ev) => startTouchPreview(emoji.char, ev)"
+					@pointerup="endTouchPreview"
+					@pointercancel="cancelTouchPreview"
 					@click="chosen(emoji, $event)"
 				>
 					<MkEmoji class="emoji" :emoji="emoji.char"/>
+				</button>
+			</div>
+		</section>
+
+		<section v-if="q === '' && (suggestedEmojis.length > 0 || suggestionLoading)" class="suggested">
+			<header class="_acrylic"><i class="ti ti-sparkles ti-fw"></i> {{ i18n.ts.emojiSuggestions }}</header>
+			<MkLoading v-if="suggestionLoading" :mini="true" role="status" :aria-label="i18n.ts.loading"/>
+			<div class="body">
+				<button
+					v-for="emoji in suggestedEmojis"
+					:key="emoji.name"
+					:data-emoji="`:${emoji.name}:`"
+					class="_button item suggestedItem"
+					:disabled="!canReact(emoji)"
+					:title="emoji.name"
+					tabindex="0"
+					@pointerenter="(ev) => startPreview(`:${emoji.name}:`, ev)"
+					@pointerleave="leavePreview"
+					@pointerdown="(ev) => startTouchPreview(`:${emoji.name}:`, ev)"
+					@pointerup="endTouchPreview"
+					@pointercancel="cancelTouchPreview"
+					@click="chosen(emoji, $event)"
+				>
+					<MkCustomEmoji class="emoji" :name="emoji.name" :normal="true"/>
 				</button>
 			</div>
 		</section>
@@ -58,7 +92,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 						class="_button item"
 						:disabled="!canReact(emoji)"
 						tabindex="0"
-						@pointerenter="computeButtonTitle"
+						@pointerenter="(ev) => { startPreview(getKey(emoji), ev); computeButtonTitle(ev); }"
+						@pointerleave="leavePreview"
+						@pointerdown="(ev) => startTouchPreview(getKey(emoji), ev)"
+						@pointerup="endTouchPreview"
+						@pointercancel="cancelTouchPreview"
 						@click="chosen(emoji, $event)"
 					>
 						<MkCustomEmoji v-if="!emoji.hasOwnProperty('char')" class="emoji" :name="getKey(emoji)" :normal="true"/>
@@ -77,7 +115,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 						class="_button item"
 						:disabled="!canReact(emoji)"
 						:data-emoji="getKey(emoji)"
-						@pointerenter="computeButtonTitle"
+						@pointerenter="(ev) => { startPreview(getKey(emoji), ev); computeButtonTitle(ev); }"
+						@pointerleave="leavePreview"
+						@pointerdown="(ev) => startTouchPreview(getKey(emoji), ev)"
+						@pointerup="endTouchPreview"
+						@pointercancel="cancelTouchPreview"
 						@click="chosen(emoji, $event)"
 					>
 						<MkCustomEmoji v-if="!emoji.hasOwnProperty('char')" class="emoji" :name="getKey(emoji)" :normal="true"/>
@@ -98,13 +140,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:hasChildSection="child.children.length !== 0"
 				:customEmojiTree="child.children"
 				@chosen="chosen"
+				@previewEnter="(emoji: string, ev: PointerEvent) => startPreview(emoji, ev)"
+				@previewTouchStart="(emoji: string, ev: PointerEvent) => startTouchPreview(emoji, ev)"
+				@previewLeave="endPreview"
+				@previewTouchEnd="endTouchPreview"
+				@previewTouchCancel="cancelTouchPreview"
 			>
 				{{ child.value || i18n.ts.other }}
 			</XSection>
 		</div>
 		<div v-once class="group">
 			<header class="_acrylic">{{ i18n.ts.emoji }}</header>
-			<XSection v-for="category in categories" :key="category" :emojis="emojiCharByCategory.get(category) ?? []" :hasChildSection="false" @chosen="chosen">{{ category }}</XSection>
+			<XSection v-for="category in categories" :key="category" :emojis="emojiCharByCategory.get(category) ?? []" :hasChildSection="false" @chosen="chosen" @previewEnter="(emoji: string, ev: PointerEvent) => startPreview(emoji, ev)" @previewTouchStart="(emoji: string, ev: PointerEvent) => startTouchPreview(emoji, ev)" @previewLeave="endPreview" @previewTouchEnd="endTouchPreview" @previewTouchCancel="cancelTouchPreview">{{ category }}</XSection>
 		</div>
 	</div>
 	<div class="tabs">
@@ -117,7 +164,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, useTemplateRef, computed, watch, onMounted } from 'vue';
+import { ref, useTemplateRef, computed, watch, onMounted, onUnmounted, defineAsyncComponent } from 'vue';
 import * as Misskey from 'misskey-js';
 import {
 	emojilist,
@@ -137,14 +184,22 @@ import { isTouchUsing } from '@/utility/touch.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { i18n } from '@/i18n.js';
 import { store } from '@/store.js';
-import { customEmojiCategories, customEmojis, customEmojisMap } from '@/custom-emojis.js';
+import { customEmojiCategories, customEmojis, customEmojisMap, fetchCustomEmojis } from '@/custom-emojis.js';
 import { $i } from '@/i.js';
 import { checkReactionPermissions } from '@/utility/check-reaction-permissions.js';
 import { prefer } from '@/preferences.js';
 import { useRouter } from '@/router.js';
 import { haptic } from '@/utility/haptic.js';
+import { instance } from '@/instance.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 
 const router = useRouter();
+const PREVIEW_DELAY = 500;
+const FALLBACK_SUGGESTION_LIMIT = 8;
+
+type EmojiSuggestionResponse = Misskey.Endpoints['notes/reactions/suggestions']['res'];
+type EmojiSuggestionItem = EmojiSuggestionResponse['items'][number];
+type EmojiSuggestionRequest = Misskey.Endpoints['notes/reactions/suggestions']['req'];
 
 const props = withDefaults(defineProps<{
 	showPinned?: boolean;
@@ -162,6 +217,104 @@ const emit = defineEmits<{
 	(ev: 'chosen', v: string): void;
 	(ev: 'esc'): void;
 }>();
+
+let previewTimer: number | null = null;
+let previewPopupDispose: (() => void) | null = null;
+let closePreviewPopup: (() => void) | null = null;
+let suppressNextClick = false;
+
+function clearPreviewTimer(): void {
+	if (previewTimer !== null) {
+		window.clearTimeout(previewTimer);
+		previewTimer = null;
+	}
+}
+
+function hidePreviewPopup(): void {
+	if (closePreviewPopup) {
+		closePreviewPopup();
+		closePreviewPopup = null;
+	}
+	previewPopupDispose = null;
+}
+
+function showPreviewPopup(emoji: string, anchorElement: HTMLElement): void {
+	hidePreviewPopup();
+
+	const showing = ref(true);
+	const { dispose } = os.popup(defineAsyncComponent(() => import('@/components/MkEmojiPreviewPopup.vue')), {
+		showing,
+		emoji,
+		anchorElement,
+	}, {
+		closed: () => {
+			if (previewPopupDispose === dispose) {
+				previewPopupDispose = null;
+				closePreviewPopup = null;
+			}
+			dispose();
+		},
+	});
+
+	previewPopupDispose = dispose;
+	closePreviewPopup = () => {
+		showing.value = false;
+	};
+}
+
+function schedulePreview(emoji: string, target: HTMLElement, options: { suppressClickOnOpen?: boolean } = {}): void {
+	clearPreviewTimer();
+	hidePreviewPopup();
+
+	previewTimer = window.setTimeout(() => {
+		showPreviewPopup(emoji, target);
+		if (options.suppressClickOnOpen) suppressNextClick = true;
+	}, PREVIEW_DELAY);
+}
+
+function startPreview(emoji: string, ev: PointerEvent): void {
+	if (ev.pointerType === 'touch') return;
+
+	const target = ev.currentTarget as HTMLElement | null;
+	if (target == null) return;
+
+	schedulePreview(emoji, target);
+}
+
+function startTouchPreview(emoji: string, ev: PointerEvent): void {
+	if (ev.pointerType !== 'touch') return;
+
+	const target = ev.currentTarget as HTMLElement | null;
+	if (target == null) return;
+
+	suppressNextClick = false;
+	schedulePreview(emoji, target, { suppressClickOnOpen: true });
+}
+
+function endPreview(): void {
+	clearPreviewTimer();
+	hidePreviewPopup();
+}
+
+function endTouchPreview(ev: PointerEvent): void {
+	if (ev.pointerType !== 'touch') return;
+	endPreview();
+}
+
+function cancelTouchPreview(ev: PointerEvent): void {
+	if (ev.pointerType !== 'touch') return;
+	suppressNextClick = false;
+	endPreview();
+}
+
+function leavePreview(ev: PointerEvent): void {
+	if (ev.pointerType === 'touch') {
+		cancelTouchPreview(ev);
+		return;
+	}
+
+	endPreview();
+}
 
 const searchEl = useTemplateRef('searchEl');
 const emojisEl = useTemplateRef('emojisEl');
@@ -188,7 +341,11 @@ const height = computed(() => emojiPickerHeight.value);
 const q = ref<string>('');
 const searchResultCustom = ref<Misskey.entities.EmojiSimple[]>([]);
 const searchResultUnicode = ref<UnicodeEmojiDef[]>([]);
+const suggestedEmojis = ref<Misskey.entities.EmojiSimple[]>([]);
+const suggestionLoading = ref(false);
 const tab = ref<'index' | 'custom' | 'unicode' | 'tags'>('index');
+
+let suggestionAbortController: AbortController | null = null;
 
 const customEmojiFolderRoot = computed(() => {
 	const root: CustomEmojiFolderTree = { value: '', category: '', children: [] };
@@ -372,12 +529,123 @@ watch(q, () => {
 	searchResultUnicode.value = Array.from(searchUnicode());
 });
 
+watch(() => [
+	props.asReactionPicker,
+	props.targetNote?.id,
+	props.targetNote?.visibility,
+	instance.emojiSuggestion?.enabled,
+], () => {
+	loadSuggestedEmojis();
+}, {
+	immediate: true,
+});
+
 function canReact(emoji: Misskey.entities.EmojiSimple | UnicodeEmojiDef | string): boolean {
 	return !props.targetNote || checkReactionPermissions($i!, props.targetNote, emoji);
 }
 
 function canReactToEmoji(emoji: string): boolean {
 	return canReact(getDef(emoji));
+}
+
+function canRequestSuggestions(): boolean {
+	const note = props.targetNote;
+
+	return props.asReactionPicker === true &&
+		instance.emojiSuggestion?.enabled === true &&
+		note != null &&
+		(note.visibility === 'public' || note.visibility === 'home');
+}
+
+function clearSuggestionRequest(): void {
+	suggestionLoading.value = false;
+	if (suggestionAbortController !== null) {
+		suggestionAbortController.abort();
+		suggestionAbortController = null;
+	}
+}
+
+function normalizeSuggestionItems(items: EmojiSuggestionItem[]): Misskey.entities.EmojiSimple[] {
+	const max = Math.max(1, Math.min(instance.emojiSuggestion?.maxSuggestions ?? FALLBACK_SUGGESTION_LIMIT, 16));
+	const seen = new Set<string>();
+	const emojis: Misskey.entities.EmojiSimple[] = [];
+
+	for (const item of items) {
+		const name = item.name.replaceAll(':', '').trim();
+		if (name === '' || seen.has(name)) continue;
+
+		const emoji = customEmojisMap.get(name);
+		if (emoji == null) continue;
+
+		seen.add(name);
+		emojis.push(emoji);
+		if (emojis.length >= max) break;
+	}
+
+	return emojis;
+}
+
+async function normalizeSuggestionItemsWithRefresh(items: EmojiSuggestionItem[]): Promise<Misskey.entities.EmojiSimple[]> {
+	const emojis = normalizeSuggestionItems(items);
+	if (emojis.length > 0 || items.length === 0) return emojis;
+
+	try {
+		await fetchCustomEmojis(true);
+	} catch (_err) {
+		return emojis;
+	}
+
+	return normalizeSuggestionItems(items);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+function isEmojiSuggestionItem(value: unknown): value is EmojiSuggestionItem {
+	return isRecord(value) &&
+		typeof value.name === 'string' &&
+		typeof value.score === 'number' &&
+		(value.aliases == null || (Array.isArray(value.aliases) && value.aliases.every(alias => typeof alias === 'string'))) &&
+		(value.category == null || typeof value.category === 'string');
+}
+
+function isEmojiSuggestionResponse(value: unknown): value is EmojiSuggestionResponse {
+	return isRecord(value) &&
+		Array.isArray(value.items) &&
+		value.items.every(isEmojiSuggestionItem) &&
+		(value.reason == null || typeof value.reason === 'string');
+}
+
+async function loadSuggestedEmojis(): Promise<void> {
+	clearSuggestionRequest();
+	suggestedEmojis.value = [];
+
+	if (!canRequestSuggestions()) return;
+
+	const noteId = props.targetNote!.id;
+	const abortController = new AbortController();
+	suggestionAbortController = abortController;
+	suggestionLoading.value = true;
+
+	try {
+		const response: unknown = await misskeyApi('notes/reactions/suggestions', {
+			noteId,
+		} satisfies EmojiSuggestionRequest, undefined, abortController.signal);
+		if (!isEmojiSuggestionResponse(response)) throw new Error('invalid emoji suggestion response');
+
+		if (suggestionAbortController !== abortController) return;
+		suggestedEmojis.value = (await normalizeSuggestionItemsWithRefresh(response.items ?? [])).filter(canReact);
+	} catch {
+		if (suggestionAbortController === abortController) {
+			suggestedEmojis.value = [];
+		}
+	} finally {
+		if (suggestionAbortController === abortController) {
+			suggestionLoading.value = false;
+			suggestionAbortController = null;
+		}
+	}
 }
 
 function filterCategory(emoji: Misskey.entities.EmojiSimple, category: string): boolean {
@@ -414,12 +682,22 @@ function getDef(emoji: string): string | Misskey.entities.EmojiSimple | UnicodeE
 
 /** @see MkEmojiPicker.section.vue */
 function computeButtonTitle(ev: PointerEvent): void {
-	const elm = ev.target as HTMLElement;
+	const elm = ev.currentTarget as HTMLElement;
 	const emoji = elm.dataset.emoji as string;
 	elm.title = getEmojiName(emoji);
 }
 
 function chosen(emoji: string | Misskey.entities.EmojiSimple | UnicodeEmojiDef, ev?: PointerEvent) {
+	if (suppressNextClick) {
+		ev?.preventDefault();
+		ev?.stopPropagation();
+		suppressNextClick = false;
+		endPreview();
+		return;
+	}
+
+	endPreview();
+
 	const el = ev && (ev.currentTarget ?? ev.target) as HTMLElement | null | undefined;
 	if (el && prefer.s.animation) {
 		const rect = el.getBoundingClientRect();
@@ -504,6 +782,11 @@ function settings() {
 
 onMounted(() => {
 	focus();
+});
+
+onUnmounted(() => {
+	endPreview();
+	clearSuggestionRequest();
 });
 
 defineExpose({
@@ -609,6 +892,15 @@ defineExpose({
 						height: auto;
 						min-width: 0;
 
+						&.long-hover {
+							z-index: 10;
+
+							> .emoji {
+								transform: scale(2);
+								transition: transform 0.2s ease;
+							}
+						}
+
 						&:disabled {
 							cursor: not-allowed;
 							background: linear-gradient(-45deg, transparent 0% 48%, light-dark(rgba(0, 0, 0, 0.25), rgba(255, 255, 255, 0.15)) 48% 52%, transparent 52% 100%);
@@ -644,6 +936,15 @@ defineExpose({
 						min-width: 0;
 						padding: 0;
 
+						&.long-hover {
+							z-index: 10;
+
+							> .emoji {
+								transform: scale(2);
+								transition: transform 0.2s ease;
+							}
+						}
+
 						&:disabled {
 							cursor: not-allowed;
 							background: linear-gradient(-45deg, transparent 0% 48%, light-dark(rgba(0, 0, 0, 0.25), rgba(255, 255, 255, 0.15)) 48% 52%, transparent 52% 100%);
@@ -654,6 +955,32 @@ defineExpose({
 								mix-blend-mode: exclusion;
 								opacity: 0.8;
 							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	&.allowWideCustomEmojis {
+		> .emojis {
+			::v-deep(section) {
+				> .body {
+					display: flex;
+					flex-wrap: wrap;
+					align-content: flex-start;
+
+					> .item {
+						aspect-ratio: auto;
+						width: fit-content;
+						height: var(--eachSize);
+						min-width: var(--eachSize);
+						contain: layout style;
+						box-sizing: border-box;
+
+						> .emoji {
+							width: auto;
+							object-fit: unset;
 						}
 					}
 				}
@@ -764,6 +1091,15 @@ defineExpose({
 						background: rgba(0, 0, 0, 0.05);
 					}
 
+					&.long-hover {
+						z-index: 10;
+
+						> .emoji {
+							transform: scale(2);
+							transition: transform 0.2s ease;
+						}
+					}
+
 					&:active {
 						background: var(--MI_THEME-accent);
 						box-shadow: inset 0 0.15em 0.3em rgba(27, 31, 35, 0.15);
@@ -796,6 +1132,28 @@ defineExpose({
 
 				&:empty {
 					display: none;
+				}
+			}
+
+			&.suggested {
+				border-bottom: solid 0.5px var(--MI_THEME-divider);
+				background: linear-gradient(135deg, color-mix(in srgb, var(--MI_THEME-accent) 10%, transparent), transparent 56%);
+
+				> header {
+					color: var(--MI_THEME-accent);
+				}
+
+				> .body {
+					padding-top: 4px;
+					padding-bottom: 6px;
+
+					> .suggestedItem {
+						border-radius: 10px;
+
+						&:hover {
+							background: color-mix(in srgb, var(--MI_THEME-accent) 16%, transparent);
+						}
+					}
 				}
 			}
 		}

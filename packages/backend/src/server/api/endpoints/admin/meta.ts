@@ -4,12 +4,16 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
+import { IsNull, Not, In } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { MetaService } from '@/core/MetaService.js';
 import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import { DEFAULT_POLICIES } from '@/core/RoleService.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
+import { envOption } from '@/env.js';
+import type { MiUser } from '@/models/User.js';
+import type { UsersRepository } from "@/models/_.js";
 
 export const meta = {
 	tags: ['meta'],
@@ -22,6 +26,13 @@ export const meta = {
 		type: 'object',
 		optional: false, nullable: false,
 		properties: {
+			isManaged: { type: 'boolean', optional: false, nullable: false },
+			nowLocalUsers: { type: 'integer', optional: false, nullable: false },
+			maxLocalUsers: { type: 'integer', optional: false, nullable: false },
+			enableLoginBonus: { type: 'boolean', optional: false, nullable: false },
+			loginBonusResetTime: { type: 'string', optional: false, nullable: false },
+			loginBonusMinPoints: { type: 'integer', optional: false, nullable: false },
+			loginBonusMaxPoints: { type: 'integer', optional: false, nullable: false },
 			cacheRemoteFiles: {
 				type: 'boolean',
 				optional: false, nullable: false,
@@ -419,6 +430,26 @@ export const meta = {
 				type: 'boolean',
 				optional: false, nullable: false,
 			},
+			emojiSuggestionEnabled: {
+				type: 'boolean',
+				optional: false, nullable: false,
+			},
+			emojiSuggestionEndpoint: {
+				type: 'string',
+				optional: false, nullable: true,
+			},
+			emojiSuggestionApiKey: {
+				type: 'string',
+				optional: false, nullable: true,
+			},
+			emojiSuggestionTimeoutMs: {
+				type: 'number',
+				optional: false, nullable: false,
+			},
+			emojiSuggestionMaxSuggestions: {
+				type: 'number',
+				optional: false, nullable: false,
+			},
 			notesPerOneAd: {
 				type: 'number',
 				optional: false, nullable: false,
@@ -426,6 +457,21 @@ export const meta = {
 			backgroundImageUrl: {
 				type: 'string',
 				optional: false, nullable: true,
+			},
+			backgroundImageUrls: {
+				type: 'array',
+				optional: false, nullable: false,
+				items: {
+					type: 'object',
+					optional: false, nullable: false,
+					properties: {
+						url: {
+							type: 'string',
+							optional: false, nullable: false,
+							format: 'url',
+						},
+					},
+				},
 			},
 			deeplAuthKey: {
 				type: 'string',
@@ -471,6 +517,10 @@ export const meta = {
 				optional: false, nullable: true,
 			},
 			shortName: {
+				type: 'string',
+				optional: false, nullable: true,
+			},
+			pointName: {
 				type: 'string',
 				optional: false, nullable: true,
 			},
@@ -543,6 +593,11 @@ export const meta = {
 			urlPreviewSummaryProxyUrl: {
 				type: 'string',
 				optional: false, nullable: true,
+			},
+			urlPreviewSummaryProxyUrlFromConfig: {
+				type: 'string',
+				optional: false, nullable: true,
+				description: 'The summary proxy URL set in the config file. When set, it is used instead of urlPreviewSummaryProxyUrl.',
 			},
 			urlPreviewSensitiveList: {
 				type: 'array',
@@ -637,20 +692,24 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.config)
 		private config: Config,
 
+		@Inject(DI.usersRepository)
+		private usersRepository: UsersRepository,
+
 		private metaService: MetaService,
 		private systemAccountService: SystemAccountService,
 	) {
-		super(meta, paramDef, async () => {
+		super(meta, paramDef, async (ps, me: MiUser) => {
 			const instance = await this.metaService.fetch(true);
 
 			const proxy = await this.systemAccountService.fetch('proxy');
 
-			return {
+			const commonResponse = {
 				maintainerName: instance.maintainerName,
 				maintainerEmail: instance.maintainerEmail,
 				version: this.config.version,
 				name: instance.name,
 				shortName: instance.shortName,
+				pointName: instance.pointName,
 				uri: this.config.url,
 				description: instance.description,
 				langs: instance.langs,
@@ -684,6 +743,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				app192IconUrl: instance.app192IconUrl,
 				app512IconUrl: instance.app512IconUrl,
 				backgroundImageUrl: instance.backgroundImageUrl,
+				backgroundImageUrls: instance.backgroundImageUrls,
 				logoImageUrl: instance.logoImageUrl,
 				defaultLightTheme: instance.defaultLightTheme,
 				defaultDarkTheme: instance.defaultDarkTheme,
@@ -759,6 +819,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				perUserHomeTimelineCacheMax: instance.perUserHomeTimelineCacheMax,
 				perUserListTimelineCacheMax: instance.perUserListTimelineCacheMax,
 				enableReactionsBuffering: instance.enableReactionsBuffering,
+				emojiSuggestionEnabled: instance.emojiSuggestionEnabled,
+				emojiSuggestionEndpoint: instance.emojiSuggestionEndpoint,
+				emojiSuggestionApiKey: instance.emojiSuggestionApiKey == null ? null : 'Masked',
+				emojiSuggestionTimeoutMs: instance.emojiSuggestionTimeoutMs,
+				emojiSuggestionMaxSuggestions: instance.emojiSuggestionMaxSuggestions,
 				notesPerOneAd: instance.notesPerOneAd,
 				summalyProxy: instance.urlPreviewSummaryProxyUrl,
 				urlPreviewEnabled: instance.urlPreviewEnabled,
@@ -768,6 +833,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				urlPreviewRequireContentLength: instance.urlPreviewRequireContentLength,
 				urlPreviewUserAgent: instance.urlPreviewUserAgent,
 				urlPreviewSummaryProxyUrl: instance.urlPreviewSummaryProxyUrl,
+				urlPreviewSummaryProxyUrlFromConfig: this.config.urlPreviewSummaryProxyUrl,
 				urlPreviewSensitiveList: instance.urlPreviewSensitiveList,
 				federation: instance.federation,
 				federationHosts: instance.federationHosts,
@@ -781,7 +847,43 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				remoteNotesCleaningExpiryDaysForEachNotes: instance.remoteNotesCleaningExpiryDaysForEachNotes,
 				remoteNotesCleaningMaxProcessingDurationInMinutes: instance.remoteNotesCleaningMaxProcessingDurationInMinutes,
 				showRoleBadgesOfRemoteUsers: instance.showRoleBadgesOfRemoteUsers,
+				enableLoginBonus: instance.enableLoginBonus,
+				loginBonusResetTime: instance.loginBonusResetTime,
+				loginBonusMinPoints: instance.loginBonusMinPoints,
+				loginBonusMaxPoints: instance.loginBonusMaxPoints,
+				isManaged: envOption.managed,
+				...(envOption.managed ? {
+					nowLocalUsers: await this.usersRepository.count({ where: { host: IsNull(), username: Not(In(['instance.actor', 'relay.actor', this.config.adminUserName ?? '', this.config.rootUserName ?? ''])) } }),
+					maxLocalUsers: this.config.maxLocalUsers,
+				} : {
+					nowLocalUsers: 0,
+					maxLocalUsers: 0,
+				}),
 			};
+
+			const isRootUser = this.config.rootUserName === me.username;
+			if (!envOption.managed || isRootUser) {
+				return commonResponse;
+			} else {
+				return {
+					...commonResponse,
+					useObjectStorage: true,
+					objectStorageBaseUrl: 'Masked',
+					objectStorageBucket: 'Masked',
+					objectStoragePrefix: 'Masked',
+					objectStorageEndpoint: 'Masked',
+					objectStorageRegion: 'Masked',
+					objectStoragePort: 0,
+					objectStorageAccessKey: 'Masked',
+					objectStorageSecretKey: 'Masked',
+					objectStorageUseSSL: false,
+					objectStorageUseProxy: false,
+					objectStorageSetPublicRead: false,
+					objectStorageS3ForcePathStyle: false,
+					summalyProxy: 'Masked',
+					deeplAuthKey: 'Masked',
+				};
+			}
 		});
 	}
 }

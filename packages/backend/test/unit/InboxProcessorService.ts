@@ -8,11 +8,43 @@ import { UnrecoverableError, type Job } from 'bullmq';
 import jsonld, { type Options } from 'jsonld';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import type { HttpRequestService } from '@/core/HttpRequestService.js';
-import { JsonLdService } from '@/core/activitypub/JsonLdService.js';
+import { JsonLdError, JsonLdService } from '@/core/activitypub/JsonLdService.js';
 import type { IActivity } from '@/core/activitypub/type.js';
 import { genRsaKeyPair } from '@/misc/gen-key-pair.js';
 import type { InboxJobData } from '@/queue/types.js';
-import { InboxProcessorService } from '@/queue/processors/InboxProcessorService.js';
+import { createUnrecoverableJsonLdError, InboxProcessorService } from '@/queue/processors/InboxProcessorService.js';
+
+describe('InboxProcessorService JSON-LD error classification', () => {
+	test('does not retry JsonLdError instances', () => {
+		const error = new JsonLdError('test-jsonld-error', 'test');
+
+		expect(createUnrecoverableJsonLdError(error)).toBeInstanceOf(UnrecoverableError);
+	});
+
+	test('does not retry deterministic jsonld validation errors', () => {
+		const error = Object.assign(new Error('Safe mode validation error.'), {
+			name: 'jsonld.ValidationError',
+		});
+
+		const unrecoverableError = createUnrecoverableJsonLdError(error);
+
+		expect(unrecoverableError).toBeInstanceOf(UnrecoverableError);
+	});
+
+	test('keeps transient errors retryable', () => {
+		const error = new Error('request timeout');
+
+		expect(createUnrecoverableJsonLdError(error)).toBeNull();
+	});
+
+	test('does not classify a different jsonld error as deterministic', () => {
+		const error = Object.assign(new Error('failed to load remote context'), {
+			name: 'jsonld.InvalidUrl',
+		});
+
+		expect(createUnrecoverableJsonLdError(error)).toBeNull();
+	});
+});
 
 describe('Inbox LD signature verification', () => {
 	const actor = 'https://actor.example/users/alice';

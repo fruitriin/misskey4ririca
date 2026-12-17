@@ -29,6 +29,9 @@ export const ROUTE_DEF = [{
 	path: '/timeline',
 	component: PageTimeline,
 }, {
+	path: '/\\:my/:path(*)?',
+	redirect: (_props, fullPath) => $i ? fullPath.replace('/:my', `/@${$i.username}`) : '/',
+}, {
 	path: '/@:username/pages/:pageName(*)',
 	component: page(() => import('@/pages/page.vue')),
 }, {
@@ -67,6 +70,14 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/chat/messages/:messageId',
 	component: chatPage(() => import('@/pages/chat/message.vue')),
+	loginRequired: true,
+}, {
+	path: '/calls',
+	component: page(() => import('@/pages/calls.vue')),
+	loginRequired: true,
+}, {
+	path: '/calls/:roomId',
+	component: page(() => import('@/pages/calls.vue')),
 	loginRequired: true,
 }, {
 	path: '/instance-info/:host',
@@ -137,6 +148,10 @@ export const ROUTE_DEF = [{
 		name: 'statusbar',
 		component: page(() => import('@/pages/settings/statusbar.vue')),
 	}, {
+		path: '/calls',
+		name: 'calls',
+		component: page(() => import('@/pages/settings/calls.vue')),
+	}, {
 		path: '/sounds',
 		name: 'sounds',
 		component: page(() => import('@/pages/settings/sounds.vue')),
@@ -192,6 +207,10 @@ export const ROUTE_DEF = [{
 		path: '/other',
 		name: 'other',
 		component: page(() => import('@/pages/settings/other.vue')),
+	}, {
+		path: '/timelineHeader',
+		name: 'timelineHeader',
+		component: page(() => import('@/pages/settings/timelineHeader.vue')),
 	}, {
 		path: '/',
 		component: page(() => import('@/pages/_empty_.vue')),
@@ -340,6 +359,24 @@ export const ROUTE_DEF = [{
 	path: '/gallery',
 	component: page(() => import('@/pages/gallery/index.vue')),
 }, {
+	path: '/events/new',
+	component: page(() => import('@/pages/event-editor.vue')),
+	loginRequired: true,
+}, {
+	path: '/events/:eventId/edit',
+	component: page(() => import('@/pages/event-editor.vue')),
+	loginRequired: true,
+}, {
+	path: '/events/:eventId',
+	component: page(() => import('@/pages/event.vue')),
+}, {
+	path: '/events',
+	component: page(() => import('@/pages/events.vue')),
+}, {
+	path: '/channels/:channelId/events/new',
+	component: page(() => import('@/pages/event-editor.vue')),
+	loginRequired: true,
+}, {
 	path: '/channels/:channelId/edit',
 	component: page(() => import('@/pages/channel-editor.vue')),
 	loginRequired: true,
@@ -356,6 +393,10 @@ export const ROUTE_DEF = [{
 }, {
 	path: '/custom-emojis-manager',
 	component: page(() => import('@/pages/custom-emojis-manager.vue')),
+}, {
+	path: '/emoji-requests',
+	component: page(() => import('@/pages/emoji-requests.vue')),
+	loginRequired: true,
 }, {
 	path: '/avatar-decorations',
 	name: 'avatarDecorations',
@@ -403,6 +444,10 @@ export const ROUTE_DEF = [{
 		name: 'emojis2',
 		component: page(() => import('@/pages/admin/custom-emojis-manager2.vue')),
 	}, {
+		path: '/emoji-requests',
+		name: 'emoji-requests',
+		component: page(() => import('@/pages/admin/emoji-requests.vue')),
+	}, {
 		path: '/avatar-decorations',
 		name: 'avatarDecorations',
 		component: page(() => import('@/pages/avatar-decorations.vue')),
@@ -430,6 +475,10 @@ export const ROUTE_DEF = [{
 		path: '/ads',
 		name: 'ads',
 		component: page(() => import('@/pages/admin/ads.vue')),
+	}, {
+		path: '/events',
+		name: 'events',
+		component: page(() => import('@/pages/admin/events.vue')),
 	}, {
 		path: '/roles/:id/edit',
 		name: 'roles',
@@ -474,6 +523,10 @@ export const ROUTE_DEF = [{
 		path: '/email-settings',
 		name: 'email-settings',
 		component: page(() => import('@/pages/admin/email-settings.vue')),
+	}, {
+		path: '/inbox-moderation',
+		name: 'inboxModeration',
+		component: page(() => import('@/pages/admin/inboxModeration.vue')),
 	}, {
 		path: '/object-storage',
 		name: 'object-storage',

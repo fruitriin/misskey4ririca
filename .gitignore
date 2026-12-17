@@ -23,8 +23,9 @@ packages/sw/.yarn/cache
 # pnpm
 .pnpm-store
 
-# Playwright
-packages/frontend/test/e2e/artifacts
+# Cypress
+cypress/screenshots
+cypress/videos
 
 # Coverage
 coverage
@@ -34,7 +35,9 @@ coverage
 !/.config/example.yml
 !/.config/docker_example.yml
 !/.config/docker_example.env
-!/.config/playwright-devcontainer.yml
+!/.config/cypress-devcontainer.yml
+/mise.local.toml
+/.mise/
 docker-compose.yml
 /compose.yml
 .devcontainer/compose.yml
@@ -80,6 +83,14 @@ vite.config.local-dev.ts.timestamp-*
 
 # VSCode addon
 .favorites.json
+/.claude/skills/cloudflare/
+/packages/frontend-worker/terraform/.terraform/
+/.claude/skills/cloudflare/
+/packages/frontend-worker/terraform/terraform.tfvars
+/packages/frontend-worker/terraform/terraform.tfstate.backup
+/packages/frontend-worker/terraform/terraform.tfstate
 
-# Affinity
-*.af~lock~
+packages/frontend-worker/terraform/te
+/.sisyphus/
+/.playwright-cli/
+/.playwright-mcp/

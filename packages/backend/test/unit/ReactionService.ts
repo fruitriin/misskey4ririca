@@ -92,6 +92,20 @@ describe('ReactionService', () => {
 		});
 	});
 
+	describe('toDbReaction', () => {
+		test('ローカルカスタム絵文字の @. を DB 形式に戻す', () => {
+			assert.strictEqual(reactionService.toDbReaction(':custom_emoji@.:'), ':custom_emoji:');
+		});
+
+		test('リモートカスタム絵文字はそのまま保持する', () => {
+			assert.strictEqual(reactionService.toDbReaction(':custom_emoji@example.com:'), ':custom_emoji@example.com:');
+		});
+
+		test('Unicode 絵文字はそのまま保持する', () => {
+			assert.strictEqual(reactionService.toDbReaction('👍'), '👍');
+		});
+	});
+
 	describe('convertLegacyReactions', () => {
 		test('空の入力に対しては何もしない', () => {
 			const input = {};
@@ -134,6 +148,28 @@ describe('ReactionService', () => {
 	});
 
 	describe('create', () => {
+		test.each([
+			{ existing: ['👍'], limit: 3 },
+			{ existing: ['🍅', '🍮'], limit: 2 },
+			{ existing: [], limit: 0 },
+		])('重複または上限到達時は挿入しない（$existing, 上限 $limit）', async ({ existing, limit }) => {
+			const find = vi.fn().mockResolvedValue(existing.map(reaction => ({ reaction })));
+			const insert = vi.fn();
+			const service: ReactionService = Object.assign(Object.create(ReactionService.prototype), {
+				noteEntityService: { isVisibleForMe: () => true },
+				idService: { gen: () => 'reaction-id' },
+				noteReactionsRepository: { find, insert },
+				roleService: { getUserPolicies: () => ({ reactionLimit: limit }) },
+			});
+			await assert.rejects(service.create(
+				{ id: 'user', host: null, isBot: false },
+				{ id: 'note', userId: 'user', renoteId: null } as never,
+				'like',
+			), { id: '51c42bb4-931a-456b-bff7-e5a8a70dd298' });
+			assert.strictEqual(find.mock.calls.length, 1);
+			assert.strictEqual(insert.mock.calls.length, 0);
+		});
+
 		test('ローカル限定カスタム絵文字はリモートノートへのリアクションではハートにフォールバックする', async () => {
 			const inserted: Array<{ reaction: string }> = [];
 			const service = new ReactionService(
@@ -153,6 +189,7 @@ describe('ReactionService', () => {
 					}),
 				} as never,
 				{
+					find: vi.fn().mockResolvedValue([]),
 					insert: vi.fn(async (record: { reaction: string }) => {
 						inserted.push(record);
 					}),
@@ -170,7 +207,7 @@ describe('ReactionService', () => {
 						}]])),
 					},
 				} as never,
-				{ getUserRoles: vi.fn() } as never,
+				{ getUserRoles: vi.fn(), getUserPolicies: vi.fn().mockResolvedValue({ reactionLimit: 3 }) } as never,
 				{ isLocalUser: (user: { host: string | null }) => user.host == null } as never,
 				{ isVisibleForMe: vi.fn().mockResolvedValue(true) } as never,
 				{ checkBlocked: vi.fn().mockResolvedValue(false) } as never,

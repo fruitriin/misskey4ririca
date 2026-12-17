@@ -79,15 +79,17 @@ export class UrlPreviewService implements OnApplicationShutdown {
 			};
 		}
 
-		this.logger.info(this.meta.urlPreviewSummaryProxyUrl
+		const summaryProxyUrl = this.getSummaryProxyUrl();
+
+		this.logger.info(summaryProxyUrl
 			? `(Proxy) Getting preview of ${url}@${lang} ...`
 			: `Getting preview of ${url}@${lang} ...`);
 
 		try {
 			const fetcher = async () => {
 				const result = await (
-					this.meta.urlPreviewSummaryProxyUrl
-					? this.fetchSummaryFromProxy(url, lang)
+					summaryProxyUrl
+					? this.fetchSummaryFromProxy(summaryProxyUrl, url, lang)
 					: this.fetchSummary(url, lang)
 				);
 
@@ -125,7 +127,8 @@ export class UrlPreviewService implements OnApplicationShutdown {
 			this.logger.warn(`Failed to get preview of ${url}: ${err}`);
 
 			reply.code(422);
-			reply.header('Cache-Control', 'max-age=86400, immutable');
+			// 相手サイトの一時的な障害を長く残さないよう、失敗は5分だけキャッシュする
+			reply.header('Cache-Control', 'max-age=300');
 			return {
 				error: new ApiError({
 					message: 'Failed to get preview',
@@ -134,6 +137,14 @@ export class UrlPreviewService implements OnApplicationShutdown {
 				}),
 			};
 		}
+	}
+
+	/**
+	 * default.yml の urlPreviewSummaryProxyUrl があれば、管理画面（meta）の値より優先する
+	 */
+	@bindThis
+	private getSummaryProxyUrl(): string | null {
+		return this.config.urlPreviewSummaryProxyUrl ?? this.meta.urlPreviewSummaryProxyUrl;
 	}
 
 	@bindThis
@@ -155,8 +166,7 @@ export class UrlPreviewService implements OnApplicationShutdown {
 	}
 
 	@bindThis
-	private fetchSummaryFromProxy(url: string, lang?: string): Promise<SummalyResult> {
-		const proxy = this.meta.urlPreviewSummaryProxyUrl!;
+	private fetchSummaryFromProxy(proxy: string, url: string, lang?: string): Promise<SummalyResult> {
 		const queryStr = query({
 			url: url,
 			lang: lang ?? 'ja-JP',

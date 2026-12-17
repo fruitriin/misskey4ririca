@@ -11,6 +11,9 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyStatic from '@fastify/static';
 import fastifyRawBody from 'fastify-raw-body';
 import { IsNull } from 'typeorm';
+import { SignupService } from '@/core/SignupService.js';
+import { RoleService } from '@/core/RoleService.js';
+import { envOption } from '@/env.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import type { Config } from '@/config.js';
 import type { EmojisRepository, MiMeta, UserProfilesRepository, UsersRepository } from '@/models/_.js';
@@ -21,7 +24,6 @@ import { genIdenticon } from '@/misc/gen-identicon.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { LoggerService } from '@/core/LoggerService.js';
 import { bindThis } from '@/decorators.js';
-import { envOption } from '@/env.js';
 import { ActivityPubServerService } from './ActivityPubServerService.js';
 import { NodeinfoServerService } from './NodeinfoServerService.js';
 import { ApiServerService } from './api/ApiServerService.js';
@@ -70,6 +72,8 @@ export class ServerService implements OnApplicationShutdown {
 		private globalEventService: GlobalEventService,
 		private loggerService: LoggerService,
 		private oauth2ProviderService: OAuth2ProviderService,
+		private roleService: RoleService,
+		private signupService: SignupService,
 	) {
 		this.logger = this.loggerService.getLogger('server', 'gray');
 	}
@@ -79,7 +83,12 @@ export class ServerService implements OnApplicationShutdown {
 		const fastify = Fastify({
 			trustProxy: this.config.trustProxy,
 			logger: false,
+			// Reverse proxies such as cloudflared reuse HTTP/1.1 keep-alive connections
+			// for up to 90s by default; keeping the server timeout higher avoids 502 EOF races.
+			keepAliveTimeout: 95_000,
 		});
+		// Node.js requires headersTimeout > keepAliveTimeout.
+		fastify.server.headersTimeout = 100_000;
 		this.#fastify = fastify;
 		registerHttpAccessLog(fastify);
 
@@ -88,15 +97,6 @@ export class ServerService implements OnApplicationShutdown {
 		if (this.config.url.startsWith('https') && !this.config.disableHsts) {
 			fastify.addHook('onRequest', (request, reply, done) => {
 				reply.header('strict-transport-security', 'max-age=15552000; preload');
-				done();
-			});
-		}
-
-		// for test
-		if (envOption.enableCrossOriginIsolation) {
-			fastify.addHook('onRequest', (request, reply, done) => {
-				reply.header('Cross-Origin-Opener-Policy', 'same-origin');
-				reply.header('Cross-Origin-Embedder-Policy', 'credentialless');
 				done();
 			});
 		}
@@ -254,16 +254,16 @@ export class ServerService implements OnApplicationShutdown {
 
 		this.streamingApiServerService.attach(fastify.server);
 
-		const handleListenError = (err: unknown): void => {
-			switch ((err as NodeJS.ErrnoException).code) {
+		fastify.server.on('error', err => {
+			switch ((err as any).code) {
 				case 'EACCES':
-					this.logger.error(`You do not have permission to listen on ${this.config.socket ?? `port ${this.config.port}`}.`);
+					this.logger.error(`You do not have permission to listen on port ${this.config.port}.`);
 					break;
 				case 'EADDRINUSE':
-					this.logger.error(`${this.config.socket ?? `Port ${this.config.port}`} is already in use by another process.`);
+					this.logger.error(`Port ${this.config.port} is already in use by another process.`);
 					break;
 				default:
-					this.logger.error(err as Error);
+					this.logger.error(err);
 					break;
 			}
 
@@ -273,39 +273,82 @@ export class ServerService implements OnApplicationShutdown {
 				// disableClustering
 				process.exit(1);
 			}
-		};
+		});
 
-		try {
-			if (this.config.socket) {
-				if (fs.existsSync(this.config.socket)) {
-					fs.unlinkSync(this.config.socket);
-				}
-				await fastify.listen({ path: this.config.socket });
-				if (this.config.chmodSocket) {
-					fs.chmodSync(this.config.socket, this.config.chmodSocket);
-				}
-			} else {
-				await fastify.listen({ port: this.config.port, host: '0.0.0.0' });
+		if (this.config.socket) {
+			if (fs.existsSync(this.config.socket)) {
+				fs.unlinkSync(this.config.socket);
 			}
-			await fastify.ready();
-		} catch (err) {
-			handleListenError(err);
-			return;
+			fastify.listen({ path: this.config.socket }, (err, address) => {
+				if (this.config.chmodSocket) {
+					fs.chmodSync(this.config.socket!, this.config.chmodSocket);
+				}
+			});
+		} else {
+			fastify.listen({ port: this.config.port, host: '0.0.0.0' });
 		}
+
+		if (envOption.managed && this.config.rootUserName && this.config.adminUserName && this.config.rootPassword && this.config.adminPassword) {
+			const hasUsers = await this.usersRepository.count() > 0;
+			if (!hasUsers) {
+				this.logger.info('MANAGED mode: No users found. Creating root and admin users...');
+
+				const rootUser = await this.signupService.signup({
+					username: this.config.rootUserName,
+					password: this.config.rootPassword,
+					ignorePreservedUsernames: true,
+				});
+
+				const adminUser = await this.signupService.signup({
+					username: this.config.adminUserName,
+					password: this.config.adminPassword,
+					ignorePreservedUsernames: true,
+				});
+
+				const rootRole = await this.roleService.create({
+					name: 'root',
+					description: 'Root System Administrator',
+					color: '#ff0000',
+					iconUrl: null,
+					target: 'manual',
+					isPublic: false,
+					isExplorable: false,
+					isModerator: true,
+					isAdministrator: true,
+					asBadge: true,
+					canEditMembersByModerator: true,
+					displayOrder: 0,
+				});
+
+				const adminRole = await this.roleService.create({
+					name: 'admin',
+					description: 'System Administrator',
+					color: '#ff0000',
+					iconUrl: null,
+					target: 'manual',
+					isPublic: false,
+					isExplorable: false,
+					isModerator: true,
+					isAdministrator: true,
+					asBadge: true,
+					canEditMembersByModerator: true,
+					displayOrder: 1,
+				});
+
+				await this.roleService.assign(rootUser.account.id, rootRole.id);
+				await this.roleService.assign(adminUser.account.id, adminRole.id);
+
+				this.logger.info('MANAGED mode: Users created successfully.');
+			}
+		}
+
+		await fastify.ready();
 	}
 
 	@bindThis
 	public async dispose(): Promise<void> {
 		await this.streamingApiServerService.detach();
-		// fastify@5 close() waits for upgraded WebSocket connections to drain.
-		// streamingApiServerService.attach() adds raw ws.Server upgrades that
-		// fastify does not track in its connection registry, so close() can hang
-		// forever during OnApplicationShutdown. Cap at 5s so PM2/systemd/k8s
-		// shutdown timeouts aren't held hostage.
-		await Promise.race([
-			this.#fastify.close(),
-			new Promise<void>(resolve => setTimeout(resolve, 5_000)),
-		]).catch(err => this.logger.error('fastify.close() failed', err as Error));
+		await this.#fastify.close();
 	}
 
 	/**

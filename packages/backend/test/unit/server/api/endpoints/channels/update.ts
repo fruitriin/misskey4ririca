@@ -6,8 +6,10 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { mock } from 'vitest-mock-extended';
 import ChannelsUpdate from '@/server/api/endpoints/channels/update.js';
-import type { ChannelsRepository, DriveFilesRepository, MiChannel } from '@/models/_.js';
+import type { ChannelsRepository, DriveFilesRepository, MiChannel, UsersRepository } from '@/models/_.js';
 import type { MiLocalUser } from '@/models/User.js';
+import type { ChannelFollowingService } from '@/core/ChannelFollowingService.js';
+import type { ChannelService } from '@/core/ChannelService.js';
 import type { ChannelEntityService } from '@/core/entities/ChannelEntityService.js';
 import type { RoleService } from '@/core/RoleService.js';
 
@@ -24,7 +26,12 @@ describe('channels/update pinned notes', () => {
 		channels.findOneBy.mockResolvedValue(mock<MiChannel>({ id: channelId, userId: owner.id }));
 		const roles = mock<RoleService>();
 		roles.isModerator.mockResolvedValue(false);
-		endpoint = new ChannelsUpdate(channels, mock<DriveFilesRepository>(), mock<ChannelEntityService>(), roles);
+		const channelService = mock<ChannelService>();
+		channelService.canEditChannel.mockResolvedValue(true);
+		endpoint = new ChannelsUpdate(
+			channels, mock<DriveFilesRepository>(), mock<UsersRepository>(), mock<ChannelEntityService>(),
+			roles, channelService, mock<ChannelFollowingService>(),
+		);
 	});
 
 	test('accepts a list at the limit without changing its order', async () => {

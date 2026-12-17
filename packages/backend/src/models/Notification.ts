@@ -142,6 +142,17 @@ export type MiNotification = {
 	type: 'test';
 	id: string;
 	createdAt: string;
+} | {
+	type: 'pointReceived';
+	id: string;
+	createdAt: string;
+	notifierId: MiUser['id'];
+	points: number;
+} | {
+	type: 'loginBonus';
+	id: string;
+	createdAt: string;
+	points: number;
 };
 
 export type MiGroupedNotification = MiNotification | {

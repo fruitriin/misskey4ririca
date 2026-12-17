@@ -31,6 +31,10 @@ export const packedMetaLiteSchema = {
 			type: 'string',
 			optional: false, nullable: true,
 		},
+		pointName: {
+			type: 'string',
+			optional: false, nullable: true,
+		},
 		uri: {
 			type: 'string',
 			optional: false, nullable: false,
@@ -218,6 +222,20 @@ export const packedMetaLiteSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
+		emojiSuggestion: {
+			type: 'object',
+			optional: false, nullable: false,
+			properties: {
+				enabled: {
+					type: 'boolean',
+					optional: false, nullable: false,
+				},
+				maxSuggestions: {
+					type: 'number',
+					optional: false, nullable: false,
+				},
+			},
+		},
 		sentryForFrontend: {
 			type: 'object',
 			optional: false, nullable: true,
@@ -265,6 +283,21 @@ export const packedMetaLiteSchema = {
 		impressumUrl: {
 			type: 'string',
 			optional: false, nullable: true,
+		},
+		backgroundImageUrls: {
+			type: 'array',
+			optional: false, nullable: false,
+			items: {
+				type: 'object',
+				optional: false, nullable: false,
+				properties: {
+					url: {
+						type: 'string',
+						optional: false, nullable: false,
+						format: 'url',
+					},
+				},
+			},
 		},
 		logoImageUrl: {
 			type: 'string',

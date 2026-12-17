@@ -132,6 +132,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 			<footer>
 				<div :class="$style.noteFooterInfo">
+					<div v-if="appearNote.updatedAt">
+						{{ i18n.ts.edited }}: <MkTime :time="appearNote.updatedAt" mode="detail"/>
+					</div>
 					<MkA :to="notePage(appearNote)">
 						<MkTime :time="appearNote.createdAt" mode="detail" colored/>
 					</MkA>
@@ -150,6 +153,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:reactions="$appearNote.reactions"
 					:reactionEmojis="$appearNote.reactionEmojis"
 					:myReaction="$appearNote.myReaction"
+					:myReactions="$appearNote.myReactions"
 					:noteId="appearNote.id"
 				/>
 				<button class="_button" :class="$style.noteFooterButton" @click="reply()">
@@ -171,7 +175,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</button>
 				<button ref="reactButton" :class="$style.noteFooterButton" class="_button" @click="toggleReact()">
 					<i v-if="appearNote.reactionAcceptance === 'likeOnly' && $appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
-					<i v-else-if="$appearNote.myReaction != null" class="ti ti-minus" style="color: var(--MI_THEME-accent);"></i>
 					<i v-else-if="appearNote.reactionAcceptance === 'likeOnly'" class="ti ti-heart"></i>
 					<i v-else class="ti ti-plus"></i>
 					<p v-if="(appearNote.reactionAcceptance === 'likeOnly' || prefer.s.showReactionsCount) && $appearNote.reactionCount > 0" :class="$style.noteFooterButtonCount">{{ number($appearNote.reactionCount) }}</p>
@@ -188,6 +191,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<button class="_button" :class="[$style.tab, { [$style.tabActive]: tab === 'replies' }]" @click="tab = 'replies'"><i class="ti ti-arrow-back-up"></i> {{ i18n.ts.replies }}</button>
 			<button class="_button" :class="[$style.tab, { [$style.tabActive]: tab === 'renotes' }]" @click="tab = 'renotes'"><i class="ti ti-repeat"></i> {{ i18n.ts.renotes }}</button>
 			<button class="_button" :class="[$style.tab, { [$style.tabActive]: tab === 'reactions' }]" @click="tab = 'reactions'"><i class="ti ti-icons"></i> {{ i18n.ts.reactions }}</button>
+			<button class="_button" :class="[$style.tab, { [$style.tabActive]: tab === 'history' }]" @click="tab = 'history'"><i class="ti ti-pencil"></i> {{ i18n.ts.history }}</button>
 		</div>
 		<div>
 			<div v-if="tab === 'replies'">
@@ -224,6 +228,32 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</template>
 				</MkPagination>
 			</div>
+			<div v-else-if="tab === 'history'" :class="$style.tab_history">
+				<div v-if="editHistoryEntries.length === 0" class="_fullinfo">{{ i18n.ts.noHistory }}</div>
+				<div v-for="entry in editHistoryEntries" :key="entry.id" :class="$style.historyEntry">
+					<div :class="$style.historyMeta">
+						<MkTime v-if="entry.updatedAt" :time="entry.updatedAt" mode="detail"/>
+					</div>
+					<div :class="$style.historyBody">
+						<Mfm
+							v-if="entry.text"
+							:text="entry.text"
+							:author="appearNote.user"
+							:nyaize="'respect'"
+							:emojiUrls="appearNote.emojis"
+							class="_selectable"
+						/>
+						<div v-else :class="$style.historyEmpty">-</div>
+						<CodeDiff
+							:oldString="entry.previousText"
+							:newString="entry.text"
+							:hideHeader="true"
+							diffStyle="char"
+							:trim="true"
+						/>
+					</div>
+				</div>
+			</div>
 		</div>
 	</template>
 </div>
@@ -241,6 +271,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { inject, provide, ref, useTemplateRef, markRaw, computed } from 'vue';
 import * as Misskey from 'misskey-js';
+import { CodeDiff } from 'v-code-diff';
 import { useNote } from '@/composables/use-note.js';
 import { prefer } from '@/preferences.js';
 import { i18n } from '@/i18n.js';
@@ -269,7 +300,7 @@ import MkButton from '@/components/MkButton.vue';
 
 const props = withDefaults(defineProps<{
 	note: Misskey.entities.Note;
-	initialTab?: 'replies' | 'renotes' | 'reactions';
+	initialTab?: 'replies' | 'renotes' | 'reactions' | 'history';
 }>(), {
 	initialTab: 'replies',
 });
@@ -330,6 +361,16 @@ const {
 provide(DI.mfmEmojiReactCallback, reactViaMfmEmoji);
 
 // MkNoteDetailed固有
+const editHistoryEntries = computed(() => {
+	const history = appearNote.noteEditHistory ?? [];
+	return history.map((text, index) => ({
+		id: `${appearNote.id}:${index}`,
+		text,
+		previousText: history[index - 1] ?? '',
+		updatedAt: appearNote.updatedAtHistory?.[index] ?? appearNote.updatedAt ?? null,
+	})).reverse();
+});
+
 const tab = ref(props.initialTab);
 const reactionTabType = ref<string | null>(null);
 
@@ -664,6 +705,37 @@ const keymap = {
 
 .tab_reactions {
 	padding: 16px;
+}
+
+.tab_history {
+	padding: 16px;
+}
+
+.historyEntry {
+	padding: 16px;
+	border: 1px solid var(--MI_THEME-divider);
+	border-radius: 12px;
+
+	&:not(:first-child) {
+		margin-top: 12px;
+	}
+}
+
+.historyMeta {
+	margin-bottom: 8px;
+	opacity: 0.7;
+	font-size: 0.9em;
+}
+
+.historyBody {
+	display: grid;
+	gap: 12px;
+	overflow: hidden;
+	word-break: break-word;
+}
+
+.historyEmpty {
+	opacity: 0.6;
 }
 
 .reactionTabs {

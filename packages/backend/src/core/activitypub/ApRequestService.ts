@@ -160,20 +160,26 @@ export class ApRequestService {
 	}
 
 	@bindThis
-	public async signedPost(user: { id: MiUser['id'] }, url: string, object: unknown, digest?: string): Promise<void> {
-		const body = typeof object === 'string' ? object : JSON.stringify(object);
-
+	private async getPrivateKey(user: { id: MiUser['id'] }): Promise<PrivateKey> {
 		const keypair = await this.userKeypairService.getUserKeypair(user.id);
 
+		return {
+			privateKeyPem: keypair.privateKey,
+			keyId: `${this.config.url}/users/${user.id}#main-key`,
+		};
+	}
+
+	@bindThis
+	public async signedPost(user: { id: MiUser['id'] }, url: string, body: string, digest?: string): Promise<void> {
+		const key = await this.getPrivateKey(user);
+
 		const req = await ApRequestCreator.createSignedPost({
-			key: {
-				privateKeyPem: keypair.privateKey,
-				keyId: `${this.config.url}/users/${user.id}#main-key`,
-			},
+			key,
 			url,
 			body,
 			digest,
 			additionalHeaders: {
+				'User-Agent': this.config.userAgent,
 			},
 		});
 
@@ -193,13 +199,10 @@ export class ApRequestService {
 	@bindThis
 	public async signedGet(url: string, user: { id: MiUser['id'] }, allowSoftfail: FetchAllowSoftFailMask = FetchAllowSoftFailMask.Strict, followAlternate?: boolean): Promise<unknown> {
 		const _followAlternate = followAlternate ?? true;
-		const keypair = await this.userKeypairService.getUserKeypair(user.id);
+		const key = await this.getPrivateKey(user);
 
 		const req = await ApRequestCreator.createSignedGet({
-			key: {
-				privateKeyPem: keypair.privateKey,
-				keyId: `${this.config.url}/users/${user.id}#main-key`,
-			},
+			key,
 			url,
 			additionalHeaders: {
 			},

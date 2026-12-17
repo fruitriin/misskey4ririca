@@ -79,13 +79,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #prefix><i class="ti ti-search"></i></template>
 			</MkInput>
 
-			<XPolicyEditor
-				v-model:rolePolicies="rolePolicyValues"
-				v-model:policiesMeta="rolePolicyMeta"
-				:isBaseRole="false"
-				:roleQuery="q"
-				:readonly="readonly"
-			/>
+<XPolicyEditor
+	v-model:rolePolicies="rolePolicyValues"
+	v-model:policiesMeta="rolePolicyMeta"
+	:isBaseRole="false"
+	:roleQuery="q"
+	:readonly="readonly"
+/>
 		</div>
 	</FormSlot>
 </div>

@@ -75,6 +75,8 @@ export type MfmRendererConfig = {
 		advancedMfm: boolean;
 		animatedMfm: boolean;
 	};
+	/** ローカルのコンテンツなど、通常の URL リンクの代わりに表示するカード */
+	renderUrlCard?: (url: string) => VNode | null;
 	/** 子コンポーネントが対応している追加の props */
 	supports?: {
 		/** Url / Link / Mention の `navigationBehavior` 、A の `behavior` */
@@ -127,7 +129,7 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 		 * @param scale How times large the text is
 		 * @param disableNyaize Whether nyaize is disabled or not
 		 */
-		const genEl = (ast: mfm.MfmNode[], scale: number, disableNyaize = false) => ast.map((token): VNode | string | (VNode | string)[] => {
+		const genEl = (ast: mfm.MfmNode[], scale: number, disableNyaize = false) => ast.map((token, index): VNode | string | (VNode | string)[] => {
 			switch (token.type) {
 				case 'text': {
 					let text = token.props.text.replace(/(\r\n|\n|\r)/g, '\n');
@@ -391,6 +393,11 @@ export function createMfmRenderer<P extends MfmBaseProps = MfmBaseProps>(config:
 				}
 
 				case 'url': {
+					const card = config.renderUrlCard?.(token.props.url);
+					if (card != null) {
+						const previous = ast[index - 1];
+						return previous?.type === 'text' && previous.props.text.endsWith('\n') ? [card] : [h('br'), card];
+					}
 					return [h(Url, {
 						url: token.props.url,
 						rel: 'nofollow noopener',

@@ -1,12 +1,13 @@
 import path from 'path';
 import pluginVue from '@vitejs/plugin-vue';
 import pluginGlsl from 'vite-plugin-glsl';
-import { replacePlugin } from 'rolldown/plugins';
 import { visualizer } from 'rollup-plugin-visualizer';
-import type { PluginOption, UserConfig } from 'vite';
+import { replacePlugin } from 'rolldown/plugins';
+import type { UserConfig } from 'vite';
 import { defineConfig } from 'vite';
-import { load as loadYaml } from 'js-yaml';
+import * as yaml from 'js-yaml';
 import { promises as fsp } from 'fs';
+import { execSync } from 'node:child_process';
 
 import locales from 'i18n';
 import meta from '../../package.json';
@@ -17,40 +18,31 @@ import type { Options as SearchIndexOptions } from './lib/vite-plugin-create-sea
 import pluginCreateSearchIndex from './lib/vite-plugin-create-search-index.js';
 import pluginWatchLocales from './lib/vite-plugin-watch-locales.js';
 import { pluginRemoveUnrefI18n } from '../frontend-builder/rollup-plugin-remove-unref-i18n.js';
-import { Features } from 'lightningcss';
 
-const url = process.env.NODE_ENV === 'development' ? (loadYaml(await fsp.readFile('../../.config/default.yml', 'utf-8')) as any).url : null;
+const configFileName = process.env.MISSKEY_CONFIG_YML ?? 'default.yml';
+const configFilePath = path.resolve(__dirname, '../../.config', configFileName);
+const devConfig = process.env.NODE_ENV === 'development'
+	? (yaml.load(await fsp.readFile(configFilePath, 'utf-8')) ?? {}) as { url?: string }
+	: {};
+const url = process.env.NODE_ENV === 'development' ? devConfig.url : null;
 const host = url ? (new URL(url)).hostname : undefined;
+const additionalAllowedHosts = process.env.__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS
+	? process.env.__VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS.split(',').map(value => value.trim()).filter(value => value.length > 0)
+	: [];
+const allowedHosts = [...new Set([...(host ? [host] : []), ...additionalAllowedHosts])];
+const viteHost = process.env.VITE_HOST ?? '0.0.0.0';
+const vitePort = Number(process.env.VITE_PORT ?? 5173);
+const portlessUrl = process.env.PORTLESS_URL ? new URL(process.env.PORTLESS_URL) : null;
+const commitHash = (() => {
+	try {
+		return execSync('git rev-parse --short HEAD', { encoding: 'utf-8' }).trim();
+	} catch {
+		return null;
+	}
+})();
+const buildVersion = commitHash ? `${meta.version}+${commitHash}` : meta.version;
 
 const extensions = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.json', '.json5', '.svg', '.sass', '.scss', '.css', '.vue'];
-
-function getBundleVisualizerPlugin(): PluginOption[] {
-	if (process.env.FRONTEND_BUNDLE_VISUALIZER !== 'true') return [];
-
-	const visualizerOptions = {
-		title: 'Misskey frontend bundle visualizer',
-		gzipSize: true,
-		brotliSize: true,
-		projectRoot: path.resolve(__dirname, '../..'),
-	};
-	const plugins = [
-		visualizer({
-			...visualizerOptions,
-			filename: process.env.FRONTEND_BUNDLE_VISUALIZER_FILE,
-			template: 'raw-data',
-		}) as PluginOption,
-	];
-
-	if (process.env.FRONTEND_BUNDLE_VISUALIZER_HTML_FILE != null) {
-		plugins.push(visualizer({
-			...visualizerOptions,
-			filename: process.env.FRONTEND_BUNDLE_VISUALIZER_HTML_FILE,
-			template: 'treemap',
-		}) as PluginOption);
-	}
-
-	return plugins;
-}
 
 /**
  * 検索インデックスの生成設定
@@ -125,23 +117,43 @@ export function getConfig(): UserConfig {
 		clearScreen: false,
 
 		server: {
-			// The backend allows access from any addresses, so vite also allows access from any addresses.
-			host: '0.0.0.0',
-			allowedHosts: host ? [host] : undefined,
-			port: 5173,
+			// Keep the existing all-address behavior unless the development environment narrows it.
+			host: viteHost,
+			allowedHosts: allowedHosts.length > 0 ? allowedHosts : undefined,
+			port: vitePort,
 			strictPort: true,
-			hmr: {
-				// バックエンド経由での起動時、Viteは5173経由でアセットを参照していると思い込んでいるが実際は3000から配信される
-				// そのため、バックエンドのWSサーバーにHMRのWSリクエストが吸収されてしまい、正しくHMRが機能しない
-				// クライアント側のWSポートをViteサーバーのポートに強制させることで、正しくHMRが機能するようになる
-				clientPort: 5173,
-			},
+			hmr: portlessUrl
+				? {
+					protocol: 'wss',
+					host: portlessUrl.hostname,
+					clientPort: portlessUrl.port ? Number(portlessUrl.port) : 443,
+				}
+				: {
+					// バックエンド経由での起動時、Viteは5173経由でアセットを参照していると思い込んでいるが実際は3000から配信される
+					// そのため、バックエンドのWSサーバーにHMRのWSリクエストが吸収されてしまい、正しくHMRが機能しない
+					// クライアント側のWSポートをViteサーバーのポートに強制させることで、正しくHMRが機能するようになる
+					clientPort: vitePort,
+				},
 			headers: { // なんか効かない
 				'X-Frame-Options': 'DENY',
 			},
 		},
 
 		plugins: [
+			...(process.env.FRONTEND_BUNDLE_VISUALIZER === 'true' ? [
+				visualizer({
+					filename: process.env.FRONTEND_BUNDLE_VISUALIZER_FILE ?? 'stats.json',
+					template: 'raw-data',
+					gzipSize: true,
+					brotliSize: true,
+				}),
+				...(process.env.FRONTEND_BUNDLE_VISUALIZER_HTML_FILE ? [visualizer({
+					filename: process.env.FRONTEND_BUNDLE_VISUALIZER_HTML_FILE,
+					template: 'treemap',
+					gzipSize: true,
+					brotliSize: true,
+				})] : []),
+			] : []),
 			pluginWatchLocales(),
 			...searchIndexes.map(options => pluginCreateSearchIndex(options)),
 			pluginVue(),
@@ -158,7 +170,6 @@ export function getConfig(): UserConfig {
 					}),
 				]
 				: [],
-			...getBundleVisualizerPlugin(),
 		],
 
 		resolve: {
@@ -169,13 +180,11 @@ export function getConfig(): UserConfig {
 				'/client-assets/': __dirname + '/assets/',
 				'/static-assets/': __dirname + '/../backend/assets/',
 				'/fluent-emoji/': '@misskey-dev/emoji-assets/fluent-emoji/',
+				'horizon-sky': path.resolve(__dirname, './node_modules/horizon-sky/dist/index.js'),
 			},
 		},
 
 		css: {
-			lightningcss: {
-				exclude: Features.LightDark,
-			},
 			modules: {
 				generateScopedName(name, filename, _css): string {
 					const id = (path.relative(__dirname, filename.split('?')[0]) + '-' + name).replace(/[\\\/\.\?&=]/g, '-').replace(/(src-|vue-)/g, '');
@@ -189,7 +198,8 @@ export function getConfig(): UserConfig {
 		},
 
 		define: {
-			_VERSION_: JSON.stringify(meta.version),
+			_VERSION_: JSON.stringify(buildVersion),
+			_COMMIT_: JSON.stringify(commitHash),
 			_LANGS_: JSON.stringify(Object.entries(locales).map(([k, v]) => [k, v._lang_])),
 			_ENV_: JSON.stringify(process.env.NODE_ENV),
 			_DEV_: process.env.NODE_ENV !== 'production',
@@ -200,9 +210,9 @@ export function getConfig(): UserConfig {
 
 		build: {
 			target: [
-				'chrome130',
-				'firefox132',
-				'safari18.2',
+				'chrome116',
+				'firefox116',
+				'safari16',
 			],
 			manifest: 'manifest.json',
 			rolldownOptions: {
@@ -256,6 +266,21 @@ export function getConfig(): UserConfig {
 
 		worker: {
 			format: 'es',
+		},
+
+		test: {
+			environment: 'happy-dom',
+			deps: {
+				optimizer: {
+					web: {
+						include: [
+							// XXX: misskey-dev/browser-image-resizer has no "type": "module"
+							'browser-image-resizer',
+						],
+					},
+				},
+			},
+			includeSource: ['src/**/*.ts'],
 		},
 	};
 }

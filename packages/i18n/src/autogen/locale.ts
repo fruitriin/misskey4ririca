@@ -31,6 +31,26 @@ export interface Locale extends ILocale {
      */
     "search": string;
     /**
+     * 履歴
+     */
+    "history": string;
+    /**
+     * ポイントは正の数で指定してください
+     */
+    "pointsMustBePositive": string;
+    /**
+     * 現在のローカルユーザー数
+     */
+    "nowLocalUsers": string;
+    /**
+     * ローカルユーザー数の上限
+     */
+    "maxLocalUsers": string;
+    /**
+     * 残りのローカルユーザー枠
+     */
+    "remainingLocalUsers": string;
+    /**
      * リセット
      */
     "reset": string;
@@ -88,6 +108,10 @@ export interface Locale extends ILocale {
      * ユーザー名を入力
      */
     "enterUsername": string;
+    /**
+     * 続行するには入力してください
+     */
+    "pleaseEnterToContinue": string;
     /**
      * {user}がリノート
      */
@@ -160,6 +184,10 @@ export interface Locale extends ILocale {
      * 保存
      */
     "save": string;
+    /**
+     * 送信
+     */
+    "submit": string;
     /**
      * ユーザー
      */
@@ -353,6 +381,18 @@ export interface Locale extends ILocale {
      */
     "rejectFollowRequestConfirm": ParameterizedString<"name">;
     /**
+     * {x}を承認しますか？
+     */
+    "approveConfirm": ParameterizedString<"x">;
+    /**
+     * {x}を却下しますか？理由: {reason}
+     */
+    "rejectConfirm": ParameterizedString<"x" | "reason">;
+    /**
+     * 必須項目を入力してください。
+     */
+    "fillIsRequired": string;
+    /**
      * エクスポートをリクエストしました。これには時間がかかる場合があります。エクスポートが終わると、「ドライブ」に追加されます。
      */
     "exportRequested": string;
@@ -384,6 +424,32 @@ export interface Locale extends ILocale {
      * フォロワー
      */
     "followers": string;
+    /**
+     * ポイント
+     */
+    "point": string;
+    /**
+     * {pointName}を送る
+     */
+    "sendPoints": ParameterizedString<"pointName">;
+    /**
+     * {name}に{pointName}を送る
+     */
+    "sendPointsTo": ParameterizedString<"name" | "pointName">;
+    /**
+     * {name}に{points}{pointName}を送信します。
+     * よろしいですか？
+     * ※送信後は取り消すことができません。
+     */
+    "sendPointsConfirm": ParameterizedString<"name" | "points" | "pointName">;
+    /**
+     * {pointName}が足りません
+     */
+    "notEnoughPoints": ParameterizedString<"pointName">;
+    /**
+     * {pointName}は数字で入力してください
+     */
+    "pointsMustBeNumber": ParameterizedString<"pointName">;
     /**
      * フォローされています
      */
@@ -557,6 +623,10 @@ export interface Locale extends ILocale {
      */
     "emojiPickerDisplay": string;
     /**
+     * 絵文字ピッカーで横長のカスタム絵文字を広げて表示する
+     */
+    "allowWideCustomEmojisInPicker": string;
+    /**
      * リアクション設定から上書きする
      */
     "overwriteFromPinnedEmojisForReaction": string;
@@ -704,6 +774,110 @@ export interface Locale extends ILocale {
      * 絵文字を追加
      */
     "addEmoji": string;
+    /**
+     * 絵文字申請
+     */
+    "emojiRequest": string;
+    /**
+     * 絵文字申請を送信
+     */
+    "emojiRequestCreate": string;
+    /**
+     * このインスタンスに新しいカスタム絵文字を追加申請します
+     */
+    "emojiRequestCreateDescription": string;
+    /**
+     * 絵文字名
+     */
+    "emojiRequestName": string;
+    /**
+     * 例: myemoji (半角英数字、_ と - のみ)
+     */
+    "emojiRequestNamePlaceholder": string;
+    /**
+     * カテゴリー
+     */
+    "emojiRequestCategory": string;
+    /**
+     * 例: リアクション
+     */
+    "emojiRequestCategoryPlaceholder": string;
+    /**
+     * 絵文字のURL
+     */
+    "emojiRequestUrl": string;
+    /**
+     * https://example.com/emoji.png
+     */
+    "emojiRequestUrlPlaceholder": string;
+    /**
+     * エイリアス
+     */
+    "emojiRequestAliases": string;
+    /**
+     * 代替名をスペース区切りで入力
+     */
+    "emojiRequestAliasesPlaceholder": string;
+    /**
+     * ライセンス
+     */
+    "emojiRequestLicense": string;
+    /**
+     * 例: CC-BY-NC
+     */
+    "emojiRequestLicensePlaceholder": string;
+    /**
+     * コメント
+     */
+    "emojiRequestComment": string;
+    /**
+     * 管理者へのメモ
+     */
+    "emojiRequestCommentPlaceholder": string;
+    /**
+     * ステータス
+     */
+    "emojiRequestStatus": string;
+    /**
+     * 保留中
+     */
+    "emojiRequestStatusPending": string;
+    /**
+     * 承認済み
+     */
+    "emojiRequestStatusApproved": string;
+    /**
+     * 却下済み
+     */
+    "emojiRequestStatusRejected": string;
+    /**
+     * 却下理由
+     */
+    "emojiRequestRejectReason": string;
+    /**
+     * 絵文字申請がありません
+     */
+    "emojiRequestNoRequests": string;
+    /**
+     * 絵文字申請を送信しました
+     */
+    "emojiRequestCreated": string;
+    /**
+     * 絵文字申請を更新しました
+     */
+    "emojiRequestUpdated": string;
+    /**
+     * 絵文字申請を承認しました
+     */
+    "emojiRequestApproved": string;
+    /**
+     * 絵文字申請を却下しました
+     */
+    "emojiRequestRejected": string;
+    /**
+     * あなたの絵文字申請
+     */
+    "emojiRequestYourRequests": string;
     /**
      * おすすめ設定
      */
@@ -1469,6 +1643,10 @@ export interface Locale extends ILocale {
      */
     "displayOfSensitiveMedia": string;
     /**
+     * タップ中だけセンシティブなメディアを表示
+     */
+    "revealSensitiveMediaByTapHold": string;
+    /**
      * サーバーとの接続が失われたとき
      */
     "whenServerDisconnected": string;
@@ -1500,6 +1678,10 @@ export interface Locale extends ILocale {
      * 許可
      */
     "accept": string;
+    /**
+     * 承認
+     */
+    "approve": string;
     /**
      * 拒否
      */
@@ -1608,6 +1790,10 @@ export interface Locale extends ILocale {
      * 背景画像のURL
      */
     "backgroundImageUrl": string;
+    /**
+     * 背景画像のURL（複数可）
+     */
+    "backgroundImageUrls": string;
     /**
      * 基本情報
      */
@@ -1869,6 +2055,10 @@ export interface Locale extends ILocale {
      */
     "moderation": string;
     /**
+     * 受信ルール
+     */
+    "inboxRule": string;
+    /**
      * モデレーションノート
      */
     "moderationNote": string;
@@ -1920,6 +2110,14 @@ export interface Locale extends ILocale {
      * パスワードをリセット
      */
     "resetPassword": string;
+    /**
+     * {pointName}を付与する
+     */
+    "grantPoints": ParameterizedString<"pointName">;
+    /**
+     * {pointName}を剥奪する
+     */
+    "revokePoints": ParameterizedString<"pointName">;
     /**
      * 新しいパスワードは「{password}」です
      */
@@ -2232,6 +2430,16 @@ export interface Locale extends ILocale {
      * アピアランス
      */
     "appearance": string;
+    "_timelineHeader": {
+        /**
+         * タイムラインのヘッダー
+         */
+        "timelineHeader": string;
+    };
+    /**
+     * タイムラインのヘッダー
+     */
+    "timelineHeader": string;
     /**
      * クライアント設定
      */
@@ -4345,6 +4553,10 @@ export interface Locale extends ILocale {
      */
     "collapseRenotesDescription": string;
     /**
+     * 公開範囲を色でわかりやすく表示する
+     */
+    "showVisibilityColor": string;
+    /**
      * サーバー内部エラー
      */
     "internalServerError": string;
@@ -4724,6 +4936,10 @@ export interface Locale extends ILocale {
      * ロールは公開ロールである必要があります。
      */
     "rolesThatCanBeUsedThisEmojiAsReactionPublicRoleWarn": string;
+    /**
+     * リアクションを取り消す
+     */
+    "cancelReaction": string;
     /**
      * リアクションを取り消しますか？
      */
@@ -6283,6 +6499,26 @@ export interface Locale extends ILocale {
          */
         "showPageTabBarBottom": string;
         /**
+         * 外部メディア
+         */
+        "externalMedia": string;
+        /**
+         * Youtube.comや、nicovideo.jpのプレイヤーを全て開いた状態にする
+         */
+        "alwaysShowPlayer": string;
+        /**
+         * YouTubeやニコニコ動画のリンクを展開したときに、プレイヤーを自動的に開きます。
+         */
+        "alwaysShowPlayerDescription": string;
+        /**
+         * Xのポストを常時表示させる
+         */
+        "alwaysExpandTweet": string;
+        /**
+         * X (旧Twitter) のポストリンクを展開したときに、埋め込みを自動的に表示します。
+         */
+        "alwaysExpandTweetDescription": string;
+        /**
          * 絵文字ピッカーに固定表示するプリセットをパレットとして登録したり、ピッカーの表示方法をカスタマイズしたりできます。
          */
         "emojiPaletteBanner": string;
@@ -6444,6 +6680,10 @@ export interface Locale extends ILocale {
         "invalidPeriod": string;
     };
     "_accountSettings": {
+        /**
+         * このサーバーでは、設定済みの制限を無効にすることだけができます。一度無効にすると、再び有効にはできません。制限を解除すると、これまで見られなかった人にも投稿が表示される場合があります。
+         */
+        "lockdownDisableOnly": string;
         /**
          * コンテンツの表示にログインを必須にする
          */
@@ -6612,6 +6852,18 @@ export interface Locale extends ILocale {
     };
     "_announcement": {
         /**
+         * リアクションを有効にする
+         */
+        "reactionsEnabled": string;
+        /**
+         * 詳細を開いてリアクションする
+         */
+        "reactInDetail": string;
+        /**
+         * リアクションしたユーザー
+         */
+        "reactionUsers": string;
+        /**
          * 既存ユーザーのみ
          */
         "forExistingUsers": string;
@@ -6647,6 +6899,14 @@ export interface Locale extends ILocale {
          * アクティブなお知らせが多いため、UXが低下する可能性があります。終了したお知らせはアーカイブすることを検討してください。
          */
         "tooManyActiveAnnouncementDescription": string;
+        /**
+         * リアクションすると、このお知らせは既読になります。
+         */
+        "reactionReadDescription": string;
+        /**
+         * 「{title}」にリアクションすると、このお知らせは既読になります。
+         */
+        "reactionReadConfirmText": ParameterizedString<"title">;
         /**
          * 既読にしますか？
          */
@@ -6839,6 +7099,10 @@ export interface Locale extends ILocale {
              */
             "global": string;
             /**
+             * このサーバーにいるユーザーがファイルを添付した投稿を見られます。
+             */
+            "media": string;
+            /**
              * それぞれのタイムラインは、画面上部でいつでも切り替えられます。
              */
             "description2": string;
@@ -6975,6 +7239,10 @@ export interface Locale extends ILocale {
          * グローバルタイムラインでは、接続している他のすべてのサーバーからの投稿を見られます。
          */
         "global": string;
+        /**
+         * メディアタイムラインでは、このサーバーにいるユーザーがファイルを添付した投稿を見られます。
+         */
+        "media": string;
     };
     "_serverRules": {
         /**
@@ -6983,6 +7251,40 @@ export interface Locale extends ILocale {
         "description": string;
     };
     "_serverSettings": {
+        "_loginBonus": {
+            /**
+             * ログインボーナス
+             */
+            "title": string;
+            /**
+             * ログインボーナスを有効にする
+             */
+            "enabled": string;
+            /**
+             * 付与日の切り替え時刻（日本時間）
+             */
+            "resetTime": string;
+            /**
+             * 毎日この時刻以降の最初のアクセスで、1日1回ポイントを付与します。ページを開いたままの場合は再読み込みしてください。
+             */
+            "resetTimeDescription": string;
+            /**
+             * 付与ポイントの下限
+             */
+            "minPoints": string;
+            /**
+             * 付与ポイントの上限
+             */
+            "maxPoints": string;
+            /**
+             * 下限から上限までの整数をランダムに付与します。同じ値にすると固定ポイントになります。
+             */
+            "pointsDescription": string;
+            /**
+             * ポイントは1以上の整数で、下限が上限以下になるように設定してください。
+             */
+            "invalidPointsRange": string;
+        };
         /**
          * アイコン画像のURL
          */
@@ -7139,6 +7441,18 @@ export interface Locale extends ILocale {
          * アクティビティを表示する
          */
         "showActivitiesForVisitor": string;
+        /**
+         * Now Local Users
+         */
+        "nowLocalUsers": string;
+        /**
+         * Max Local Users
+         */
+        "maxLocalUsers": string;
+        /**
+         * 登録できるユーザー数
+         */
+        "remainingLocalUsers": string;
         "_userGeneratedContentsVisibilityForVisitor": {
             /**
              * 全て公開
@@ -8377,6 +8691,50 @@ export interface Locale extends ILocale {
              */
             "chatAvailability": string;
             /**
+             * Callsの使用
+             */
+            "canJoinCalls": string;
+            /**
+             * Callsでの発言
+             */
+            "canSpeakInCalls": string;
+            /**
+             * Callsでの映像配信
+             */
+            "canPublishCallsVideo": string;
+            /**
+             * Callsでの画面共有
+             */
+            "canShareCallsScreen": string;
+            /**
+             * Callsのスピーカー数の上限
+             */
+            "callsRoomSpeakerLimit": string;
+            /**
+             * Callsのリスナー数の上限
+             */
+            "callsRoomListenerLimit": string;
+            /**
+             * ポイントの送信
+             */
+            "canSendPoints": string;
+            /**
+             * 1日あたりのイベント作成上限
+             */
+            "eventCreationDailyLimit": string;
+            /**
+             * 作成したCallsに適用されます。ホストを含み、0にすると無制限です。
+             */
+            "callsRoomSpeakerLimitDescription": string;
+            /**
+             * 作成したCallsに適用されます。0にすると無制限です。
+             */
+            "callsRoomListenerLimitDescription": string;
+            /**
+             * 0にするとイベントを作成できません。
+             */
+            "eventCreationDailyLimitDescription": string;
+            /**
              * アップロード可能なファイル種別
              */
             "uploadableFileTypes": string;
@@ -8400,6 +8758,10 @@ export interface Locale extends ILocale {
              * ウォーターマーク機能の使用可否
              */
             "watermarkAvailable": string;
+            /**
+             * リアクションの最大数
+             */
+            "reactionLimit": string;
         };
         "_condition": {
             /**
@@ -8545,6 +8907,136 @@ export interface Locale extends ILocale {
          * 動画など複数フレームを判定する際、1回のリクエストにまとめて送る画像の最大枚数です。これを超える分は分割して順次送信されます。sensitive-detector 側の maxParts 設定（デフォルト: 10）を超えないように設定してください。超えた場合、そのチャンクは全件非センシティブ扱いとなります。
          */
         "maxImagesPerRequestDescription": string;
+    };
+    "_inboxRule": {
+        /**
+         * 受信ルールを追加
+         */
+        "add": string;
+        /**
+         * 無名のルール
+         */
+        "unnamedRule": string;
+        /**
+         * ルール名
+         */
+        "name": string;
+        /**
+         * 説明
+         */
+        "description": string;
+        /**
+         * アクション
+         */
+        "action": string;
+        /**
+         * 拒否
+         */
+        "reject": string;
+        /**
+         * 次のアクションを実行
+         */
+        "then": string;
+        /**
+         * ノート条件
+         */
+        "notes": string;
+        /**
+         * 複合条件
+         */
+        "conditions": string;
+        /**
+         * サーバーホスト
+         */
+        "serverHost": string;
+        /**
+         * サーバーソフトウェア
+         */
+        "serverSoftware": string;
+        /**
+         * サーバーがサイレンス済み
+         */
+        "serverIsSilenced": string;
+        /**
+         * メンション数が～以上
+         */
+        "maxMentionsMoreThanOrEq": string;
+        /**
+         * 添付ファイル数が～以上
+         */
+        "attachmentFileMoreThanOrEq": string;
+        /**
+         * この単語を含む
+         */
+        "isIncludeThisWord": string;
+        /**
+         * サーバー公開投稿数が～以下
+         */
+        "serverPubLessThanOrEq": string;
+        /**
+         * サーバー公開投稿数が～以上
+         */
+        "serverPubMoreThanOrEq": string;
+        /**
+         * サーバー購読数が～以下
+         */
+        "serverSubLessThanOrEq": string;
+        /**
+         * サーバー購読数が～以上
+         */
+        "serverSubMoreThanOrEq": string;
+        /**
+         * 送信者
+         */
+        "sender": string;
+        /**
+         * このアカウントからの直近1時間のフォローリクエスト数が指定件数以上
+         */
+        "userFollowRequestsLastHourMoreThanOrEq": string;
+        /**
+         * このサーバーからの直近1時間のフォローリクエスト数が指定件数以上
+         */
+        "serverFollowRequestsLastHourMoreThanOrEq": string;
+        /**
+         * 件数
+         */
+        "followRequestCount": string;
+        /**
+         * 選択した送信元から、このサーバーが直近1時間に受信したフォローリクエストを数えます。今回のリクエストと拒否したリクエストも含み、指定件数に達したフォローリクエストから条件が成立します。
+         */
+        "followRequestsLastHourDescription": string;
+        /**
+         * フォローリクエストか
+         */
+        "thisActivityIsFollow": string;
+        /**
+         * リアクションか
+         */
+        "thisActivityIsReaction": string;
+        /**
+         * リノートか
+         */
+        "thisActivityIsRenote": string;
+        /**
+         * 返信か
+         */
+        "thisActivityIsReply": string;
+        /**
+         * このアクティビティがノート
+         */
+        "thisActivityIsNote": string;
+        /**
+         * すべて満たす
+         */
+        "and": string;
+        /**
+         * いずれかを満たす
+         */
+        "or": string;
+        /**
+         * 条件に一致しない
+         */
+        "not": string;
     };
     "_emailUnavailable": {
         /**
@@ -8957,6 +9449,70 @@ export interface Locale extends ILocale {
          * チャンネル外へのリノートと引用リノートを許可する
          */
         "allowRenoteToExternal": string;
+        /**
+         * チャンネルでの投稿をローカルのみに制限する
+         */
+        "isLocalOnly": string;
+        /**
+         * チャンネル一覧に掲載しない
+         */
+        "isUnlisted": string;
+        /**
+         * チャンネル一覧・トレンドには表示されません。検索やURLからは引き続き閲覧できます。
+         */
+        "isUnlistedDescription": string;
+        /**
+         * フォローを承認制にする
+         */
+        "isFollowApprovalRequired": string;
+        /**
+         * 共同管理者またはチャンネル管理者が承認するまで、フォローは申請中になります。
+         */
+        "isFollowApprovalRequiredDescription": string;
+        /**
+         * フォロワー管理
+         */
+        "followerManagement": string;
+        /**
+         * フォロー申請
+         */
+        "followRequests": string;
+        /**
+         * フォロワーはいません
+         */
+        "noFollowers": string;
+        /**
+         * {name}をこのチャンネルのフォロワーから削除しますか？
+         */
+        "removeFollowerConfirm": ParameterizedString<"name">;
+        /**
+         * {name}へのフォロー申請をキャンセルしますか？
+         */
+        "cancelFollowRequestConfirm": ParameterizedString<"name">;
+        /**
+         * 共同管理者を追加
+         */
+        "addCollaborator": string;
+        /**
+         * 共同管理者
+         */
+        "collaborators": string;
+        /**
+         * 管理者権限の移譲
+         */
+        "transferAdminConfirmTitle": string;
+        /**
+         * このチャンネルの管理者権限を{user}に譲渡しますか？
+         */
+        "transferAdminConfirmDescription": ParameterizedString<"user">;
+        /**
+         * このチャンネルの管理者権限を本当に譲渡しますか？
+         */
+        "transferAdminReConfirmDescription": string;
+        /**
+         * 危険な設定
+         */
+        "dangerSettings": string;
     };
     "_menuDisplay": {
         /**
@@ -9293,6 +9849,30 @@ export interface Locale extends ILocale {
          * ダイレクトメッセージ
          */
         "chatMessage": string;
+        /**
+         * 通話に参加したとき（自分）
+         */
+        "callsJoin": string;
+        /**
+         * 通話から退出したとき（自分）
+         */
+        "callsLeave": string;
+        /**
+         * 通話に参加したとき（他の人）
+         */
+        "callsParticipantJoin": string;
+        /**
+         * 通話から退出したとき（他の人）
+         */
+        "callsParticipantLeave": string;
+        /**
+         * 通話のマイクをミュートしたとき
+         */
+        "callsMute": string;
+        /**
+         * 通話のマイクをアンミュートしたとき
+         */
+        "callsUnmute": string;
     };
     "_soundSettings": {
         /**
@@ -9818,6 +10398,22 @@ export interface Locale extends ILocale {
          */
         "read:admin:emoji": string;
         /**
+         * 絵文字申請を操作する
+         */
+        "write:admin:emoji-request": string;
+        /**
+         * 絵文字申請を見る
+         */
+        "read:admin:emoji-request": string;
+        /**
+         * 絵文字申請を送信する
+         */
+        "write:emoji-request": string;
+        /**
+         * 絵文字申請を見る
+         */
+        "read:emoji-request": string;
+        /**
          * ジョブキューを操作する
          */
         "write:admin:queue": string;
@@ -9881,6 +10477,819 @@ export interface Locale extends ILocale {
          * ダイレクトメッセージを閲覧する
          */
         "read:chat": string;
+        /**
+         * Callsのルームと参加者を閲覧する
+         */
+        "read:calls": string;
+        /**
+         * Callsへの参加と音声通話を操作する
+         */
+        "write:calls": string;
+    };
+    "_calls": {
+        /**
+         * アクティビティ
+         */
+        "activities": string;
+        /**
+         * アクティビティ一覧に戻る
+         */
+        "backToActivities": string;
+        /**
+         * 利用できるアクティビティはまだありません
+         */
+        "noActivities": string;
+        /**
+         * 通話設定
+         */
+        "audioSettings": string;
+        /**
+         * Callsの設定
+         */
+        "settings": string;
+        /**
+         * システムの既定
+         */
+        "systemDefaultDevice": string;
+        /**
+         * スピーカー
+         */
+        "outputDevice": string;
+        /**
+         * 音声
+         */
+        "audioSection": string;
+        /**
+         * マイクテスト
+         */
+        "microphoneTest": string;
+        /**
+         * テストを終了
+         */
+        "stopMicrophoneTest": string;
+        /**
+         * マイクの音を選択中のスピーカーで再生します。
+         */
+        "microphoneTestDescription": string;
+        /**
+         * プレビューをする
+         */
+        "previewCamera": string;
+        /**
+         * マイクの入力音量
+         */
+        "inputVolume": string;
+        /**
+         * 通話の出力音量
+         */
+        "outputVolume": string;
+        /**
+         * デバイス一覧を更新（マイク・カメラの使用を許可）
+         */
+        "refreshDevices": string;
+        /**
+         * このブラウザーでは出力デバイスを選択できません。OSの設定を使用します。
+         */
+        "outputDeviceUnsupported": string;
+        /**
+         * 一般
+         */
+        "generalSettings": string;
+        /**
+         * 統計表示
+         */
+        "statisticsSettings": string;
+        /**
+         * ノイズキャンセル
+         */
+        "noiseSuppressionMode": string;
+        /**
+         * RNNoise
+         */
+        "rnnoiseMode": string;
+        /**
+         * WebRTC 標準
+         */
+        "webrtcMode": string;
+        /**
+         * なし
+         */
+        "noNoiseSuppression": string;
+        /**
+         * 自動音量調整
+         */
+        "autoGainControl": string;
+        /**
+         * ブラウザーの自動音量調整でマイクの音量を揃えます。対応状況や効果はブラウザーによって異なります。
+         */
+        "autoGainControlDescription": string;
+        /**
+         * RNNoise は音声処理で環境音を抑えます。WebRTC 標準はブラウザのノイズキャンセルを使います。エコーキャンセルはどのモードでも有効です。
+         */
+        "noiseSuppressionDescription": string;
+        /**
+         * 送信開始のしきい値
+         */
+        "inputSensitivity": string;
+        /**
+         * この音量より小さな音は送信しません。右に動かすほど小さな環境音を送りにくくなります。
+         */
+        "inputSensitivityDescription": string;
+        /**
+         * しきい値なし（すべて送信）
+         */
+        "inputGateDisabled": string;
+        /**
+         * 入力音量
+         */
+        "inputLevel": string;
+        /**
+         * 送信中
+         */
+        "inputTransmitting": string;
+        /**
+         * しきい値未満・ミュート
+         */
+        "inputNotTransmitting": string;
+        /**
+         * 接続情報
+         */
+        "connectionInfo": string;
+        /**
+         * 状態
+         */
+        "connectionStatus": string;
+        /**
+         * 接続品質の推移
+         */
+        "connectionHistory": string;
+        /**
+         * この画面を開いている間、直近3分の測定値を表示します。パケットロスは接続開始からの累積値です。
+         */
+        "connectionHistoryDescription": string;
+        /**
+         * 送信
+         */
+        "sending": string;
+        /**
+         * 受信
+         */
+        "receiving": string;
+        /**
+         * 通話サーバー
+         */
+        "callServer": string;
+        /**
+         * Cloudflare Realtime SFU
+         */
+        "cloudflareSfu": string;
+        /**
+         * TURN サーバー
+         */
+        "turnServer": string;
+        /**
+         * ホスト
+         */
+        "turnHost": string;
+        /**
+         * UDP ポート
+         */
+        "udpPort": string;
+        /**
+         * TCP ポート
+         */
+        "tcpPort": string;
+        /**
+         * TLS ポート
+         */
+        "tlsPort": string;
+        /**
+         * 送信（マイク・カメラ・画面共有）
+         */
+        "sendingMedia": string;
+        /**
+         * 受信
+         */
+        "receivingMedia": string;
+        /**
+         * 通信経路
+         */
+        "connectionRoute": string;
+        /**
+         * 直接（NAT 越え）
+         */
+        "directRoute": string;
+        /**
+         * TURN 中継
+         */
+        "relayRoute": string;
+        /**
+         * パケットロス
+         */
+        "packetLoss": string;
+        /**
+         * 往復時間
+         */
+        "roundTripTime": string;
+        /**
+         * 接続情報を取得できませんでした
+         */
+        "connectionInfoUnavailable": string;
+        /**
+         * このアカウントではコールへの参加が許可されていません。
+         */
+        "participationNotAllowed": string;
+        /**
+         * カメラの設定
+         */
+        "cameraSettings": string;
+        /**
+         * 画面共有の設定
+         */
+        "screenSettings": string;
+        /**
+         * 解像度
+         */
+        "videoResolution": string;
+        /**
+         * ソース画質
+         */
+        "videoSourceQuality": string;
+        /**
+         * フレームレート
+         */
+        "videoFrameRate": string;
+        /**
+         * {height}p
+         */
+        "videoResolutionValue": ParameterizedString<"height">;
+        /**
+         * {fps}fps
+         */
+        "videoFrameRateValue": ParameterizedString<"fps">;
+        /**
+         * 別ウィンドウを開けませんでした。ブラウザーでポップアップを許可してください。
+         */
+        "popoutBlocked": string;
+        /**
+         * 発言できるユーザー
+         */
+        "whoCanSpeak": string;
+        /**
+         * 参加者全員
+         */
+        "everyoneCanSpeak": string;
+        /**
+         * ホストまたはVCモデレーターが許可したユーザーのみ
+         */
+        "approvedSpeakersOnly": string;
+        /**
+         * この映像を大きく表示
+         */
+        "focusVideo": string;
+        /**
+         * 映像一覧に戻る
+         */
+        "showVideoGrid": string;
+        /**
+         * 映像を再生
+         */
+        "resumeVideo": string;
+        /**
+         * ルームを見る
+         */
+        "viewRoom": string;
+        /**
+         * {count}人が参加中
+         */
+        "peopleInRoom": ParameterizedString<"count">;
+        /**
+         * カメラ
+         */
+        "camera": string;
+        /**
+         * カメラのプレビュー
+         */
+        "cameraPreview": string;
+        /**
+         * 映像を確認してから配信を開始します。このプレビューは自分にだけ表示されています。
+         */
+        "cameraPreviewDescription": string;
+        /**
+         * この通話ルームは表示できません。
+         */
+        "roomUnavailable": string;
+        /**
+         * カメラを選択
+         */
+        "selectCamera": string;
+        /**
+         * カメラをオン
+         */
+        "startCamera": string;
+        /**
+         * カメラをオフ
+         */
+        "stopCamera": string;
+        /**
+         * 画面共有
+         */
+        "screenSharing": string;
+        /**
+         * 画面を共有
+         */
+        "startScreenSharing": string;
+        /**
+         * 画面共有を追加
+         */
+        "addScreenSharing": string;
+        /**
+         * 画面共有の音量
+         */
+        "screenAudioVolume": string;
+        /**
+         * 共有を停止
+         */
+        "stopScreenSharing": string;
+        /**
+         * カメラへのアクセスを許可してください。
+         */
+        "videoPermissionDenied": string;
+        /**
+         * カメラが見つかりません。
+         */
+        "cameraNotFound": string;
+        /**
+         * 映像の接続に失敗しました。もう一度お試しください。
+         */
+        "videoFailed": string;
+        /**
+         * Calls
+         */
+        "title": string;
+        /**
+         * LIVE
+         */
+        "live": string;
+        /**
+         * 発話中
+         */
+        "speakingNow": string;
+        /**
+         * 現在話している人
+         */
+        "nowSpeaking": string;
+        /**
+         * マイクON
+         */
+        "microphoneOn": string;
+        /**
+         * ミュート中
+         */
+        "mutedStatus": string;
+        /**
+         * {count}人が発話中
+         */
+        "peopleSpeaking": ParameterizedString<"count">;
+        /**
+         * {count}人が発言中
+         */
+        "peopleWithMicrophoneOn": ParameterizedString<"count">;
+        /**
+         * 接続済み
+         */
+        "connected": string;
+        /**
+         * 接続中…
+         */
+        "connecting": string;
+        /**
+         * 再接続中…
+         */
+        "reconnectingShort": string;
+        /**
+         * 接続に失敗
+         */
+        "connectionFailed": string;
+        /**
+         * 切断済み
+         */
+        "disconnected": string;
+        /**
+         * 通話に参加しました
+         */
+        "joinedCall": string;
+        /**
+         * 通話から退出しました
+         */
+        "leftCall": string;
+        /**
+         * 通話時間
+         */
+        "elapsedTime": string;
+        /**
+         * 開始日時
+         */
+        "startedAt": string;
+        /**
+         * 終了日時
+         */
+        "endedAt": string;
+        /**
+         * ルーム全体の通話時間
+         */
+        "totalDuration": string;
+        /**
+         * 新しい通話
+         */
+        "newCall": string;
+        /**
+         * 音声ルームを作成して、すぐに通話を始めます。
+         */
+        "newCallDescription": string;
+        /**
+         * ノートする
+         */
+        "noteIt": string;
+        /**
+         * Callsで音声通話を楽しんでいます！
+         * 気軽に参加できる通話ルームを作れるので、よかったら遊びに来てください♪
+         *
+         * {url}
+         */
+        "noteText": ParameterizedString<"url">;
+        /**
+         * 作成するとすぐに通話が始まります。
+         */
+        "startsImmediately": string;
+        /**
+         * 指定した日時の通話予定を作成します。
+         */
+        "createsSchedule": string;
+        /**
+         * 通話を開始
+         */
+        "startCall": string;
+        /**
+         * 予定を作成
+         */
+        "scheduleCall": string;
+        /**
+         * 詳細設定
+         */
+        "advancedSettings": string;
+        /**
+         * 通話中のルーム
+         */
+        "activeRooms": string;
+        /**
+         * 開始予定のルーム
+         */
+        "scheduledRooms": string;
+        /**
+         * 現在通話中のルームはありません
+         */
+        "noActiveRooms": string;
+        /**
+         * 説明はありません
+         */
+        "noDescription": string;
+        /**
+         * 自分をホストにして通話を始めます
+         */
+        "personalRoomDescription": string;
+        /**
+         * 既存のチャットルームに通話を追加します
+         */
+        "chatRoomDescription": string;
+        /**
+         * このチャットルームのメンバーと音声で話せます。
+         */
+        "chatRoomCallDescription": string;
+        /**
+         * 空欄の場合は作成後すぐに通話を開始します。
+         */
+        "scheduledAtDescription": string;
+        /**
+         * 通話ルームを作成
+         */
+        "createRoom": string;
+        /**
+         * ルーム名
+         */
+        "roomTitle": string;
+        /**
+         * タイトルを変更
+         */
+        "changeTitle": string;
+        /**
+         * 説明
+         */
+        "roomDescription": string;
+        /**
+         * 通話モード
+         */
+        "callMode": string;
+        /**
+         * オープン通話
+         */
+        "openCall": string;
+        /**
+         * 参加者全員がいつでも話せます。
+         */
+        "openCallDescription": string;
+        /**
+         * ステージ
+         */
+        "stageCall": string;
+        /**
+         * ホストとVCモデレーターが発言できる参加者を管理します。
+         */
+        "stageCallDescription": string;
+        /**
+         * 開催場所
+         */
+        "attachmentType": string;
+        /**
+         * 通話ルーム
+         */
+        "personalRoom": string;
+        /**
+         * チャットルーム
+         */
+        "chatRoom": string;
+        /**
+         * チャットルームID
+         */
+        "chatRoomId": string;
+        /**
+         * 公開範囲
+         */
+        "visibility": string;
+        /**
+         * 参加を許可するユーザーID
+         */
+        "specifiedUserIds": string;
+        /**
+         * ユーザーIDを空白またはカンマ区切りで入力してください。
+         */
+        "specifiedUserIdsDescription": string;
+        /**
+         * 開始予定日時
+         */
+        "scheduledAt": string;
+        /**
+         * 公開
+         */
+        "public": string;
+        /**
+         * フォロワーのみ
+         */
+        "followers": string;
+        /**
+         * 指定したユーザーのみ
+         */
+        "specified": string;
+        /**
+         * 通話を開始
+         */
+        "openRoom": string;
+        /**
+         * 通話を終了
+         */
+        "endRoom": string;
+        /**
+         * 予定を中止
+         */
+        "cancelRoom": string;
+        /**
+         * ルームに参加
+         */
+        "joinRoom": string;
+        /**
+         * この通話に参加しますか？
+         */
+        "joinRoomConfirm": string;
+        /**
+         * フォロー中の人が参加しています
+         */
+        "followingParticipating": string;
+        /**
+         * フォロー中の人が開催・参加している通話はありません
+         */
+        "noFollowingRooms": string;
+        /**
+         * 最初はミュートで参加します
+         */
+        "joinMutedHint": string;
+        /**
+         * この通話に参加中
+         */
+        "alreadyJoined": string;
+        /**
+         * この開催場所には、通話中または開始予定のルームがあります。新しいルームを作らず、既存のルームを確認できます。
+         */
+        "activeAttachmentExists": string;
+        /**
+         * ノイズキャンセル
+         */
+        "noiseSuppression": string;
+        /**
+         * VCモデレーター
+         */
+        "vcModerator": string;
+        /**
+         * VCモデレーターに指定
+         */
+        "assignVcModerator": string;
+        /**
+         * VCモデレーターを解除
+         */
+        "removeVcModerator": string;
+        /**
+         * 既存のルームを見る
+         */
+        "returnToCall": string;
+        /**
+         * さっきの部屋に参加する
+         */
+        "resumePreviousCall": string;
+        /**
+         * リロード前の通話へ戻れます
+         */
+        "resumePreviousCallDescription": string;
+        /**
+         * あと{seconds}秒以内に戻れます
+         */
+        "resumePreviousCallExpiresIn": ParameterizedString<"seconds">;
+        /**
+         * 現在の通話から退出して、この通話に参加しますか？
+         */
+        "switchRoomConfirm": string;
+        /**
+         * 退出
+         */
+        "leaveRoom": string;
+        /**
+         * 音声に接続
+         */
+        "connectAudio": string;
+        /**
+         * 音声を切断
+         */
+        "disconnectAudio": string;
+        /**
+         * ミュート
+         */
+        "mute": string;
+        /**
+         * ミュート解除
+         */
+        "unmute": string;
+        /**
+         * マイク
+         */
+        "microphone": string;
+        /**
+         * 使用するマイク
+         */
+        "selectMicrophone": string;
+        /**
+         * 聴くだけで参加する場合、マイクの許可は不要です。
+         */
+        "listenerDoesNotNeedMicrophone": string;
+        /**
+         * 発言をリクエスト
+         */
+        "requestSpeaker": string;
+        /**
+         * 発言をリクエスト済み
+         */
+        "speakerRequested": string;
+        /**
+         * 発言リクエストを取り消す
+         */
+        "cancelSpeakerRequest": string;
+        /**
+         * 発言リクエストが拒否されました。
+         */
+        "speakerRequestRejected": string;
+        /**
+         * ほか{count}人…
+         */
+        "moreParticipants": ParameterizedString<"count">;
+        /**
+         * スピーカーにする
+         */
+        "promoteSpeaker": string;
+        /**
+         * リスナーに戻す
+         */
+        "demoteListener": string;
+        /**
+         * 参加者から削除
+         */
+        "removeParticipant": string;
+        /**
+         * ホストを譲る
+         */
+        "transferHost": string;
+        /**
+         * この参加者にホストを譲りますか？あなたはスピーカーとして通話に残ります。
+         */
+        "transferHostConfirm": string;
+        /**
+         * この参加者のマイクをミュートしますか？
+         */
+        "muteParticipantConfirm": string;
+        /**
+         * この参加者のカメラを停止しますか？
+         */
+        "stopParticipantCameraConfirm": string;
+        /**
+         * この参加者の画面共有を停止しますか？
+         */
+        "stopParticipantScreenSharingConfirm": string;
+        /**
+         * この参加者を通話から退出させますか？
+         */
+        "removeParticipantConfirm": string;
+        /**
+         * ホスト
+         */
+        "host": string;
+        /**
+         * スピーカー
+         */
+        "speaker": string;
+        /**
+         * リスナー
+         */
+        "listener": string;
+        /**
+         * 開始前
+         */
+        "scheduled": string;
+        /**
+         * 通話中
+         */
+        "open": string;
+        /**
+         * 終了
+         */
+        "ended": string;
+        /**
+         * 中止
+         */
+        "cancelled": string;
+        /**
+         * このブラウザでは音声通話を利用できません。
+         */
+        "unsupportedBrowser": string;
+        /**
+         * マイクの使用が許可されませんでした。ブラウザ設定から許可して再試行してください。
+         */
+        "permissionDenied": string;
+        /**
+         * マイクの許可を確認できませんでした。ブラウザの許可画面を確認して再試行してください。
+         */
+        "permissionPending": string;
+        /**
+         * 利用できるマイクが見つかりません。
+         */
+        "deviceNotFound": string;
+        /**
+         * ルームに接続できませんでした。もう一度お試しください。
+         */
+        "mediaFailed": string;
+        /**
+         * ルームに再接続しています…
+         */
+        "reconnecting": string;
+        /**
+         * ホストが退出したため、通話ルームは終了しました。
+         */
+        "hostLeftRoomEnded": string;
+        /**
+         * ルームに接続中です…
+         */
+        "roomConnectedMediaConnecting": string;
+        /**
+         * 別の端末で通話に接続したため、この端末の接続を終了しました。
+         */
+        "connectedOnAnotherDevice": string;
+        /**
+         * 他の端末を切断して、この端末で通話に参加しますか？
+         */
+        "switchDeviceConfirm": string;
+        /**
+         * 音声再生を再開
+         */
+        "resumeAudio": string;
+        /**
+         * ルームの更新が途切れました。再接続しています…
+         */
+        "websocketDisconnected": string;
     };
     "_auth": {
         /**
@@ -10111,6 +11520,10 @@ export interface Locale extends ILocale {
          * ダイレクトメッセージ
          */
         "chat": string;
+        /**
+         * 通話
+         */
+        "calls": string;
     };
     "_widgetOptions": {
         /**
@@ -10720,6 +12133,10 @@ export interface Locale extends ILocale {
          */
         "social": string;
         /**
+         * メディア
+         */
+        "media": string;
+        /**
          * グローバル
          */
         "global": string;
@@ -11104,6 +12521,18 @@ export interface Locale extends ILocale {
          */
         "login": string;
         /**
+         * {points}{pointName}を受け取りました
+         */
+        "pointReceived": ParameterizedString<"points" | "pointName">;
+        /**
+         * {name}さんから{points}{pointName}を受け取りました
+         */
+        "pointReceivedFrom": ParameterizedString<"name" | "points" | "pointName">;
+        /**
+         * ログインボーナス
+         */
+        "loginBonus": string;
+        /**
          * アクセストークンが作成されました
          */
         "createToken": string;
@@ -11184,6 +12613,14 @@ export interface Locale extends ILocale {
              * ログイン
              */
             "login": string;
+            /**
+             * ポイントを受け取った
+             */
+            "pointReceived": string;
+            /**
+             * ログインボーナス
+             */
+            "loginBonus": string;
             /**
              * アクセストークンの作成
              */
@@ -11559,6 +12996,18 @@ export interface Locale extends ILocale {
         };
     };
     "_moderationLogTypes": {
+        /**
+         * 受信アクティビティを拒否
+         */
+        "inboxRejected": string;
+        /**
+         * 受信ルールを追加
+         */
+        "setInboxRule": string;
+        /**
+         * 受信ルールを削除
+         */
+        "deleteInboxRule": string;
         /**
          * ジョブキューをクリア
          */
@@ -12245,6 +13694,10 @@ export interface Locale extends ILocale {
          * プロキシには下記パラメータがクエリ文字列として連携されます。プロキシ側がこれらをサポートしない場合、設定値は無視されます。
          */
         "summaryProxyDescription2": string;
+        /**
+         * サーバーの設定ファイル（default.yml）の urlPreviewSummaryProxyUrl で指定されているため、ここでは変更できません。
+         */
+        "summaryProxyFromConfigDescription": string;
     };
     "_mediaControls": {
         /**
@@ -12954,6 +14407,23 @@ export interface Locale extends ILocale {
          * ファイルはまだアップロードされていません。このダイアログで、アップロード前の確認・リネーム・圧縮・クロッピングなどが行えます。準備が出来たら、「アップロード」ボタンを押してアップロードを開始できます。
          */
         "tip": string;
+        /**
+         * 動画の圧縮
+         */
+        "compressVideoConfirm": string;
+        /**
+         * この動画ファイルを圧縮しますか？
+         * 圧縮するとファイルサイズが小さくなりますが、品質が低下する場合があります。
+         */
+        "compressVideoConfirmDescription": string;
+        /**
+         * 圧縮する
+         */
+        "compress": string;
+        /**
+         * 圧縮しない
+         */
+        "doNotCompress": string;
     };
     "_clientPerformanceIssueTip": {
         /**
@@ -13501,4 +14971,216 @@ export interface Locale extends ILocale {
          */
         "mfm": string;
     };
+    "_events": {
+        /**
+         * イベント
+         */
+        "events": string;
+        /**
+         * イベントカレンダー
+         */
+        "eventCalendar": string;
+        /**
+         * イベント作成
+         */
+        "createEvent": string;
+        /**
+         * イベント編集
+         */
+        "editEvent": string;
+        /**
+         * イベント詳細
+         */
+        "eventDetail": string;
+        /**
+         * 存在しないイベントです
+         */
+        "eventNotFound": string;
+        /**
+         * 自分の投稿
+         */
+        "mySubmissions": string;
+        /**
+         * 承認待ち
+         */
+        "approvalQueue": string;
+        /**
+         * タイトル
+         */
+        "title": string;
+        /**
+         * 開始日時
+         */
+        "startAt": string;
+        /**
+         * 終了日時
+         */
+        "endAt": string;
+        /**
+         * 終了日時は開始日時以降にしてください
+         */
+        "endBeforeStart": string;
+        /**
+         * 説明
+         */
+        "description": string;
+        /**
+         * URL
+         */
+        "url": string;
+        /**
+         * タグ
+         */
+        "tags": string;
+        /**
+         * チャンネル
+         */
+        "channel": string;
+        /**
+         * ステータス
+         */
+        "status": string;
+        /**
+         * 承認待ち
+         */
+        "pending": string;
+        /**
+         * 承認済み
+         */
+        "approved": string;
+        /**
+         * 却下
+         */
+        "rejected": string;
+        /**
+         * 承認
+         */
+        "approve": string;
+        /**
+         * 却下
+         */
+        "reject": string;
+        /**
+         * ノートする
+         */
+        "noteIt": string;
+        /**
+         * イベントはありません
+         */
+        "noEvents": string;
+        /**
+         * この日のイベントはありません
+         */
+        "noEventsOnThisDay": string;
+        /**
+         * イベントを投稿
+         */
+        "submitEvent": string;
+        /**
+         * イベントを投稿しました。承認をお待ちください。
+         */
+        "eventSubmitted": string;
+        /**
+         * イベントを承認しました
+         */
+        "eventApproved": string;
+        /**
+         * イベントを却下しました
+         */
+        "eventRejected": string;
+        /**
+         * イベントを削除しました
+         */
+        "eventDeleted": string;
+        /**
+         * イベントを更新しました
+         */
+        "eventUpdated": string;
+        /**
+         * このイベントを削除しますか？
+         */
+        "confirmDelete": string;
+        /**
+         * すべてのイベント
+         */
+        "allEvents": string;
+        /**
+         * 今日
+         */
+        "today": string;
+        /**
+         * 日
+         */
+        "sun": string;
+        /**
+         * 月
+         */
+        "mon": string;
+        /**
+         * 火
+         */
+        "tue": string;
+        /**
+         * 水
+         */
+        "wed": string;
+        /**
+         * 木
+         */
+        "thu": string;
+        /**
+         * 金
+         */
+        "fri": string;
+        /**
+         * 土
+         */
+        "sat": string;
+        /**
+         * 年
+         */
+        "year": string;
+        /**
+         * 月
+         */
+        "month": string;
+        /**
+         * カンマ区切りで入力
+         */
+        "tagsCaption": string;
+        /**
+         * 本日のイベント作成上限に達しました
+         */
+        "rateLimitReached": string;
+        /**
+         * エラーが発生しました
+         */
+        "unknownError": string;
+    };
+    "_userStats": {
+        /**
+         * 平均ノート数
+         */
+        "averageNotesPerDay": string;
+        /**
+         * {count} ノート/日
+         */
+        "notesPerDay": ParameterizedString<"count">;
+        /**
+         * 登録以来のノート数を経過日数（切り上げ）で割った平均です。
+         */
+        "sinceRegistration": string;
+    };
+    /**
+     * リアクション候補
+     */
+    "emojiSuggestions": string;
+    /**
+     * 公開・ホーム投稿の本文と添付画像を外部の推薦サービスへ送ります。ローカル限定投稿も対象です。フォロワー限定・ダイレクト投稿、CW本文・センシティブ画像は送りません。有効な場合、絵文字の追加・更新・削除も同期します。
+     */
+    "emojiSuggestionsDescription": string;
+    /**
+     * Workersの /v1/suggest を指定します。現在のAI処理には数十秒かかるため、タイムアウトは120000msを目安に設定してください。
+     */
+    "emojiSuggestionsEndpointHelp": string;
 }

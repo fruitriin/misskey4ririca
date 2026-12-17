@@ -15,6 +15,7 @@ export interface PostFormProps {
 		isSensitive: boolean;
 		allowRenoteToExternal: boolean;
 		userId: string | null;
+		isLocalOnly: boolean;
 	} | null;
 	mention?: Misskey.entities.User;
 	specified?: Misskey.entities.UserLite;
@@ -25,5 +26,6 @@ export interface PostFormProps {
 	initialLocalOnly?: boolean;
 	initialVisibleUsers?: Misskey.entities.UserLite[];
 	initialNote?: Misskey.entities.Note;
+	updateMode?: boolean;
 	instant?: boolean;
 };

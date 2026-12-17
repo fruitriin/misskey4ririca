@@ -8,7 +8,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 	v-if="!hardMuted && !hideByPlugin && muted === false"
 	ref="rootEl"
 	v-hotkey="keymap"
-	:class="[$style.root, { [$style.showActionsOnlyHover]: prefer.s.showNoteActionsOnlyHover, [$style.skipRender]: prefer.s.skipNoteRender }]"
+	:class="[$style.root, {
+		[$style.showActionsOnlyHover]: prefer.s.showNoteActionsOnlyHover,
+		[$style.skipRender]: prefer.s.skipNoteRender,
+		[$style.home]: prefer.s.showVisibilityColor && note.visibility === 'home',
+		[$style.followers]: prefer.s.showVisibilityColor && note.visibility === 'followers',
+		[$style.specified]: prefer.s.showVisibilityColor && note.visibility === 'specified',
+		[$style.localonly]: prefer.s.showVisibilityColor && note.localOnly
+	}]"
 	tabindex="0"
 >
 	<MkNoteSub v-if="appearNote.replyId && !renoteCollapsed" :note="appearNote?.reply ?? null" :class="$style.replyTo"/>
@@ -47,7 +54,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<article v-else :class="$style.article" @contextmenu.stop="onContextmenu">
 		<div v-if="appearNote.channel" :class="$style.colorBar" :style="{ background: appearNote.channel.color }"></div>
-		<MkAvatar :class="[$style.avatar, prefer.s.useStickyIcons ? $style.useSticky : null]" :user="appearNote.user" :link="!mock" :preview="!mock"/>
+		<div :class="[$style.avatarWrap, prefer.s.useStickyIcons ? $style.useSticky : null]">
+			<MkAvatar :class="$style.avatar" :user="appearNote.user" :link="!mock" :preview="!mock" :callsIndicator="!mock"/>
+		</div>
 		<div :class="$style.main">
 			<MkNoteHeader :note="appearNote" :mini="true"/>
 			<MkInstanceTicker v-if="showTicker" :host="appearNote.user.host" :instance="appearNote.user.instance"/>
@@ -118,6 +127,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				:reactions="$appearNote.reactions"
 				:reactionEmojis="$appearNote.reactionEmojis"
 				:myReaction="$appearNote.myReaction"
+				:myReactions="$appearNote.myReactions"
 				:noteId="appearNote.id"
 				:maxNumber="16"
 				@mockUpdateMyReaction="emitUpdReaction"
@@ -146,7 +156,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</button>
 				<button ref="reactButton" :class="$style.footerButton" class="_button" @click="handleToggleReact()">
 					<i v-if="appearNote.reactionAcceptance === 'likeOnly' && $appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
-					<i v-else-if="$appearNote.myReaction != null" class="ti ti-minus" style="color: var(--MI_THEME-accent);"></i>
 					<i v-else-if="appearNote.reactionAcceptance === 'likeOnly'" class="ti ti-heart"></i>
 					<i v-else class="ti ti-plus"></i>
 					<p v-if="(appearNote.reactionAcceptance === 'likeOnly' || prefer.s.showReactionsCount) && $appearNote.reactionCount > 0" :class="$style.footerButtonCount">{{ number($appearNote.reactionCount) }}</p>
@@ -305,24 +314,24 @@ provide(DI.mfmEmojiReactCallback, reactViaMfmEmoji);
 const showSoftWordMutedWord = computed(() => prefer.s.showSoftWordMutedWord);
 
 function handleToggleReact() {
-	toggleReact((reaction) => {
-		if ($appearNote.myReaction === reaction) {
-			emit('removeReaction', reaction);
-		} else {
-			emit('reaction', reaction);
-			$appearNote.reactions[reaction] = 1;
-			$appearNote.reactionCount++;
-			$appearNote.myReaction = reaction;
-		}
-	});
+	toggleReact(reaction => emitUpdReaction(reaction, $appearNote.myReactions.includes(reaction) ? -1 : 1));
 }
 
 function emitUpdReaction(emoji: string, delta: number) {
+	// モックではストリーム通知が来ないため、表示中のリアクションも更新する。
 	if (delta < 0) {
 		emit('removeReaction', emoji);
+		$appearNote.myReactions = $appearNote.myReactions.filter(reaction => reaction !== emoji);
+		$appearNote.myReaction = $appearNote.myReactions[0] ?? null;
 	} else if (delta > 0) {
 		emit('reaction', emoji);
+		$appearNote.myReactions.push(emoji);
+		$appearNote.myReaction = emoji;
 	}
+	$appearNote.reactionCount += delta;
+	const count = ($appearNote.reactions[emoji] ?? 0) + delta;
+	if (count > 0) $appearNote.reactions[emoji] = count;
+	else delete $appearNote.reactions[emoji];
 }
 
 // キーボードショートカットマップ
@@ -357,7 +366,7 @@ const keymap = {
 			renoteCollapsed.value = false;
 		} else if (appearNote.cw != null) {
 			showContent.value = !showContent.value;
-		} else if (isLong) {
+		} else if (isLong.value) {
 			collapsed.value = !collapsed.value;
 		}
 	},
@@ -566,9 +575,9 @@ const keymap = {
 	pointer-events: none;
 }
 
-.avatar {
+.avatarWrap {
+	position: relative;
 	flex-shrink: 0;
-	display: block !important;
 	margin: 0 14px 0 0;
 	width: 58px;
 	height: 58px;
@@ -578,6 +587,8 @@ const keymap = {
 		top: calc(22px + var(--MI-stickyTop, 0px));
 	}
 }
+
+.avatar { display: block !important; width: 100%; height: 100%; }
 
 .main {
 	flex: 1;
@@ -714,7 +725,7 @@ const keymap = {
 		padding: 24px 26px;
 	}
 
-	.avatar {
+	.avatarWrap {
 		width: 50px;
 		height: 50px;
 	}
@@ -758,7 +769,7 @@ const keymap = {
 }
 
 @container (max-width: 450px) {
-	.avatar {
+	.avatarWrap {
 		margin: 0 10px 0 0;
 		width: 46px;
 		height: 46px;
@@ -797,7 +808,7 @@ const keymap = {
 }
 
 @container (max-width: 300px) {
-	.avatar {
+	.avatarWrap {
 		width: 44px;
 		height: 44px;
 	}
@@ -838,5 +849,25 @@ const keymap = {
 	background-size: auto auto;
 	background-image: repeating-linear-gradient(135deg, transparent, transparent 10px, var(--color) 4px, var(--color) 14px);
 	border-radius: 8px;
+}
+
+.home {
+	background-color: rgba(var(--homeColor), 0.20) !important;
+}
+
+.followers {
+	background-color: rgba(var(--followerColor), 0.20) !important;
+}
+
+.specified {
+	background-color: rgba(var(--specifiedColor), 0.20) !important;
+}
+
+.localonly {
+	background-color: rgba(var(--localOnlyColor), 0.20) !important;
+}
+
+.root:has(.ti-home) {
+	background-color: rgba(255, 255, 100, 0.10) !important;
 }
 </style>

@@ -25,9 +25,12 @@ import { AchievementService } from './AchievementService.js';
 import { AvatarDecorationService } from './AvatarDecorationService.js';
 import { CaptchaService } from './CaptchaService.js';
 import { CustomEmojiService } from './CustomEmojiService.js';
+import { EmojiSuggestionService } from './EmojiSuggestionService.js';
+import { EmojiRequestService } from './EmojiRequestService.js';
 import { DeleteAccountService } from './DeleteAccountService.js';
 import { DownloadService } from './DownloadService.js';
 import { DriveService } from './DriveService.js';
+import { DriveUploadService } from './DriveUploadService.js';
 import { EmailService } from './EmailService.js';
 import { FederatedInstanceService } from './FederatedInstanceService.js';
 import { FetchInstanceMetadataService } from './FetchInstanceMetadataService.js';
@@ -44,6 +47,7 @@ import { ModerationLogService } from './ModerationLogService.js';
 import { NoteCreateService } from './NoteCreateService.js';
 import { NoteDeleteService } from './NoteDeleteService.js';
 import { NotePiningService } from './NotePiningService.js';
+import { NoteUpdateService } from './NoteUpdateService.js';
 import { NoteDraftService } from './NoteDraftService.js';
 import { NotificationService } from './NotificationService.js';
 import { PollService } from './PollService.js';
@@ -58,6 +62,7 @@ import { SignupService } from './SignupService.js';
 import { WebAuthnService } from './WebAuthnService.js';
 import { UserBlockingService } from './UserBlockingService.js';
 import { CacheService } from './CacheService.js';
+import { FeaturedCollectionCacheService } from './FeaturedCollectionCacheService.js';
 import { UserService } from './UserService.js';
 import { UserFollowingService } from './UserFollowingService.js';
 import { UserKeypairService } from './UserKeypairService.js';
@@ -75,10 +80,28 @@ import { ClipService } from './ClipService.js';
 import { FeaturedService } from './FeaturedService.js';
 import { FanoutTimelineService } from './FanoutTimelineService.js';
 import { ChannelFollowingService } from './ChannelFollowingService.js';
+import { ChannelService } from './ChannelService.js';
 import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
 import { ReversiService } from './ReversiService.js';
 import { PageService } from './PageService.js';
+import { PointService } from './PointService.js';
+import { InboxRuleService } from './InboxRuleService.js';
+import { LoginBonusService } from './LoginBonusService.js';
+import { EventService } from './EventService.js';
+import { CallsLiveConnectionService } from './calls/CallsLiveConnectionService.js';
+import { CallsRoomService } from './calls/CallsRoomService.js';
+import { CloudflareRealtimeClient } from './calls/CloudflareRealtimeClient.js';
+import { CallsMediaBindingService } from './calls/CallsMediaBindingService.js';
+import { CallsMediaService } from './calls/CallsMediaService.js';
+import { CallsTurnService } from './calls/CallsTurnService.js';
+import { CallsEventService } from './calls/CallsEventService.js';
+import { CallsMediaCredentialService } from './calls/CallsMediaCredentialService.js';
+import { CallsMediaRevocationService } from './calls/CallsMediaRevocationService.js';
+import { CallsOperationGuardService } from './calls/CallsOperationGuardService.js';
+import { CallsTurnCredentialStoreService } from './calls/CallsTurnCredentialStoreService.js';
+import { CallsTelemetryService } from './calls/CallsTelemetryService.js';
+import { CallsApplicationQuotaService } from './calls/CallsApplicationQuotaService.js';
 
 import { ChartLoggerService } from './chart/ChartLoggerService.js';
 import FederationChart from './chart/charts/federation.js';
@@ -132,6 +155,8 @@ import { FlashLikeEntityService } from './entities/FlashLikeEntityService.js';
 import { RoleEntityService } from './entities/RoleEntityService.js';
 import { ReversiGameEntityService } from './entities/ReversiGameEntityService.js';
 import { MetaEntityService } from './entities/MetaEntityService.js';
+import { EventEntityService } from './entities/EventEntityService.js';
+import { CallsEntityService } from './entities/CallsEntityService.js';
 
 import { ApAudienceService } from './activitypub/ApAudienceService.js';
 import { ApDbResolverService } from './activitypub/ApDbResolverService.js';
@@ -171,9 +196,11 @@ const $AchievementService: Provider = { provide: 'AchievementService', useExisti
 const $AvatarDecorationService: Provider = { provide: 'AvatarDecorationService', useExisting: AvatarDecorationService };
 const $CaptchaService: Provider = { provide: 'CaptchaService', useExisting: CaptchaService };
 const $CustomEmojiService: Provider = { provide: 'CustomEmojiService', useExisting: CustomEmojiService };
+const $EmojiSuggestionService: Provider = { provide: 'EmojiSuggestionService', useExisting: EmojiSuggestionService };
 const $DeleteAccountService: Provider = { provide: 'DeleteAccountService', useExisting: DeleteAccountService };
 const $DownloadService: Provider = { provide: 'DownloadService', useExisting: DownloadService };
 const $DriveService: Provider = { provide: 'DriveService', useExisting: DriveService };
+const $DriveUploadService: Provider = { provide: 'DriveUploadService', useExisting: DriveUploadService };
 const $EmailService: Provider = { provide: 'EmailService', useExisting: EmailService };
 const $FederatedInstanceService: Provider = { provide: 'FederatedInstanceService', useExisting: FederatedInstanceService };
 const $FetchInstanceMetadataService: Provider = { provide: 'FetchInstanceMetadataService', useExisting: FetchInstanceMetadataService };
@@ -189,6 +216,7 @@ const $ModerationLogService: Provider = { provide: 'ModerationLogService', useEx
 const $NoteCreateService: Provider = { provide: 'NoteCreateService', useExisting: NoteCreateService };
 const $NoteDeleteService: Provider = { provide: 'NoteDeleteService', useExisting: NoteDeleteService };
 const $NotePiningService: Provider = { provide: 'NotePiningService', useExisting: NotePiningService };
+const $NoteUpdateService: Provider = { provide: 'NoteUpdateService', useExisting: NoteUpdateService };
 const $NoteDraftService: Provider = { provide: 'NoteDraftService', useExisting: NoteDraftService };
 const $NotificationService: Provider = { provide: 'NotificationService', useExisting: NotificationService };
 const $PollService: Provider = { provide: 'PollService', useExisting: PollService };
@@ -204,6 +232,7 @@ const $SignupService: Provider = { provide: 'SignupService', useExisting: Signup
 const $WebAuthnService: Provider = { provide: 'WebAuthnService', useExisting: WebAuthnService };
 const $UserBlockingService: Provider = { provide: 'UserBlockingService', useExisting: UserBlockingService };
 const $CacheService: Provider = { provide: 'CacheService', useExisting: CacheService };
+const $FeaturedCollectionCacheService: Provider = { provide: 'FeaturedCollectionCacheService', useExisting: FeaturedCollectionCacheService };
 const $UserService: Provider = { provide: 'UserService', useExisting: UserService };
 const $UserFollowingService: Provider = { provide: 'UserFollowingService', useExisting: UserFollowingService };
 const $UserKeypairService: Provider = { provide: 'UserKeypairService', useExisting: UserKeypairService };
@@ -227,10 +256,15 @@ const $FanoutTimelineService: Provider = { provide: 'FanoutTimelineService', use
 const $FanoutTimelineEndpointService: Provider = { provide: 'FanoutTimelineEndpointService', useExisting: FanoutTimelineEndpointService };
 const $ChannelFollowingService: Provider = { provide: 'ChannelFollowingService', useExisting: ChannelFollowingService };
 const $ChannelMutingService: Provider = { provide: 'ChannelMutingService', useExisting: ChannelMutingService };
+const $ChannelService: Provider = { provide: 'ChannelService', useExisting: ChannelService };
 const $ChatService: Provider = { provide: 'ChatService', useExisting: ChatService };
 const $RegistryApiService: Provider = { provide: 'RegistryApiService', useExisting: RegistryApiService };
 const $ReversiService: Provider = { provide: 'ReversiService', useExisting: ReversiService };
 const $PageService: Provider = { provide: 'PageService', useExisting: PageService };
+const $PointService: Provider = { provide: 'PointService', useExisting: PointService };
+const $InboxRuleService: Provider = { provide: 'InboxRuleService', useExisting: InboxRuleService };
+const $LoginBonusService: Provider = { provide: 'LoginBonusService', useExisting: LoginBonusService };
+const $EventService: Provider = { provide: 'EventService', useExisting: EventService };
 
 const $ChartLoggerService: Provider = { provide: 'ChartLoggerService', useExisting: ChartLoggerService };
 const $FederationChart: Provider = { provide: 'FederationChart', useExisting: FederationChart };
@@ -286,6 +320,7 @@ const $RoleEntityService: Provider = { provide: 'RoleEntityService', useExisting
 const $ReversiGameEntityService: Provider = { provide: 'ReversiGameEntityService', useExisting: ReversiGameEntityService };
 const $MetaEntityService: Provider = { provide: 'MetaEntityService', useExisting: MetaEntityService };
 const $SystemWebhookEntityService: Provider = { provide: 'SystemWebhookEntityService', useExisting: SystemWebhookEntityService };
+const $EventEntityService: Provider = { provide: 'EventEntityService', useExisting: EventEntityService };
 
 const $ApAudienceService: Provider = { provide: 'ApAudienceService', useExisting: ApAudienceService };
 const $ApDbResolverService: Provider = { provide: 'ApDbResolverService', useExisting: ApDbResolverService };
@@ -324,9 +359,12 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		AvatarDecorationService,
 		CaptchaService,
 		CustomEmojiService,
+		EmojiSuggestionService,
+		EmojiRequestService,
 		DeleteAccountService,
 		DownloadService,
 		DriveService,
+		DriveUploadService,
 		EmailService,
 		FederatedInstanceService,
 		FetchInstanceMetadataService,
@@ -342,6 +380,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		NoteCreateService,
 		NoteDeleteService,
 		NotePiningService,
+		NoteUpdateService,
 		NoteDraftService,
 		NotificationService,
 		PollService,
@@ -357,6 +396,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		WebAuthnService,
 		UserBlockingService,
 		CacheService,
+		FeaturedCollectionCacheService,
 		UserService,
 		UserFollowingService,
 		UserKeypairService,
@@ -380,10 +420,28 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		FanoutTimelineEndpointService,
 		ChannelFollowingService,
 		ChannelMutingService,
+		ChannelService,
 		ChatService,
 		RegistryApiService,
 		ReversiService,
 		PageService,
+		PointService,
+		InboxRuleService,
+		LoginBonusService,
+		EventService,
+		CallsRoomService,
+		CallsLiveConnectionService,
+		CloudflareRealtimeClient,
+		CallsMediaBindingService,
+		CallsMediaService,
+		CallsTurnService,
+		CallsEventService,
+		CallsMediaCredentialService,
+		CallsMediaRevocationService,
+		CallsOperationGuardService,
+		CallsTurnCredentialStoreService,
+		CallsTelemetryService,
+		CallsApplicationQuotaService,
 
 		ChartLoggerService,
 		FederationChart,
@@ -440,6 +498,8 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		MetaEntityService,
 		SystemWebhookEntityService,
 
+		EventEntityService,
+		CallsEntityService,
 		ApAudienceService,
 		ApDbResolverService,
 		ApDeliverManagerService,
@@ -475,9 +535,11 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$AvatarDecorationService,
 		$CaptchaService,
 		$CustomEmojiService,
+		$EmojiSuggestionService,
 		$DeleteAccountService,
 		$DownloadService,
 		$DriveService,
+		$DriveUploadService,
 		$EmailService,
 		$FederatedInstanceService,
 		$FetchInstanceMetadataService,
@@ -508,6 +570,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$WebAuthnService,
 		$UserBlockingService,
 		$CacheService,
+		$FeaturedCollectionCacheService,
 		$UserService,
 		$UserFollowingService,
 		$UserKeypairService,
@@ -531,11 +594,16 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$FanoutTimelineEndpointService,
 		$ChannelFollowingService,
 		$ChannelMutingService,
+		$ChannelService,
 		$ChatService,
 		$RegistryApiService,
 		$ReversiService,
 		$PageService,
+		$PointService,
+		$InboxRuleService,
+		$LoginBonusService,
 
+		$EventService,
 		$ChartLoggerService,
 		$FederationChart,
 		$NotesChart,
@@ -591,6 +659,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$MetaEntityService,
 		$SystemWebhookEntityService,
 
+		$EventEntityService,
 		$ApAudienceService,
 		$ApDbResolverService,
 		$ApDeliverManagerService,
@@ -626,9 +695,12 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		AvatarDecorationService,
 		CaptchaService,
 		CustomEmojiService,
+		EmojiSuggestionService,
+		EmojiRequestService,
 		DeleteAccountService,
 		DownloadService,
 		DriveService,
+		DriveUploadService,
 		EmailService,
 		FederatedInstanceService,
 		FetchInstanceMetadataService,
@@ -644,6 +716,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		NoteCreateService,
 		NoteDeleteService,
 		NotePiningService,
+		NoteUpdateService,
 		NoteDraftService,
 		NotificationService,
 		PollService,
@@ -659,6 +732,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		WebAuthnService,
 		UserBlockingService,
 		CacheService,
+		FeaturedCollectionCacheService,
 		UserService,
 		UserFollowingService,
 		UserKeypairService,
@@ -682,11 +756,29 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		FanoutTimelineEndpointService,
 		ChannelFollowingService,
 		ChannelMutingService,
+		ChannelService,
 		ChatService,
 		RegistryApiService,
 		ReversiService,
 		PageService,
+		PointService,
+		InboxRuleService,
+		LoginBonusService,
 
+		EventService,
+		CallsRoomService,
+		CallsLiveConnectionService,
+		CloudflareRealtimeClient,
+		CallsMediaBindingService,
+		CallsMediaService,
+		CallsTurnService,
+		CallsEventService,
+		CallsMediaCredentialService,
+		CallsMediaRevocationService,
+		CallsOperationGuardService,
+		CallsTurnCredentialStoreService,
+		CallsTelemetryService,
+		CallsApplicationQuotaService,
 		FederationChart,
 		NotesChart,
 		UsersChart,
@@ -741,6 +833,8 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		MetaEntityService,
 		SystemWebhookEntityService,
 
+		EventEntityService,
+		CallsEntityService,
 		ApAudienceService,
 		ApDbResolverService,
 		ApDeliverManagerService,
@@ -776,9 +870,11 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$AvatarDecorationService,
 		$CaptchaService,
 		$CustomEmojiService,
+		$EmojiSuggestionService,
 		$DeleteAccountService,
 		$DownloadService,
 		$DriveService,
+		$DriveUploadService,
 		$EmailService,
 		$FederatedInstanceService,
 		$FetchInstanceMetadataService,
@@ -831,10 +927,15 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$FanoutTimelineEndpointService,
 		$ChannelFollowingService,
 		$ChannelMutingService,
+		$ChannelService,
 		$ChatService,
 		$RegistryApiService,
 		$ReversiService,
 		$PageService,
+		$PointService,
+		$InboxRuleService,
+		$LoginBonusService,
+		$EventService,
 
 		$FederationChart,
 		$NotesChart,
@@ -889,6 +990,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ReversiGameEntityService,
 		$MetaEntityService,
 		$SystemWebhookEntityService,
+		$EventEntityService,
 
 		$ApAudienceService,
 		$ApDbResolverService,

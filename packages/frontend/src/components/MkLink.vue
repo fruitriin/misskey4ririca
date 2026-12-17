@@ -22,7 +22,7 @@ import { maybeMakeRelative } from '@@/js/url.js';
 import type { MkABehavior } from '@/components/global/MkA.vue';
 import { useTooltip } from '@/composables/use-tooltip.js';
 import * as os from '@/os.js';
-import { isEnabledUrlPreview } from '@/utility/url-preview.js';
+import { getLocalUrlCard, isEnabledUrlPreview } from '@/utility/url-preview.js';
 
 const props = withDefaults(defineProps<{
 	url: string;
@@ -47,6 +47,7 @@ if (isEnabledUrlPreview.value) {
 	});
 
 	useTooltip(el, (showing) => {
+		if (getLocalUrlCard(props.url) != null) return;
 		const anchorElement = el.value instanceof HTMLElement ? el.value : el.value?.$el;
 		if (anchorElement == null) return;
 		previewShowing = showing;
