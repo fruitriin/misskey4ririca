@@ -4,7 +4,7 @@
  */
 
 import { createApp, defineAsyncComponent, markRaw } from 'vue';
-import { ui } from '@@/js/config.js';
+import { ui, url } from '@@/js/config.js';
 import * as Misskey from 'cherrypick-js';
 import { common } from './common.js';
 import type { Component } from 'vue';
@@ -42,6 +42,8 @@ import { acceptNotificationUnreadState } from '@/utility/notification-unread-sta
 import { migrateWelcomeBackToast } from '@/utility/welcome-back-toast-migration.js';
 import { welcomeBackRequest } from '@/utility/welcome-back-display.js';
 import { startAutoRenoteActivityTracker } from '@/utility/auto-renote-activity.js';
+
+const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
 
 export async function mainBoot() {
 	cleanupStaleUiElements();
@@ -387,7 +389,7 @@ export async function mainBoot() {
 		});
 		const latestDonationInfoShownAt = miLocalStorage.getItem('latestDonationInfoShownAt');
 		const neverShowDonationInfo = miLocalStorage.getItem('neverShowDonationInfo');
-		if (neverShowDonationInfo !== 'true' && (createdAt.getTime() < (Date.now() - (1000 * 60 * 60 * 24 * 3))) && !window.location.pathname.startsWith('/miauth')) {
+		if (!isStandaloneServing && neverShowDonationInfo !== 'true' && (createdAt.getTime() < (Date.now() - (1000 * 60 * 60 * 24 * 3))) && !window.location.pathname.startsWith('/miauth')) {
 			if (latestDonationInfoShownAt == null || (new Date(latestDonationInfoShownAt).getTime() < (Date.now() - (1000 * 60 * 60 * 24 * 30)))) {
 				const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkDonation.vue')), {}, {
 					closed: () => dispose(),
@@ -399,7 +401,9 @@ export async function mainBoot() {
 		// 旗鯖fork: 無改変とみなす公式リポジトリURLは tolehata/hataskey。
 		// これと一致する場合は「無改変版」とみなしAGPL第13条のソース開示ポップアップを出さない。
 		// (about-misskey.vue の判定と値を揃えること)
-		if (modifiedVersionMustProminentlyOfferInAgplV3Section13Read !== 'true' && instance.repositoryUrl !== 'https://github.com/tolehata/hataskey') {
+		// standalone 配信（シェル）では初回ポップアップとしては出さない。
+		// 同等のソースコード案内は about-misskey ページに常設されている
+		if (!isStandaloneServing && modifiedVersionMustProminentlyOfferInAgplV3Section13Read !== 'true' && instance.repositoryUrl !== 'https://github.com/tolehata/hataskey') {
 			const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSourceCodeAvailablePopup.vue')), {}, {
 				closed: () => dispose(),
 			});
