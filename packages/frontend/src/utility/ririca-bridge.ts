@@ -15,6 +15,8 @@ type RiricaBridgeAccount = {
 	instanceName?: string | null;
 	instanceIconUrl?: string | null;
 	instanceThemeColor?: string | null;
+	/** 'native'（パスワードログイン）/ 'miauth' / 'manual'（旧シェルでは undefined） */
+	tokenKind?: string | null;
 	active: boolean;
 };
 
@@ -22,6 +24,7 @@ type RiricaBridge = {
 	openLauncher?: () => void;
 	listAccounts?: () => RiricaBridgeAccount[];
 	switchAccount?: (id: string) => boolean;
+	openNotificationSettings?: () => void;
 };
 
 /**
@@ -46,6 +49,20 @@ export function openRiricaLauncher(): boolean {
 }
 
 /**
+ * シェル（MissRirica）の通知設定を開く。シェルが古く専用フックを持たないときは
+ * ランチャ表示にフォールバックする。呼べた場合に true を返す。
+ */
+export function openRiricaNotificationSettings(): boolean {
+	if (!isStandaloneServing) return false;
+	const ririca = (window as Window & { __ririca?: RiricaBridge }).__ririca;
+	if (ririca?.openNotificationSettings) {
+		ririca.openNotificationSettings();
+		return true;
+	}
+	return openRiricaLauncher();
+}
+
+/**
  * シェルのアカウント台帳を列挙する。standalone 配信でないとき・フック未提供のときは null。
  */
 export function listRiricaAccounts(): RiricaBridgeAccount[] | null {
@@ -57,6 +74,16 @@ export function listRiricaAccounts(): RiricaBridgeAccount[] | null {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * 使用中アカウントのトークン種別を返す。standalone でない・不明のときは null。
+ * サードパーティトークン（miauth / manual）では /api/i にメール情報などの
+ * シークレットが含まれないため、表示の抑制判断に使う。
+ */
+export function activeRiricaTokenKind(): string | null {
+	const accounts = listRiricaAccounts();
+	return accounts?.find(x => x.active)?.tokenKind ?? null;
 }
 
 /**
