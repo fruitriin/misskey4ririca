@@ -26,8 +26,9 @@ export const host = address.host;
 export const hostname = address.hostname;
 export const url = address.origin;
 export const port = address.port;
-export const apiUrl = (hasWindow ? window.location.origin : workerFallbackOrigin) + '/api';
-export const wsOrigin = hasWindow ? window.location.origin : workerFallbackOrigin;
+// ririca: instance_url メタ（standalone 配信）があれば API と WebSocket もそのオリジンへ（ワーカーでは address が workerFallbackOrigin）
+export const apiUrl = address.origin + '/api';
+export const wsOrigin = address.origin;
 /**
  * 旗鯖fork: 起動時に実際に読み込まれた言語を割り出す。
  *
