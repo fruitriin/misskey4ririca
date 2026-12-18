@@ -82,6 +82,7 @@ import { isSeparatorNeeded, getSeparatorInfo } from '@/utility/timeline-date-sep
 import { retryWithFibonacciBackoff } from '@/utility/retry.js';
 import { Paginator, SECOND_FETCH_LIMIT } from '@/utility/paginator.js';
 import { isStandaloneServing } from '@/utility/ririca-bridge.js';
+import { scheduleStreamFlush, cancelStreamFlush } from '@/utility/ririca-stream-batch.js';
 
 const props = withDefaults(defineProps<{
 	src: BasicTimelineType | 'mentions' | 'directs' | 'list' | 'antenna' | 'channel' | 'role';
@@ -295,11 +296,13 @@ const pendingNoteFetches = new Map<string, Promise<void>>();
 
 useGlobalEvent('noteDeleted', (noteId) => {
 	paginator.removeItem(noteId);
+	removeBufferedStreamedNote(noteId);
 });
 
 useGlobalEvent('noteRemovedFromAntenna', (antennaId, noteId) => {
 	if (props.src === 'antenna' && props.antenna === antennaId) {
 		paginator.removeItem(noteId);
+		removeBufferedStreamedNote(noteId);
 	}
 });
 
@@ -378,6 +381,45 @@ async function fulfillNoteData(data: StreamNote): Promise<Misskey.entities.Note 
 	return data as Misskey.entities.Note;
 }
 
+// MissRirica のシェル（standalone 配信）では、ストリームで受けたノートを溜めて、まとめて一覧に入れる。
+// 流量の多いサーバー（misskey.io）のデッキでは、1 件ごとの isTop()（レイアウトの読み出し）・再描画・
+// TransitionGroup の位置の計算がカラムの数だけ重なり、iOS の WebView でタップやアニメーションが遅れる。
+// まとめる間隔は ririca-stream-batch.ts（全カラムで共有）。standalone でないときは 1 件ずつ入れる（本家と同じ動き）
+const streamedNoteBuffer: TimelineItem[] = [];
+
+function flushStreamedNotes() {
+	if (streamedNoteBuffer.length === 0) return;
+	// init()/reload() は一覧を置き換えるので、終わってから入れる
+	if (paginator.fetching.value) {
+		scheduleStreamFlush(flushStreamedNotes);
+		return;
+	}
+	const notes = streamedNoteBuffer.splice(0);
+	const toQueue = !isTop() || isPausingUpdate;
+	for (const note of notes) {
+		insertResolvedNote(note, toQueue);
+	}
+}
+
+function insertStreamedNote(note: TimelineItem) {
+	if (!isStandaloneServing) {
+		insertResolvedNote(note);
+		return;
+	}
+	streamedNoteBuffer.push(note);
+	scheduleStreamFlush(flushStreamedNotes);
+}
+
+function removeBufferedStreamedNote(noteId: string) {
+	const index = streamedNoteBuffer.findIndex(x => x.id === noteId);
+	if (index !== -1) streamedNoteBuffer.splice(index, 1);
+}
+
+function clearStreamedNoteBuffer() {
+	streamedNoteBuffer.length = 0;
+	cancelStreamFlush(flushStreamedNotes);
+}
+
 async function prepend(data: StreamNote) {
 	let note = data;
 
@@ -388,7 +430,7 @@ async function prepend(data: StreamNote) {
 		const resolvedNote = await fulfillNoteData(data);
 		if (resolvedNote == null) return;
 		note = resolvedNote;
-		insertResolvedNote(resolvedNote);
+		insertStreamedNote(resolvedNote);
 	}
 
 	emit('note');
@@ -672,6 +714,8 @@ function connectChannel() {
 }
 
 function disconnectChannel() {
+	// 前の条件（リスト・アンテナなど）で受けたノートを、新しい一覧に入れない
+	clearStreamedNoteBuffer();
 	for (const key in connections) {
 		const conn = connections[key as keyof typeof connections];
 		if (conn != null) {
