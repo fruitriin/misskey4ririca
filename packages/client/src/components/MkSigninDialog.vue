@@ -16,6 +16,7 @@ import {} from "vue";
 import MkSignin from "@/components/MkSignin.vue";
 import XModalWindow from "@/components/MkModalWindow.vue";
 import { i18n } from "@/i18n";
+import { openRiricaLauncher } from "@/scripts/ririca-bridge";
 
 const props = withDefaults(
 	defineProps<{
@@ -35,6 +36,10 @@ const emit = defineEmits<{
 }>();
 
 const dialog = $ref<InstanceType<typeof XModalWindow>>();
+
+// MissRirica のシェルから読み込まれたときは、ログインを Riricaメニュー（ログインの画面）に委ねる。
+// シェルが読み直すので、このダイアログはそのまま消える
+openRiricaLauncher({ view: "signin" });
 
 function onClose() {
 	emit("cancelled");

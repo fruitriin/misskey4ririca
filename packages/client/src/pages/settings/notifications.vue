@@ -1,5 +1,14 @@
 <template>
 	<div class="_formRoot">
+		<!-- MissRirica のシェルの中では、この端末へのプッシュ通知の設定は Riricaメニューが受け持つ -->
+		<FormButton
+			v-if="isStandaloneServing"
+			primary
+			class="_formBlock"
+			@click="openRiricaNotificationSettings()"
+			><template #icon><i class="ph-bell ph-bold ph-lg"></i></template
+			>MissRirica の通知設定を開く</FormButton
+		>
 		<FormButton data-setting-key="notificationSetting" class="_formBlock" @click="configure"
 			><template #icon><i class="ph-gear-six ph-bold ph-lg"></i></template
 			>{{ i18n.ts.notificationSetting }}</FormButton
@@ -33,7 +42,7 @@
 				i18n.ts.markAsReadAllTalkMessages
 			}}</FormButton>
 		</FormSection>
-		<FormSection data-setting-key="pushNotification">
+		<FormSection v-if="!isStandaloneServing" data-setting-key="pushNotification">
 			<template #label>{{ i18n.ts.pushNotification }}</template>
 
 			<div class="_gaps_m">
@@ -146,6 +155,10 @@ import FormSwitch from "@/components/form/switch.vue";
 import * as os from "@/os";
 import { $i } from "@/account";
 import { i18n } from "@/i18n";
+import {
+	isStandaloneServing,
+	openRiricaNotificationSettings,
+} from "@/scripts/ririca-bridge";
 import { version as clientVersion } from "@/config";
 import { definePageMetadata } from "@/scripts/page-metadata";
 import { defaultStore } from "@/store";

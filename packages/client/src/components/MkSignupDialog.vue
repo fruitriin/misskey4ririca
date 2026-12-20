@@ -9,7 +9,15 @@
 
 		<div class="_monolithic_">
 			<div class="_section">
+				<!-- MissRirica のシェルの中ではアカウントを作らない。サーバーの Web サイトをブラウザで開く -->
+				<div v-if="isStandaloneServing" class="ririca-signup">
+					<p>アカウントの作成は、サーバーの Web サイトで行ってください。</p>
+					<MkButton primary @click="openSignupPage">
+						Web サイトを開く
+					</MkButton>
+				</div>
 				<XSignup
+					v-else
 					:auto-set="autoSet"
 					:invitation-code="invitationCode"
 					@signup="onSignup"
@@ -35,6 +43,9 @@ import XSignup from "@/components/MkSignup.vue";
 import XModalWindow from "@/components/MkModalWindow.vue";
 import { i18n } from "@/i18n";
 import { instance } from "@/instance";
+import MkButton from "@/components/MkButton.vue";
+import { url } from "@/config";
+import { isStandaloneServing } from "@/scripts/ririca-bridge";
 
 const props = withDefaults(
 	defineProps<{
@@ -64,6 +75,12 @@ const title =
 
 function onSignup(res) {
 	emit("done", res);
+	dialog?.close();
+}
+
+/** サーバーの Web サイトを外部のブラウザで開く（シェルは _blank をシステムのブラウザに渡す） */
+function openSignupPage() {
+	window.open(url, "_blank", "noopener");
 	dialog?.close();
 }
 
