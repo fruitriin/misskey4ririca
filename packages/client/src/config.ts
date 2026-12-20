@@ -1,4 +1,9 @@
-const address = new URL(location.href);
+// MissRirica（Capacitor のシェル）から読み込まれたときは、シェルが置く instance_url メタの接続先を使う。
+// メタが無ければ従来どおり表示中の URL（ふつうの Web 配信では挙動は変わらない）
+const address = new URL(
+	(document.querySelector('meta[property="instance_url"]') as HTMLMetaElement | null)
+		?.content || location.href,
+);
 const siteName = (
 	document.querySelector('meta[property="og:site_name"]') as HTMLMetaElement
 )?.content;
