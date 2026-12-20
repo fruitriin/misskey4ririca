@@ -105,6 +105,9 @@ export async function mainBoot() {
 	}
 
 	if ($i) {
+		// standalone（アプリの WebView など）: 配信元が受け取った共有を、今の画面の上の投稿ダイアログで開く
+		import('@/utility/standalone-share.js').then(m => m.openStandaloneShare());
+
 		const isRunningAsPwa = window.matchMedia('(display-mode: standalone)').matches ||
 			(window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 
