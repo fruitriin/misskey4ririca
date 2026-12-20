@@ -75,7 +75,15 @@ const buildVersion = () => {
 	return `${date}+${hash}`;
 };
 
-const version = buildVersion();
+// MissRirica（Capacitor のシェル）に同梱するビルド（RIRICA_STANDALONE_BUILD=1）。
+// 本家 Misskey の frontend と同じ置き場所（built/_frontend_vite_、/vite/）に出し、シェルの読み込み方に合わせる。
+// 版はビルドの元にしたもこきーのコミットの版（FRONTEND_VERSION。例: 2026.12.19+350c8c）にそろえる
+// （統合で積んだコミットの日付で版が変わると、サーバーの版と食い違って見えるため）
+const standaloneBuild = process.env.RIRICA_STANDALONE_BUILD === "1";
+const version =
+	standaloneBuild && process.env.FRONTEND_VERSION
+		? process.env.FRONTEND_VERSION
+		: buildVersion();
 fs.mkdirSync(__dirname + "/../../built", { recursive: true });
 fs.writeFileSync(
 	__dirname + "/../../built/meta.json",
@@ -84,7 +92,7 @@ fs.writeFileSync(
 );
 
 export default defineConfig({
-		base: "/assets/",
+		base: standaloneBuild ? "/vite/" : "/assets/",
 
 		plugins: [
 			pluginVue({
@@ -94,9 +102,14 @@ export default defineConfig({
 			// もこきー自身の URL を貼ったときの「〇〇に移動」と、サーバーの OGP に使う画面名の表を作る
 			pluginRouteTitles({ srcDir: __dirname + "/src", ja: locales["ja-JP"] }),
 			pluginSettingIndex({ srcDir: __dirname + "/src", ja: locales["ja-JP"] }),
-			viteCompression({
-				algorithm: "brotliCompress",
-			}),
+			// シェルに同梱するときは .br を作らない（WebView は使わず、アプリが大きくなるだけ）
+			...(standaloneBuild
+				? []
+				: [
+						viteCompression({
+							algorithm: "brotliCompress",
+						}),
+				  ]),
 		] as PluginOption[],
 
 		resolve: {
@@ -139,7 +152,11 @@ export default defineConfig({
 			},
 			cssCodeSplit: true,
 			assetsInlineLimit: 0,
-			outDir: __dirname + "/../../built/_client_dist_",
+			outDir:
+				__dirname +
+				(standaloneBuild
+					? "/../../built/_frontend_vite_"
+					: "/../../built/_client_dist_"),
 			assetsDir: ".",
 			emptyOutDir: false,
 			sourcemap: process.env.NODE_ENV === "development",

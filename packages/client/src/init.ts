@@ -43,6 +43,7 @@ import { stream } from "@/stream";
 import * as sound from "@/scripts/sound";
 import { $i, fetchAccount, login, updateAccount, signout } from "@/account";
 import { showModerationWarningDialogIfNeeded } from "@/scripts/show-moderation-warning-dialog";
+import { localeUrl } from "@/scripts/ririca-bridge";
 import { defaultStore, ColdDeviceStorage, userActions } from "@/store";
 import {
 	migrateLegacyCustomCssIfNeeded,
@@ -446,7 +447,7 @@ const initializeServiceWorkerAndFetchInstanceMeta = async () => {
 		if (localeVersion !== instance.version || !currentLocale) {
 			const langKey = localStorage.getItem("lang") || "ja-JP";
 			try {
-				const res = await fetch(`/assets/locales/${langKey}.${instance.version}.json`);
+				const res = await fetch(localeUrl(langKey, instance.version));
 				if (res.ok) {
 					const text = await res.text();
 					localStorage.setItem("locale", text);
@@ -1553,7 +1554,7 @@ const ensureLocaleAndApply = async (): Promise<void> => {
 		localeObj = JSON.parse(cachedLocale) as Record<string, unknown>;
 	} else {
 		try {
-			const res = await fetch(`/assets/locales/${langKey}.${v}.json`);
+			const res = await fetch(localeUrl(langKey, v));
 			if (!res.ok) throw new Error(`locale fetch failed: ${res.status}`);
 			const text = await res.text();
 			localStorage.setItem("locale", text);
