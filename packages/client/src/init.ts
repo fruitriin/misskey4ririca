@@ -43,7 +43,7 @@ import { stream } from "@/stream";
 import * as sound from "@/scripts/sound";
 import { $i, fetchAccount, login, updateAccount, signout } from "@/account";
 import { showModerationWarningDialogIfNeeded } from "@/scripts/show-moderation-warning-dialog";
-import { localeUrl } from "@/scripts/ririca-bridge";
+import { isStandaloneServing, localeUrl } from "@/scripts/ririca-bridge";
 import { defaultStore, ColdDeviceStorage, userActions } from "@/store";
 import {
 	migrateLegacyCustomCssIfNeeded,
@@ -1199,6 +1199,10 @@ const loadIosPwaSplash = async () => {
 
   // PWAとして起動している場合、実行せずreturn
   if (isPwa) {
+    return;
+  }
+  // MissRirica（アプリ）の中ではホーム画面に追加しないので、外部の CDN のスクリプトを読み込まない
+  if (isStandaloneServing) {
     return;
   }
 
