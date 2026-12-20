@@ -20,6 +20,7 @@ export const langs = _LANGS_;
 /** boot.js が翻訳を fetch してから設定する。未設定・空の場合は {} になる（初回/キャッシュ削除後や locale JSON が空のとき）。 */
 export const locale = JSON.parse(localStorage.getItem("locale") || "{}");
 export const version = _VERSION_;
-export const instanceName = siteName === "Cluckey" ? host : siteName;
+// og:site_name が無い（MissRirica で、サーバー名をまだ覚えていない）ときもドメイン名にする
+export const instanceName = siteName == null || siteName === "Cluckey" ? host : siteName;
 export const ui = localStorage.getItem("ui");
 export const debug = localStorage.getItem("debug") === "true";

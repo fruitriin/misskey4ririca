@@ -1169,6 +1169,8 @@
  * あわせて「カスタム絵文字」のまとまり（`.group`）は、上端と下端だけの要素（`header:custom` / `footer:custom`）に分けた。
  * 並び替えが無効なときの見た目は以前と同じ寸法になるようにしてある。
  */
+import { url as instanceUrl } from "@/config";
+import { isStandaloneServing } from "@/scripts/ririca-bridge";
 import { ref, unref, computed, watch, onMounted } from "vue";
 import { resolveEmojiPickerSectionOrder } from "@/scripts/emoji-picker-order";
 import * as Misskey from "calckey-js";
@@ -1236,7 +1238,7 @@ function getEmojiDisplayUrl(emoji: {
 	return (
 		emoji.url ??
 		(emoji.host && emoji.name
-			? `/emoji/${emoji.name}@${emoji.host}.webp`
+			? `${isStandaloneServing ? instanceUrl : ""}/emoji/${emoji.name}@${emoji.host}.webp`
 			: emoji.url ?? undefined)
 	);
 }

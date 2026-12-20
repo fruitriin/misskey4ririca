@@ -127,6 +127,8 @@ import {
 	toAttachedEmojiList,
 } from "@/scripts/attached-emojis";
 import { defaultStore } from "@/store";
+import { url as instanceUrl } from "@/config";
+import { isStandaloneServing } from "@/scripts/ririca-bridge";
 import { instance, emojiMap } from "@/instance";
 import { openReactionMenu_ } from "@/scripts/reaction-menu";
 import * as os from "@/os";
@@ -346,7 +348,9 @@ const urlRaw = computed(() => {
 	// nofallback のときは、他鯖絵文字（ホストあり）だけ /emoji/ 経由で読む。
 	// NB: emojiHost は computed なので .value を見る（以前は付け忘れで常に真になり、nofallback が効いていなかった）
 	if (customEmojiName.value && (emojiHost.value || !props.nofallback)) {
-		const emojiUrl = `/emoji/${emojiFullName.value}.webp`;
+		// MissRirica の中では画面の配信元とサーバーが違うので、サーバーの絶対 URL にする
+		// （相対のままだとアプリの配信元に行って読めず、候補を使い切って「?」になる）
+		const emojiUrl = `${isStandaloneServing ? instanceUrl : ""}/emoji/${emojiFullName.value}.webp`;
 		// 外部プロキシが失敗したときに、別のプロキシ → このサーバの /proxy の順に読み直す
 		urlArr.push(emojiUrl, ...getEmojiFallbackUrls(emojiUrl));
 	}
