@@ -12,6 +12,12 @@ import { clearAppBadge } from "@/scripts/app-badge";
 import { resetAppBadgeReceivedCount } from "@/scripts/app-badge-counter";
 import { setPushWanted } from "@/scripts/push-opt-out";
 import { unisonReload, reloadChannel } from "@/scripts/unison-reload";
+import {
+	isStandaloneServing,
+	listRiricaAccounts,
+	openRiricaLauncher,
+	switchRiricaAccount,
+} from "@/scripts/ririca-bridge";
 
 // TODO: 他のタブと永続化されたstateを同期
 
@@ -62,6 +68,9 @@ function getBullBoardCookieAttributes(maxAge?: number): string {
 }
 
 export async function signout() {
+	// MissRirica のシェルから読み込まれたときは、アカウントの管理（ログアウト）を Riricaメニューに委ねる
+	if (openRiricaLauncher()) return;
+
 	const waitingDialog = waiting();
 	// ログアウト直後に前アカウントの未読バッジが OS に残らないよう先にクリアする
 	clearAppBadge();
@@ -338,6 +347,13 @@ export async function openAccountMenu(
 	},
 	ev: MouseEvent,
 ) {
+	// MissRirica のシェルから読み込まれたときは、アカウントの一覧・切り替え・追加をシェルの台帳で行う
+	// （この画面の IndexedDB のアカウント一覧はシェルでは使わない）
+	if (isStandaloneServing && opts.withExtraOperation) {
+		openRiricaAccountMenu(ev);
+		return;
+	}
+
 	function showSigninDialog() {
 		popup(
 			defineAsyncComponent(() => import("@/components/MkSigninDialog.vue")),
@@ -483,4 +499,52 @@ export async function openAccountMenu(
 			},
 		);
 	}
+}
+
+/**
+ * MissRirica のシェルから読み込まれたときのアカウントメニュー。
+ * プロフィール・Riricaメニューへ戻る・シェルの台帳のほかのアカウント・アカウントを追加（Riricaメニューのログインの画面）を出す
+ */
+function openRiricaAccountMenu(ev: MouseEvent) {
+	const others = (listRiricaAccounts() ?? []).filter((a) => !a.active);
+	popupMenu(
+		[
+			{
+				type: "link",
+				text: i18n.ts.profile,
+				to: `/@${$i.username}`,
+				avatar: $i,
+			},
+			{
+				type: "button",
+				icon: "ph-arrow-u-up-left ph-bold ph-lg",
+				// MissRirica 専用の項目なので翻訳ファイルに足さず直接書く
+				text: "Riricaメニューへ戻る",
+				action: () => {
+					openRiricaLauncher();
+				},
+			},
+			null,
+			...others.map((a) => ({
+				type: "button",
+				icon: "ph-user ph-bold ph-lg",
+				text: `@${a.username}@${new URL(a.instanceUrl).host}`,
+				action: () => {
+					switchRiricaAccount(a.id);
+				},
+			})),
+			{
+				type: "button",
+				icon: "ph-plus ph-bold ph-lg",
+				text: i18n.ts.addAccount,
+				action: () => {
+					openRiricaLauncher({ view: "signin" });
+				},
+			},
+		],
+		ev.currentTarget ?? ev.target,
+		{
+			align: "left",
+		},
+	);
 }

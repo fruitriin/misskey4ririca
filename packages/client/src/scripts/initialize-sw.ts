@@ -7,6 +7,7 @@ import {
 	postSuppressPushWhenForegroundToSw,
 } from "@/scripts/push-notification-sync";
 import { reconcilePushSubscriptionOnBoot } from "@/scripts/push-subscription-register";
+import { isStandaloneServing } from "@/scripts/ririca-bridge";
 
 /**
  * Service Worker を登録し、言語・dev モードを同期する。
@@ -19,6 +20,9 @@ import { reconcilePushSubscriptionOnBoot } from "@/scripts/push-subscription-reg
 export async function initializeSw() {
 	if (!("serviceWorker" in navigator)) return;
 	if (!instance.enableServiceWorker) return;
+	// MissRirica のシェルから読み込まれたときは登録しない（プッシュ通知はシェルが受け持つ。
+	// /sw.js はシェルのオリジンには無い）
+	if (isStandaloneServing) return;
 
 	navigator.serviceWorker.register("/sw.js", { scope: "/", type: "classic" });
 	navigator.serviceWorker.ready.then((registration) => {
