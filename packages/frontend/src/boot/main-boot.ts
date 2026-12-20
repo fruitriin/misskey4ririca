@@ -153,7 +153,8 @@ export async function mainBoot() {
 				});
 			}
 
-			suggestPwaInstall();
+			// standalone（アプリの WebView など）では PWA としてインストールできないので案内しない
+			if (!isStandaloneServing) suggestPwaInstall();
 
 			if (needsAccountSetup) return;
 
