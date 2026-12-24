@@ -22,6 +22,10 @@ import type { MiDriveFile } from './DriveFile.js';
 // Not appending `{ concurrent: true }` to `@Index` will not cause any problem in production,
 
 @Index(['userId', 'id']) // Note: this index is ("userId", "id" DESC) in production, but not in test.
+@Index('IDX_note_local_public_timeline', ['id'], {
+	where: `"userHost" IS NULL AND "channelId" IS NULL AND "visibility" = 'public'`,
+})
+@Index('IDX_note_user_media', ['userId', 'id'], { where: `"fileIds" <> '{}'` })
 @Entity('note')
 export class MiNote {
 	@PrimaryColumn(id())
@@ -199,6 +203,27 @@ export class MiNote {
 		default: false,
 	})
 	public hasPoll: boolean;
+
+	@Column('timestamp with time zone', {
+		nullable: true,
+		comment: 'The updated date of the Note.',
+	})
+	public updatedAt: Date | null;
+
+	@Column('timestamp with time zone', {
+		array: true,
+		nullable: true,
+		comment: 'History of update timestamps.',
+	})
+	public updatedAtHistory: Date[] | null;
+
+	@Column('varchar', {
+		length: 3000,
+		array: true,
+		default: '{}',
+		comment: 'History of previous note texts.',
+	})
+	public noteEditHistory: string[];
 
 	@Index()
 	@Column({

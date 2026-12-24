@@ -16,6 +16,7 @@ import { isDuplicateKeyValueError } from '@/misc/is-duplicate-key-value-error.js
 import { shouldRequireFollowApprovalByAccountAge } from '@/misc/should-require-follow-approval-by-account-age.js';
 import InstanceChart from '@/core/chart/charts/instance.js';
 import { FederatedInstanceService } from '@/core/FederatedInstanceService.js';
+import type { ApNoteService } from '@/core/activitypub/models/ApNoteService.js';
 import { UserWebhookService } from '@/core/UserWebhookService.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import { DI } from '@/di-symbols.js';
@@ -49,6 +50,7 @@ type Both = Local | Remote;
 @Injectable()
 export class UserFollowingService implements OnModuleInit {
 	private userBlockingService: UserBlockingService;
+	private apNoteService: ApNoteService;
 
 	constructor(
 		private moduleRef: ModuleRef,
@@ -92,6 +94,7 @@ export class UserFollowingService implements OnModuleInit {
 
 	onModuleInit() {
 		this.userBlockingService = this.moduleRef.get('UserBlockingService');
+		this.apNoteService = this.moduleRef.get('ApNoteService');
 	}
 
 	@bindThis
@@ -229,6 +232,36 @@ export class UserFollowingService implements OnModuleInit {
 			}
 
 			if (!autoAccept) {
+				// フォローしている人からのリクエストだけを受け付ける設定の場合
+				if (followee.isLocked && followee.followRequestsOnlyFromFollowing) {
+					const [isFollowedByFollowee, hasPendingRequest] = await Promise.all([
+						this.followingsRepository.exists({
+							where: {
+								followerId: followee.id,
+								followeeId: follower.id,
+							},
+						}),
+						// 設定を有効にする前に届いていたリクエストは残すので、その再送も受け付ける
+						this.followRequestsRepository.exists({
+							where: {
+								followerId: follower.id,
+								followeeId: followee.id,
+							},
+						}),
+					]);
+
+					if (!hasPendingRequest && !this.userEntityService.canSendFollowRequest(followee, isFollowedByFollowee)) {
+						if (this.userEntityService.isRemoteUser(follower) && this.userEntityService.isLocalUser(followee)) {
+							// リモートからのフォローはRejectを送り返しておしまい
+							const content = this.apRendererService.addContext(this.apRendererService.renderReject(this.apRendererService.renderFollow(follower, followee, requestId), followee));
+							await this.queueService.deliver(followee, content, follower.inbox, false);
+							return;
+						}
+
+						throw new IdentifiableError('9c6e2f31-5a4d-4b8e-a0c7-3f1d2e8b6a95', 'follow requests only from following');
+					}
+				}
+
 				await this.createFollowRequest(follower, followee, requestId, withReplies);
 				return;
 			}
@@ -316,6 +349,10 @@ export class UserFollowingService implements OnModuleInit {
 
 		// Neither followee nor follower has moved.
 		if (!followeeUser.movedToUri && !followerUser.movedToUri) {
+			if (followerUser.host == null && this.userEntityService.isRemoteUser(followeeUser)) {
+				void this.apNoteService.backfillOutbox(followeeUser);
+			}
+
 			//#region Increment counts
 			await Promise.all([
 				this.usersRepository.increment({ id: follower.id }, 'followingCount', 1),

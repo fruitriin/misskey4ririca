@@ -57,6 +57,14 @@ type OmitStrict<T, K extends keyof T> = T extends any ? Pick<T, Exclude<keyof T,
 // NOTE: デフォルト値は他の設定の状態に依存してはならない(依存していた場合、ユーザーがその設定項目単体で「初期値にリセット」した場合不具合の原因になる)
 
 export const PREF_DEF = definePreferences({
+	callsMicrophone: { default: '' },
+	callsCamera: { default: '' },
+	callsOutputDevice: { default: '' },
+	callsInputVolume: { default: 100 },
+	callsOutputVolume: { default: 100 },
+	callsAutoGainControl: { default: true },
+	callsNoiseSuppression: { default: 'rnnoise' as 'rnnoise' | 'webrtc' | 'none' },
+	callsInputSensitivity: { default: -100 },
 	accounts: {
 		default: [] as [host: string, user: {
 			id: string;
@@ -167,6 +175,9 @@ export const PREF_DEF = definePreferences({
 	syncDeviceDarkMode: {
 		default: true,
 	},
+	dynamicSkyTheme: {
+		default: false,
+	},
 	defaultNoteVisibility: {
 		default: 'public' as (typeof Misskey.noteVisibilities)[number],
 	},
@@ -196,6 +207,7 @@ export const PREF_DEF = definePreferences({
 			'explore',
 			'announcements',
 			'channels',
+			'calls',
 			'search',
 			'-',
 			'ui',
@@ -209,6 +221,9 @@ export const PREF_DEF = definePreferences({
 	},
 	nsfw: {
 		default: 'respect' as 'respect' | 'force' | 'ignore',
+	},
+	revealSensitiveMediaByTapHold: {
+		default: false,
 	},
 	highlightSensitiveMedia: {
 		default: false,
@@ -282,6 +297,9 @@ export const PREF_DEF = definePreferences({
 	emojiPickerStyle: {
 		default: 'auto' as 'auto' | 'popup' | 'drawer',
 	},
+	allowWideCustomEmojisInPicker: {
+		default: false,
+	},
 	squareAvatars: {
 		default: false,
 	},
@@ -299,6 +317,21 @@ export const PREF_DEF = definePreferences({
 	},
 	showNoteActionsOnlyHover: {
 		default: false,
+	},
+	showVisibilityColor: {
+		default: false,
+	},
+	specifiedColor: {
+		default: '#FFFF64',
+	},
+	followerColor: {
+		default: '#FF00FF',
+	},
+	homeColor: {
+		default: '#00FFFF',
+	},
+	localOnlyColor: {
+		default: '#2b2c41',
 	},
 	showClipButtonInNoteFooter: {
 		default: false,
@@ -346,7 +379,7 @@ export const PREF_DEF = definePreferences({
 		} as DataSaverStore,
 	},
 	autoplayEmbededPlayerOfUrlPreview: {
-		default: true,
+		default: false,
 	},
 	expandUrlPreviewAutomatically: {
 		default: false,
@@ -403,6 +436,12 @@ export const PREF_DEF = definePreferences({
 		default: false,
 	},
 	showPageTabBarBottom: {
+		default: false,
+	},
+	alwaysShowPlayer: {
+		default: true,
+	},
+	alwaysExpandTweet: {
 		default: false,
 	},
 	plugins: {
@@ -495,6 +534,25 @@ export const PREF_DEF = definePreferences({
 	},
 	'sound.on.chatMessage': {
 		default: { type: 'syuilo/waon', volume: 1 } as SoundStore,
+	},
+
+	'sound.on.callsJoin': {
+		default: { type: 'mattyatea/self_join', volume: 0.5 } as SoundStore,
+	},
+	'sound.on.callsLeave': {
+		default: { type: 'mattyatea/self_leave', volume: 0.5 } as SoundStore,
+	},
+	'sound.on.callsParticipantJoin': {
+		default: { type: 'mattyatea/other_join', volume: 0.5 } as SoundStore,
+	},
+	'sound.on.callsParticipantLeave': {
+		default: { type: 'mattyatea/other_leave', volume: 0.5 } as SoundStore,
+	},
+	'sound.on.callsMute': {
+		default: { type: 'mattyatea/mute', volume: 0.5 } as SoundStore,
+	},
+	'sound.on.callsUnmute': {
+		default: { type: 'mattyatea/unmute', volume: 0.5 } as SoundStore,
 	},
 
 	'deck.alwaysShowMainColumn': {

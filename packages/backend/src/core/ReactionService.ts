@@ -11,7 +11,6 @@ import type { MiRemoteUser, MiUser } from '@/models/User.js';
 import type { MiNote } from '@/models/Note.js';
 import { IdService } from '@/core/IdService.js';
 import type { MiNoteReaction } from '@/models/NoteReaction.js';
-import { isDuplicateKeyValueError } from '@/misc/is-duplicate-key-value-error.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import PerUserReactionsChart from '@/core/chart/charts/per-user-reactions.js';
@@ -29,6 +28,10 @@ import { FeaturedService } from '@/core/FeaturedService.js';
 import { trackPromise } from '@/misc/promise-tracker.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { ReactionsBufferingService } from '@/core/ReactionsBufferingService.js';
+import { FederatedInstanceService } from '@/core/FederatedInstanceService.js';
+import { getEffectiveReactionLimit, getEmojiReactionCapability, needsInstanceMetadataRefresh } from '@/misc/emoji-reaction-capability.js';
+import type { MiInstance } from '@/models/Instance.js';
+import { FetchInstanceMetadataService } from '@/core/FetchInstanceMetadataService.js';
 import { PER_NOTE_REACTION_USER_PAIR_CACHE_MAX } from '@/const.js';
 
 const FALLBACK = '\u2764';
@@ -99,7 +102,16 @@ export class ReactionService {
 		private apDeliverManagerService: ApDeliverManagerService,
 		private notificationService: NotificationService,
 		private perUserReactionsChart: PerUserReactionsChart,
+		private federatedInstanceService: FederatedInstanceService,
+		private fetchInstanceMetadataService: FetchInstanceMetadataService,
 	) {
+	}
+
+	private refreshInstanceMetadataIfNeeded(instance: MiInstance | null): void {
+		if (instance == null || this.fetchInstanceMetadataService == null) return;
+		if (needsInstanceMetadataRefresh(instance)) {
+			trackPromise(this.fetchInstanceMetadataService.fetchInstanceMetadata(instance).catch(() => {}));
+		}
 	}
 
 	@bindThis
@@ -122,9 +134,15 @@ export class ReactionService {
 			throw new IdentifiableError('12c35529-3c79-4327-b1cc-e2cf63a71925', 'You cannot react to Renote.');
 		}
 
+		// 絵文字リアクションが未対応と分かっている相手には絵文字を送らず Like にフォールバックする。
+		// 未確認の相手は対応しているものとして扱う。
+		const targetInstance = note.userHost != null ? await this.federatedInstanceService.fetch(note.userHost) : null;
+		this.refreshInstanceMetadataIfNeeded(targetInstance);
+		const targetCapability = getEmojiReactionCapability(targetInstance);
+
 		let reaction = _reaction ?? FALLBACK;
 
-		if (note.reactionAcceptance === 'likeOnly' || ((note.reactionAcceptance === 'likeOnlyForRemote' || note.reactionAcceptance === 'nonSensitiveOnlyForLocalLikeOnlyForRemote') && (user.host != null))) {
+		if (!targetCapability.supported || note.reactionAcceptance === 'likeOnly' || ((note.reactionAcceptance === 'likeOnlyForRemote' || note.reactionAcceptance === 'nonSensitiveOnlyForLocalLikeOnlyForRemote') && (user.host != null))) {
 			reaction = '\u2764';
 		} else if (_reaction != null) {
 			const custom = reaction.match(isCustomEmojiRegexp);
@@ -173,27 +191,40 @@ export class ReactionService {
 			reaction,
 		};
 
-		try {
-			await this.noteReactionsRepository.insert(record);
-		} catch (e) {
-			if (isDuplicateKeyValueError(e)) {
-				const exists = await this.noteReactionsRepository.findOneByOrFail({
-					noteId: note.id,
-					userId: user.id,
-				});
+		// 同じ投稿への自分のリアクションだけを取得し、重複と上限を一度に確認する。
+		const existing = await this.noteReactionsRepository.find({
+			select: { id: true, reaction: true },
+			where: { noteId: note.id, userId: user.id },
+			order: { id: 'ASC' },
+		});
 
-				if (exists.reaction !== reaction) {
-					// 別のリアクションがすでにされていたら置き換える
-					await this.delete(user, note);
-					await this.noteReactionsRepository.insert(record);
-				} else {
-					// 同じリアクションがすでにされていたらエラー
-					throw new IdentifiableError('51c42bb4-931a-456b-bff7-e5a8a70dd298');
-				}
-			} else {
-				throw e;
+		if (existing.some(r => r.reaction === reaction)) {
+			throw new IdentifiableError('51c42bb4-931a-456b-bff7-e5a8a70dd298');
+		}
+
+		const policies = await this.roleService.getUserPolicies(user.id);
+		// 受信上限は相手サーバーが広告した値を使い、ユーザーの上限がそれより小さい場合はユーザーの上限を尊重する。
+		const actorInstance = user.host != null ? await this.federatedInstanceService.fetch(user.host) : null;
+		this.refreshInstanceMetadataIfNeeded(actorInstance);
+		const actorCapability = getEmojiReactionCapability(actorInstance);
+		// リモートの相手で上限が不明な場合は単一リアクション扱い (mkkey と同じ)。
+		const reactionLimit = getEffectiveReactionLimit(policies.reactionLimit, [
+			note.userHost != null ? (targetCapability.maxPerAccount ?? 1) : null,
+			user.host != null ? (actorCapability.maxPerAccount ?? 1) : null,
+		]);
+		if (existing.length >= reactionLimit) {
+			// 上限に達している場合は、古いリアクションから削除して新しいリアクションに置き換える。
+			// 例: 上限1で別のリアクションを押した、上限3で4つ目のリアクションを押した。
+			if (reactionLimit < 1) {
+				throw new IdentifiableError('51c42bb4-931a-456b-bff7-e5a8a70dd298');
+			}
+			const deleteCount = existing.length - reactionLimit + 1;
+			for (const old of existing.slice(0, deleteCount)) {
+				await this.delete(user, note, old.reaction);
 			}
 		}
+
+		await this.noteReactionsRepository.insert(record);
 
 		// Increment reactions count
 		if (this.meta.enableReactionsBuffering) {
@@ -288,12 +319,21 @@ export class ReactionService {
 	}
 
 	@bindThis
-	public async delete(user: { id: MiUser['id']; host: MiUser['host']; isBot: MiUser['isBot']; }, note: MiNote) {
+	public async delete(user: { id: MiUser['id']; host: MiUser['host']; isBot: MiUser['isBot']; }, note: MiNote, reaction?: string) {
 		// if already unreacted
-		const exist = await this.noteReactionsRepository.findOneBy({
-			noteId: note.id,
-			userId: user.id,
-		});
+		let exist: MiNoteReaction | null;
+		if (reaction == null) {
+			exist = await this.noteReactionsRepository.findOneBy({
+				noteId: note.id,
+				userId: user.id,
+			});
+		} else {
+			exist = await this.noteReactionsRepository.findOneBy({
+				noteId: note.id,
+				userId: user.id,
+				reaction: this.toDbReaction(reaction),
+			});
+		}
 
 		if (exist == null) {
 			throw new IdentifiableError('60527ec9-b4cb-4a88-a6bd-32d3ad26817d', 'not reacted');
@@ -379,6 +419,16 @@ export class ReactionService {
 
 				return acc;
 			}, {});
+	}
+
+	@bindThis
+	public toDbReaction(reaction: string): string {
+		const custom = reaction.match(decodeCustomEmojiRegexp);
+		if (custom?.[2] === '.') {
+			return `:${custom[1]}:`;
+		}
+
+		return reaction;
 	}
 
 	@bindThis

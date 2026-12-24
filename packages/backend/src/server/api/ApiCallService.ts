@@ -26,7 +26,7 @@ import type { Readable } from 'node:stream';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import type { MultipartFile } from '@fastify/multipart';
 import type { OnApplicationShutdown } from '@nestjs/common';
-import type { IEndpointMeta, IEndpoint } from './endpoints.js';
+import type { IEndpoint } from './endpoints.js';
 
 /** IPの記録済みかどうかを覚えておくユーザー数の上限 */
 const MAX_USER_IP_HISTORIES = 20_000;
@@ -223,7 +223,7 @@ export class ApiCallService implements OnApplicationShutdown {
 		}
 
 		return this.telemetryService.startSpan('API: ' + endpoint.name, () => this.authenticateService.authenticate(token).then(([user, app]) => {
-			const call = this.checkAccess(endpoint, user, app, request).then(() => {
+			const call = this.checkAccess(endpoint, user, app, request, body).then(() => {
 				return this.call(endpoint, user, app, body, null, request);
 			}).then((res) => {
 				if (request.method === 'GET' && endpoint.meta.cacheSec && !token && !user) {
@@ -438,6 +438,7 @@ export class ApiCallService implements OnApplicationShutdown {
 		user: MiLocalUser | null | undefined,
 		token: MiAccessToken | null | undefined,
 		request: FastifyRequest,
+		data?: Record<string, unknown>,
 	): Promise<void> {
 		const isSecure = user != null && token == null;
 
@@ -445,7 +446,15 @@ export class ApiCallService implements OnApplicationShutdown {
 			throw new ApiError(accessDenied);
 		}
 
-		if (ep.meta.limit) {
+		let limit = ep.meta.limit;
+		// GTL と LTL を切り替えても、未ログインで過去に遡る回数は合算する。
+		if (user == null && this.config.guestTimelinePagesPerMinute > 0 &&
+			(ep.name === 'notes/global-timeline' || ep.name === 'notes/local-timeline') &&
+			(data?.untilId != null || data?.untilDate != null)) {
+			limit = { key: 'guest-timeline-pages', duration: 60_000, max: this.config.guestTimelinePagesPerMinute };
+		}
+
+		if (limit) {
 			let limitActor: string | null = null;
 			if (user) {
 				limitActor = user.id;
@@ -457,18 +466,12 @@ export class ApiCallService implements OnApplicationShutdown {
 				limitActor = getIpHash(request.ip);
 			}
 
-			const limit = Object.assign({}, ep.meta.limit);
-
-			if (limit.key == null) {
-				(limit as any).key = ep.name;
-			}
-
 			// TODO: 毎リクエスト計算するのもあれだしキャッシュしたい
 			const factor = user ? (await this.roleService.getUserPolicies(user.id)).rateLimitFactor : 1;
 
 			if (limitActor != null && factor > 0) {
 				// Rate limit
-				const rateLimit = await this.rateLimiterService.limit(limit as IEndpointMeta['limit'] & { key: NonNullable<string> }, limitActor, factor);
+				const rateLimit = await this.rateLimiterService.limit({ ...limit, key: limit.key ?? ep.name }, limitActor, factor);
 				if (rateLimit != null) {
 					throw new ApiError({
 						message: 'Rate limit exceeded. Please try again later.',
@@ -589,7 +592,7 @@ export class ApiCallService implements OnApplicationShutdown {
 
 		// The API span starts in handleRequest/handleMultipartRequest so it also covers
 		// authentication, rate limiting, and parameter validation.
-		return await ep.exec(data, user, token, file, request.ip, request.headers)
+		return await ep.exec(data, user, token, file, request.ip, request.headers, request)
 			.catch((err: Error) => this.#onExecError(ep, data, err, user?.id));
 	}
 

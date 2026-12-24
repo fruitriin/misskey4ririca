@@ -66,6 +66,19 @@ describe('ap-request', () => {
 		assert.deepStrictEqual(result, true);
 	});
 
+	test('createSignedPost with KeyObject', async () => {
+		const keypair = await genRsaKeyPair();
+		const key = { keyId: 'x', privateKeyPem: keypair.privateKey };
+		const url = 'https://example.com/inbox';
+		const body = JSON.stringify({ a: 1 });
+
+		const req = await ApRequestCreator.createSignedPost({ key, url, body, additionalHeaders: {} });
+		const parsed = buildParsedSignature(req.signingString, req.signature, 'rsa-sha256');
+
+		const result = httpSignature.verifySignature(parsed, keypair.publicKey);
+		assert.deepStrictEqual(result, true);
+	});
+
 	test('createSignedGet includes query string in request-target', async () => {
 		const keypair = await genRsaKeyPair();
 		const key = { keyId: 'x', 'privateKeyPem': keypair.privateKey };

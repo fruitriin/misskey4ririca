@@ -37,6 +37,7 @@ export const notificationTypes = [
 	'test',
 	'login',
 	'createToken',
+	'pointReceived',
 ] as const;
 
 export const noteVisibilities = ['public', 'home', 'followers', 'specified'] as const;
@@ -134,9 +135,14 @@ export const permissions = [
 	'write:report-abuse',
 	'write:chat',
 	'read:chat',
+	'read:calls',
+	'write:calls',
 ] as const;
 
 export const moderationLogTypes = [
+	'inboxRejected',
+	'setInboxRule',
+	'deleteInboxRule',
 	'updateServerSettings',
 	'suspend',
 	'unsuspend',
@@ -228,10 +234,20 @@ export const rolePolicies = [
 	'canImportMuting',
 	'canImportUserLists',
 	'chatAvailability',
+	'canJoinCalls',
+	'canSpeakInCalls',
+	'canPublishCallsVideo',
+	'canShareCallsScreen',
+	'callsRoomSpeakerLimit',
+	'callsRoomListenerLimit',
+	'canSendPoints',
+	'eventCreationDailyLimit',
 	'uploadableFileTypes',
 	'noteDraftLimit',
 	'scheduledNoteLimit',
 	'watermarkAvailable',
+	'loginBonusGrantEnabled',
+	'reactionLimit',
 ] as const;
 
 export const queueTypes = [
@@ -276,6 +292,18 @@ type ReceivedAbuseReport = {
 };
 
 export type ModerationLogPayloads = {
+	inboxRejected: {
+		activity: { type: string | string[]; object?: string | { id?: string } };
+		rule: { name?: string; description?: string; condFormula: Record<string, unknown>; action: { type: string } };
+	};
+	setInboxRule: {
+		userId: string;
+		rule: { name?: string | null; description?: string; condFormula: Record<string, unknown>; action: { type: string } };
+	};
+	deleteInboxRule: {
+		userId: string;
+		rule: { name?: string; condFormula: Record<string, unknown>; action: { type: string } };
+	};
 	updateServerSettings: {
 		before: MetaDetailed | null;
 		after: MetaDetailed | null;

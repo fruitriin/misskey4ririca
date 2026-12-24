@@ -113,7 +113,7 @@ describe('HTTP response body lifecycle', () => {
 
 	test('signedPost discards the response after accepting its status', async () => {
 		const path = '/stall/202';
-		await expect(createApService().signedPost({ id: 'sender' }, url + path, payload)).resolves.toBeUndefined();
+		await expect(createApService().signedPost({ id: 'sender' }, url + path, JSON.stringify(payload))).resolves.toBeUndefined();
 		await expectDiscarded(path);
 	});
 

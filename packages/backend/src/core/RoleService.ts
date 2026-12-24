@@ -5,7 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import * as Redis from 'ioredis';
-import { In } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 import { ModuleRef } from '@nestjs/core';
 import type {
 	MiMeta,
@@ -69,11 +69,23 @@ export type RolePolicies = {
 	canImportMuting: boolean;
 	canImportUserLists: boolean;
 	chatAvailability: 'available' | 'readonly' | 'unavailable';
+	canJoinCalls: boolean;
+	canSpeakInCalls: boolean;
+	canPublishCallsVideo: boolean;
+	canShareCallsScreen: boolean;
+	callsRoomSpeakerLimit: number;
+	callsRoomListenerLimit: number;
+	canSendPoints: boolean;
+	eventCreationDailyLimit: number;
 	uploadableFileTypes: string[];
 	noteDraftLimit: number;
 	scheduledNoteLimit: number;
 	watermarkAvailable: boolean;
+	loginBonusGrantEnabled: boolean;
+	reactionLimit: number;
 };
+
+type RoleUser = { id: MiUser['id']; username?: MiUser['username']; usernameLower?: MiUser['usernameLower']; host?: MiUser['host'] };
 
 export const DEFAULT_POLICIES: RolePolicies = {
 	gtlAvailable: true,
@@ -111,6 +123,14 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	canImportMuting: false,
 	canImportUserLists: false,
 	chatAvailability: 'available',
+	canJoinCalls: true,
+	canSpeakInCalls: true,
+	canPublishCallsVideo: true,
+	canShareCallsScreen: true,
+	callsRoomSpeakerLimit: 0,
+	callsRoomListenerLimit: 0,
+	canSendPoints: true,
+	eventCreationDailyLimit: 5,
 	uploadableFileTypes: [
 		'text/*',
 		'application/json',
@@ -121,6 +141,8 @@ export const DEFAULT_POLICIES: RolePolicies = {
 	noteDraftLimit: 10,
 	scheduledNoteLimit: 1,
 	watermarkAvailable: true,
+	loginBonusGrantEnabled: true,
+	reactionLimit: 3,
 };
 
 @Injectable()
@@ -135,11 +157,11 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 	constructor(
 		private moduleRef: ModuleRef,
 
-		@Inject(DI.config)
-		private config: Config,
-
 		@Inject(DI.meta)
 		private meta: MiMeta,
+
+		@Inject(DI.config)
+		private config: Config,
 
 		@Inject(DI.redisForTimelines)
 		private redisForTimelines: Redis.Redis,
@@ -164,7 +186,7 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 		private fanoutTimelineService: FanoutTimelineService,
 	) {
 		this.rolesCache = new MemorySingleCache<MiRole[]>(1000 * 60 * 60); // 1h
-		this.roleAssignmentByUserIdCache = new MemoryKVCache<MiRoleAssignment[]>(1000 * 60 * 5); // 5m
+		this.roleAssignmentByUserIdCache = new MemoryKVCache<MiRoleAssignment[]>(1000 * 60 * 15); // 15m (invalidated via internal events)
 
 		this.redisForSub.on('message', this.onMessage);
 	}
@@ -333,6 +355,24 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 	}
 
 	@bindThis
+	public async prefetchUserAssigns(userIds: MiUser['id'][]): Promise<void> {
+		const missing = [...new Set(userIds)].filter(id => this.roleAssignmentByUserIdCache.get(id) === undefined);
+		if (missing.length === 0) return;
+
+		const assigns = await this.roleAssignmentsRepository.findBy({ userId: In(missing) });
+		const byUserId = new Map<MiUser['id'], MiRoleAssignment[]>();
+		for (const id of missing) {
+			byUserId.set(id, []);
+		}
+		for (const assign of assigns) {
+			byUserId.get(assign.userId)?.push(assign);
+		}
+		for (const [id, list] of byUserId.entries()) {
+			this.roleAssignmentByUserIdCache.set(id, list);
+		}
+	}
+
+	@bindThis
 	public async getUserAssigns(userId: MiUser['id']) {
 		const now = Date.now();
 		let assigns = await this.roleAssignmentByUserIdCache.fetch(userId, () => this.roleAssignmentsRepository.findBy({ userId }));
@@ -374,12 +414,8 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 	}
 
 	@bindThis
-	public async getUserPolicies(userId: MiUser['id'] | null): Promise<RolePolicies> {
+	public computePoliciesFromRoles(roles: MiRole[]): RolePolicies {
 		const basePolicies = { ...DEFAULT_POLICIES, ...this.meta.policies };
-
-		if (userId == null) return basePolicies;
-
-		const roles = await this.getUserRoles(userId);
 
 		function calc<T extends keyof RolePolicies>(name: T, aggregate: (values: RolePolicies[T][]) => RolePolicies[T]) {
 			if (roles.length === 0) return aggregate([basePolicies[name]]);
@@ -439,6 +475,14 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			canImportMuting: calc('canImportMuting', vs => vs.some(v => v === true)),
 			canImportUserLists: calc('canImportUserLists', vs => vs.some(v => v === true)),
 			chatAvailability: calc('chatAvailability', aggregateChatAvailability),
+			canJoinCalls: calc('canJoinCalls', vs => vs.some(v => v === true)),
+			canSpeakInCalls: calc('canSpeakInCalls', vs => vs.some(v => v === true)),
+			canPublishCallsVideo: calc('canPublishCallsVideo', vs => vs.some(v => v === true)),
+			canShareCallsScreen: calc('canShareCallsScreen', vs => vs.some(v => v === true)),
+			callsRoomSpeakerLimit: calc('callsRoomSpeakerLimit', vs => vs.includes(0) ? 0 : Math.max(...vs)),
+			callsRoomListenerLimit: calc('callsRoomListenerLimit', vs => vs.includes(0) ? 0 : Math.max(...vs)),
+			canSendPoints: calc('canSendPoints', vs => vs.some(v => v === true)),
+			eventCreationDailyLimit: calc('eventCreationDailyLimit', vs => Math.max(...vs)),
 			uploadableFileTypes: calc('uploadableFileTypes', vs => {
 				const set = new Set<string>();
 				for (const v of vs) {
@@ -452,19 +496,76 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 			noteDraftLimit: calc('noteDraftLimit', vs => Math.max(...vs)),
 			scheduledNoteLimit: calc('scheduledNoteLimit', vs => Math.max(...vs)),
 			watermarkAvailable: calc('watermarkAvailable', vs => vs.some(v => v === true)),
+			loginBonusGrantEnabled: calc('loginBonusGrantEnabled', vs => vs.some(v => v === true)),
+			reactionLimit: calc('reactionLimit', vs => Math.max(...vs)),
 		};
 	}
 
 	@bindThis
-	public async isModerator(user: { id: MiUser['id'] } | null): Promise<boolean> {
-		if (user == null) return false;
-		return (this.meta.rootUserId === user.id) || (await this.getUserRoles(user.id)).some(r => r.isModerator || r.isAdministrator);
+	public async getUserPolicies(userId: MiUser['id'] | null): Promise<RolePolicies> {
+		if (userId == null) return { ...DEFAULT_POLICIES, ...this.meta.policies };
+		const roles = await this.getUserRoles(userId);
+		return this.computePoliciesFromRoles(roles);
 	}
 
 	@bindThis
-	public async isAdministrator(user: { id: MiUser['id'] } | null): Promise<boolean> {
+	private async isConfiguredAdminUser(user: RoleUser | null): Promise<boolean> {
 		if (user == null) return false;
-		return (this.meta.rootUserId === user.id) || (await this.getUserRoles(user.id)).some(r => r.isAdministrator);
+		if (this.config.rootUserName == null && this.config.adminUserName == null) return false;
+
+		const localUser = user.username != null && 'host' in user
+			? user
+			: (this.cacheService?.userByIdCache
+				? await this.cacheService.userByIdCache.fetchMaybe(user.id, async () => (await this.usersRepository.findOneBy({ id: user.id })) ?? undefined)
+				: await this.usersRepository.findOneBy({ id: user.id }));
+
+		if (localUser == null || localUser.host != null) return false;
+
+		const usernameLower = localUser.usernameLower ?? localUser.username?.toLowerCase();
+		if (usernameLower == null) return false;
+
+		return [this.config.rootUserName, this.config.adminUserName]
+			.some(username => username != null && username.toLowerCase() === usernameLower);
+	}
+
+	@bindThis
+	private async getConfiguredAdminUserIds(): Promise<MiUser['id'][]> {
+		const usernames = [this.config.rootUserName, this.config.adminUserName]
+			.filter((username): username is string => username != null)
+			.map(username => username.toLowerCase());
+
+		if (usernames.length === 0) return [];
+
+		const users = await this.usersRepository.findBy({
+			usernameLower: In(usernames),
+			host: IsNull(),
+		});
+
+		return users.map(user => user.id);
+	}
+
+	@bindThis
+	public async isModeratorWithRoles(user: RoleUser | null, roles: MiRole[]): Promise<boolean> {
+		if (user == null) return false;
+		return (this.meta.rootUserId === user.id) || await this.isConfiguredAdminUser(user) || roles.some(r => r.isModerator || r.isAdministrator);
+	}
+
+	@bindThis
+	public async isAdministratorWithRoles(user: RoleUser | null, roles: MiRole[]): Promise<boolean> {
+		if (user == null) return false;
+		return (this.meta.rootUserId === user.id) || await this.isConfiguredAdminUser(user) || roles.some(r => r.isAdministrator);
+	}
+
+	@bindThis
+	public async isModerator(user: RoleUser | null): Promise<boolean> {
+		if (user == null) return false;
+		return (this.meta.rootUserId === user.id) || await this.isConfiguredAdminUser(user) || (await this.getUserRoles(user.id)).some(r => r.isModerator || r.isAdministrator);
+	}
+
+	@bindThis
+	public async isAdministrator(user: RoleUser | null): Promise<boolean> {
+		if (user == null) return false;
+		return (this.meta.rootUserId === user.id) || await this.isConfiguredAdminUser(user) || (await this.getUserRoles(user.id)).some(r => r.isAdministrator);
 	}
 
 	@bindThis
@@ -541,9 +642,18 @@ export class RoleService implements OnApplicationShutdown, OnModuleInit {
 		const assigns = administratorRoles.length > 0 ? await this.roleAssignmentsRepository.findBy({
 			roleId: In(administratorRoles.map(r => r.id)),
 		}) : [];
+
 		// TODO: isRootなアカウントも含める
-		// Setを経由して重複を除去（ユーザIDは重複する可能性があるので）
-		return [...new Set(assigns.map(a => a.userId))].sort((x, y) => x.localeCompare(y));
+		const resultSet = new Set(assigns.map(a => a.userId));
+		if (this.meta.rootUserId != null) {
+			resultSet.add(this.meta.rootUserId);
+		}
+
+		for (const id of await this.getConfiguredAdminUserIds()) {
+			resultSet.add(id);
+		}
+
+		return [...resultSet].sort((x, y) => x.localeCompare(y));
 	}
 
 	@bindThis

@@ -132,6 +132,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/admin/emojis2',
 		active: currentPage.value?.route.name === 'emojis2',
 	}, {
+		icon: 'ti ti-icons',
+		text: i18n.ts.emojiRequest,
+		to: '/admin/emoji-requests',
+		active: currentPage.value?.route.name === 'emoji-requests',
+	}, {
 		icon: 'ti ti-sparkles',
 		text: i18n.ts.avatarDecorations,
 		to: '/admin/avatar-decorations',
@@ -167,6 +172,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		to: '/admin/ads',
 		active: currentPage.value?.route.name === 'ads',
 	}, {
+		icon: 'ti ti-calendar-event',
+		text: i18n.ts._events.approvalQueue,
+		to: '/admin/events',
+		active: currentPage.value?.route.name === 'events',
+	}, {
 		icon: 'ti ti-exclamation-circle',
 		text: i18n.ts.abuseReports,
 		to: '/admin/abuses',
@@ -199,6 +209,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.emailServer,
 		to: '/admin/email-settings',
 		active: currentPage.value?.route.name === 'email-settings',
+	}, {
+		icon: 'ti ti-mail-shield',
+		text: i18n.ts.inboxRule,
+		to: '/admin/inbox-moderation',
+		active: currentPage.value?.route.name === 'inboxModeration',
 	}, {
 		icon: 'ti ti-cloud',
 		text: i18n.ts.objectStorage,

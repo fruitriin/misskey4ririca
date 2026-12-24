@@ -185,6 +185,7 @@ export type ReactiveNoteData = {
 	reactionCount: Misskey.entities.Note['reactionCount'];
 	reactionEmojis: Misskey.entities.Note['reactionEmojis'];
 	myReaction: Misskey.entities.Note['myReaction'];
+	myReactions: string[];
 	pollChoices: NonNullable<Misskey.entities.Note['poll']>['choices'];
 };
 
@@ -214,6 +215,7 @@ export function useNoteCapture(props: {
 		reactionCount: note.reactionCount,
 		reactionEmojis: note.reactionEmojis,
 		myReaction: note.myReaction,
+		myReactions: (note as any).myReactions ?? (note.myReaction ? [note.myReaction] : []),
 		pollChoices: note.poll?.choices ?? [],
 	});
 
@@ -222,14 +224,17 @@ export function useNoteCapture(props: {
 	noteEvents.on(`pollVoted:${note.id}`, onPollVoted);
 
 	// 操作がダブっていないかどうかを簡易的に記録するためのMap
-	const reactionUserMap = new Map<Misskey.entities.User['id'], string | typeof noReaction>();
+	// 1ユーザーが複数のリアクションを付けられるため、ユーザーIDとリアクションの組ごとに重複イベントを抑止する
+	const reactionUserMap = new Map<string, string | typeof noReaction>();
+	const reactionSyncKey = (userId: Misskey.entities.User['id'], normalizedName: string): string => `${userId}/${normalizedName}`;
 	let latestPollVotedKey: string | null = null;
 
 	function onReacted(ctx: { userId: Misskey.entities.User['id']; reaction: string; emoji?: { name: string; url: string; } | null; }): void {
 		let normalizedName = ctx.reaction.replace(/^:(\w+):$/, ':$1@.:');
 		normalizedName = normalizedName.match('\u200d') ? normalizedName : normalizedName.replace(/\ufe0f/g, '');
-		if (reactionUserMap.has(ctx.userId) && reactionUserMap.get(ctx.userId) === normalizedName) return;
-		reactionUserMap.set(ctx.userId, normalizedName);
+		const syncKey = reactionSyncKey(ctx.userId, normalizedName);
+		if (reactionUserMap.get(syncKey) === normalizedName) return;
+		reactionUserMap.set(syncKey, normalizedName);
 
 		if (ctx.emoji && !(ctx.emoji.name in $note.reactionEmojis)) {
 			$note.reactionEmojis[ctx.emoji.name] = ctx.emoji.url;
@@ -242,6 +247,9 @@ export function useNoteCapture(props: {
 
 		if ($i && (ctx.userId === $i.id)) {
 			$note.myReaction = normalizedName;
+			if (!$note.myReactions.includes(normalizedName)) {
+				$note.myReactions.push(normalizedName);
+			}
 		}
 	}
 
@@ -250,8 +258,9 @@ export function useNoteCapture(props: {
 		normalizedName = normalizedName.match('\u200d') ? normalizedName : normalizedName.replace(/\ufe0f/g, '');
 
 		// 確実に一度リアクションされて取り消されている場合のみ処理をとめる（APIで初回読み込み→Streamでアップデート等の場合、reactionUserMapに情報がないため）
-		if (reactionUserMap.has(ctx.userId) && reactionUserMap.get(ctx.userId) === noReaction) return;
-		reactionUserMap.set(ctx.userId, noReaction);
+		const syncKey = reactionSyncKey(ctx.userId, normalizedName);
+		if (reactionUserMap.get(syncKey) === noReaction) return;
+		reactionUserMap.set(syncKey, noReaction);
 
 		const currentCount = $note.reactions[normalizedName] || 0;
 
@@ -260,7 +269,8 @@ export function useNoteCapture(props: {
 		if ($note.reactions[normalizedName] === 0) delete $note.reactions[normalizedName];
 
 		if ($i && (ctx.userId === $i.id)) {
-			$note.myReaction = null;
+			$note.myReactions = $note.myReactions.filter(r => r !== normalizedName);
+			$note.myReaction = $note.myReactions.length > 0 ? $note.myReactions[0] : null;
 		}
 	}
 

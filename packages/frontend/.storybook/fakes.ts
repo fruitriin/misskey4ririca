@@ -38,9 +38,13 @@ export function channel(id = 'somechannelid', name = 'Some Channel', bannerUrl: 
 		color: '#000',
 		isArchived: false,
 		usersCount: 1,
+		followersCount: 1,
 		notesCount: 1,
 		isSensitive: false,
 		allowRenoteToExternal: false,
+		isLocalOnly: false,
+		isUnlisted: false,
+		isFollowApprovalRequired: false,
 	};
 }
 
@@ -289,6 +293,7 @@ export function userDetailed(id = 'someuserid', username = 'miskist', host: enti
 		isFollowed: false,
 		isFollowing: false,
 		isLocked: false,
+		followRequestsOnlyFromFollowing: false,
 		isModerator: false,
 		isMuted: false,
 		isSilenced: false,

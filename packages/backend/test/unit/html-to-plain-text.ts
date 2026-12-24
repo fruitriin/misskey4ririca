@@ -66,10 +66,13 @@ describe('HTML descriptions as plain text', () => {
 		const service = new ClientServerService(
 			{ url: 'https://example.test', rootDir: process.cwd() } as Config,
 			meta,
+			mockDeep(), mockDeep(), mockDeep(),
+			mockDeep(), // noteReactionsRepository
+			mockDeep(), mockDeep(), mockDeep(), mockDeep(), mockDeep(), mockDeep(), mockDeep(),
+			mockDeep(), // flashEntityService
+			mockDeep(), // idService
 			mockDeep(), mockDeep(), mockDeep(), mockDeep(), mockDeep(),
 			mockDeep(), mockDeep(), mockDeep(), mockDeep(), mockDeep(),
-			mockDeep(), mockDeep(), mockDeep(), mockDeep(), mockDeep(),
-			mockDeep(), mockDeep(), mockDeep(), mockDeep(), mockDeep(), mockDeep(),
 			htmlTemplateService,
 			clientLoggerService,
 		);

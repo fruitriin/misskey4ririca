@@ -29,6 +29,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 
 	<XCommon v-model:drawerMenuShowing="drawerMenuShowing" v-model:widgetsShowing="widgetsShowing"/>
+	<XCallsDock/>
 </div>
 </template>
 
@@ -37,6 +38,7 @@ import { defineAsyncComponent, provide, onMounted, computed, ref } from 'vue';
 import { instanceName } from '@@/js/config.js';
 import { isLink } from '@@/js/is-link.js';
 import XCommon from './_common_/common.vue';
+import XCallsDock from './_common_/CallsDock.vue';
 import type { PageMetadata } from '@/page.js';
 import XMobileFooterMenu from '@/ui/_common_/mobile-footer-menu.vue';
 import XPreferenceRestore from '@/ui/_common_/PreferenceRestore.vue';
@@ -133,7 +135,7 @@ $widgets-hide-threshold: 1090px;
 	contain: strict;
 	display: flex;
 	flex-direction: column;
-	background: var(--MI_THEME-navBg);
+	background: var(--MI-realtimeSkyBackground, var(--MI_THEME-navBg));
 }
 
 .nonTitlebarArea {
@@ -154,7 +156,7 @@ $widgets-hide-threshold: 1090px;
 	min-width: 0;
 
 	&.withSidebarAndTitlebar {
-		background: var(--MI_THEME-navBg);
+		background: var(--MI-realtimeSkySidebarBg, var(--MI_THEME-navBg));
 		border-radius: 12px 0 0 0;
 		overflow: clip;
 	}
@@ -178,7 +180,7 @@ $widgets-hide-threshold: 1090px;
 	overflow: auto;
 	padding: var(--MI-margin) var(--MI-margin) calc(var(--MI-margin) + env(safe-area-inset-bottom, 0px));
 	border-left: solid 0.5px var(--MI_THEME-divider);
-	background: var(--MI_THEME-bg);
+	background: var(--MI-realtimeSkySidebarBg, var(--MI_THEME-navBg));
 
 	@media (max-width: $widgets-hide-threshold) {
 		display: none;

@@ -20,6 +20,7 @@ import { isThrottlingError, isTransientError } from '@smithy/core/retry';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
 import type { S3UploadSource } from '@/core/S3Service.js';
 import type { HttpRequestService } from '@/core/HttpRequestService.js';
+import type { Config } from '@/config.js';
 import type { MiMeta } from '@/models/Meta.js';
 import type { CompletedPart, PutObjectCommandInput, S3ClientResolvedConfig, ServiceInputTypes, ServiceOutputTypes } from '@aws-sdk/client-s3';
 import type { Command } from '@smithy/core/client';
@@ -29,7 +30,7 @@ import type * as https from 'node:https';
 
 export { DeleteObjectCommand } from '@aws-sdk/client-s3';
 
-export function createClient(meta: MiMeta, httpRequestService: HttpRequestService): S3Client {
+export function createClient(meta: MiMeta | NonNullable<Config['objectStorage']>, httpRequestService: HttpRequestService): S3Client {
 	const u = meta.objectStorageEndpoint
 		? `${meta.objectStorageUseSSL ? 'https' : 'http'}://${meta.objectStorageEndpoint}`
 		: `${meta.objectStorageUseSSL ? 'https' : 'http'}://example.net`; // dummy url to select http(s) agent
@@ -44,7 +45,7 @@ export function createClient(meta: MiMeta, httpRequestService: HttpRequestServic
 
 	return new S3Client({
 		endpoint: meta.objectStorageEndpoint ? u : undefined,
-		credentials: (meta.objectStorageAccessKey !== null && meta.objectStorageSecretKey !== null) ? {
+		credentials: (meta.objectStorageAccessKey != null && meta.objectStorageSecretKey != null) ? {
 			accessKeyId: meta.objectStorageAccessKey,
 			secretAccessKey: meta.objectStorageSecretKey,
 		} : undefined,

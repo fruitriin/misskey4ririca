@@ -17,6 +17,7 @@ export interface IObject {
 	_misskey_requireSigninToViewContents?: boolean;
 	_misskey_makeNotesFollowersOnlyBefore?: number | null;
 	_misskey_makeNotesHiddenBefore?: number | null;
+	_misskey_followRequestsOnlyFromFollowing?: boolean;
 	published?: string;
 	cc?: ApObject;
 	to?: ApObject;
@@ -133,6 +134,7 @@ export interface IPost extends IObject {
 	_misskey_quote?: string;
 	_misskey_content?: string;
 	quoteUrl?: string;
+	updated?: string;
 }
 
 export interface IQuestion extends IObject {

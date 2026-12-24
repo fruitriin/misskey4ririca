@@ -28,6 +28,7 @@ import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { emojiRegex } from '@/misc/emoji-regex.js';
 import { NotificationService } from '@/core/NotificationService.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
+import { CallsMediaRevocationService } from '@/core/calls/CallsMediaRevocationService.js';
 
 export class ChatMessageAccessError extends Error {}
 
@@ -93,6 +94,7 @@ export class ChatService {
 		private userFollowingService: UserFollowingService,
 		private customEmojiService: CustomEmojiService,
 		private moderationLogService: ModerationLogService,
+		private callsMediaRevocationService: CallsMediaRevocationService,
 	) {
 	}
 
@@ -625,6 +627,7 @@ export class ChatService {
 		}
 		await redisPipeline.exec();
 
+		await this.callsMediaRevocationService.revokeChatRoom(room.id);
 		await this.chatRoomsRepository.delete(room.id);
 
 		if (deleter) {
@@ -768,6 +771,7 @@ export class ChatService {
 	public async leaveRoom(userId: MiUser['id'], roomId: MiChatRoom['id']) {
 		const membership = await this.chatRoomMembershipsRepository.findOneByOrFail({ roomId, userId });
 		await this.chatRoomMembershipsRepository.delete(membership.id);
+		await this.callsMediaRevocationService.revokeChatRoomUser(roomId, userId);
 
 		// 未読フラグを消す (「既読にする」というわけでもないのでreadメソッドは使わないでおく)
 		const redisPipeline = this.redisClient.pipeline();

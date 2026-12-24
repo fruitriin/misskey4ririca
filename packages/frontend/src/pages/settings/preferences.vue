@@ -175,6 +175,46 @@ SPDX-License-Identifier: AGPL-3.0-only
 								</MkPreferenceContainer>
 							</SearchMarker>
 
+							<SearchMarker :keywords="['color', 'visibility']">
+								<MkPreferenceContainer k="showVisibilityColor">
+									<MkSwitch v-model="showVisibilityColor">
+										<template #label><SearchLabel>{{ i18n.ts.showVisibilityColor }}</SearchLabel></template>
+									</MkSwitch>
+								</MkPreferenceContainer>
+							</SearchMarker>
+
+							<SearchMarker v-if="showVisibilityColor" :keywords="['color', 'visibility', 'home']">
+								<MkPreferenceContainer k="homeColor">
+									<MkColorInput v-model="homeColor">
+										<template #label><SearchLabel>{{ i18n.ts._visibility.home }}</SearchLabel></template>
+									</MkColorInput>
+								</MkPreferenceContainer>
+							</SearchMarker>
+
+							<SearchMarker v-if="showVisibilityColor" :keywords="['color', 'visibility', 'followers']">
+								<MkPreferenceContainer k="followerColor">
+									<MkColorInput v-model="followerColor">
+										<template #label><SearchLabel>{{ i18n.ts._visibility.followers }}</SearchLabel></template>
+									</MkColorInput>
+								</MkPreferenceContainer>
+							</SearchMarker>
+
+							<SearchMarker v-if="showVisibilityColor" :keywords="['color', 'visibility', 'specified']">
+								<MkPreferenceContainer k="specifiedColor">
+									<MkColorInput v-model="specifiedColor">
+										<template #label><SearchLabel>{{ i18n.ts._visibility.specified }}</SearchLabel></template>
+									</MkColorInput>
+								</MkPreferenceContainer>
+							</SearchMarker>
+
+							<SearchMarker v-if="showVisibilityColor" :keywords="['color', 'visibility', 'local']">
+								<MkPreferenceContainer k="localOnlyColor">
+									<MkColorInput v-model="localOnlyColor">
+										<template #label><SearchLabel>{{ i18n.ts.localOnly }}</SearchLabel></template>
+									</MkColorInput>
+								</MkPreferenceContainer>
+							</SearchMarker>
+
 							<SearchMarker :keywords="['pinned', 'list']">
 								<MkFolder>
 									<template #label><SearchLabel>{{ i18n.ts.pinnedList }}</SearchLabel></template>
@@ -309,6 +349,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 									</MkPreferenceContainer>
 								</SearchMarker>
 							</template>
+
+							<SearchMarker :keywords="['sensitive', 'nsfw', 'media', 'image', 'photo', 'picture', 'attachment', 'tap', 'hold', 'press']">
+								<MkPreferenceContainer k="revealSensitiveMediaByTapHold">
+									<MkSwitch v-model="revealSensitiveMediaByTapHold">
+										<template #label><SearchLabel>{{ i18n.ts.revealSensitiveMediaByTapHold }}</SearchLabel></template>
+									</MkSwitch>
+								</MkPreferenceContainer>
+							</SearchMarker>
 
 							<SearchMarker :keywords="['attachment', 'image', 'photo', 'picture', 'media', 'thumbnail', 'nsfw', 'sensitive', 'display', 'show', 'hide', 'visibility']">
 								<MkPreferenceContainer k="nsfw">
@@ -709,6 +757,35 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkFolder>
 			</SearchMarker>
 
+			<SearchMarker v-slot="slotProps" :keywords="['external', 'media', 'player', 'embed', 'youtube', 'niconico', 'twitter', 'x']">
+				<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+					<template #label><SearchLabel>{{ i18n.ts._settings.externalMedia }}</SearchLabel></template>
+					<template #icon><SearchIcon><i class="ti ti-player-play"></i></SearchIcon></template>
+
+					<div class="_gaps_m">
+						<div class="_gaps_s">
+							<SearchMarker :keywords="['player', 'youtube', 'nicovideo', 'always', 'auto', 'expand']">
+								<MkPreferenceContainer k="alwaysShowPlayer">
+									<MkSwitch v-model="alwaysShowPlayer">
+										<template #label><SearchLabel>{{ i18n.ts._settings.alwaysShowPlayer }}</SearchLabel></template>
+										<template #caption><SearchText>{{ i18n.ts._settings.alwaysShowPlayerDescription }}</SearchText></template>
+									</MkSwitch>
+								</MkPreferenceContainer>
+							</SearchMarker>
+
+							<SearchMarker :keywords="['tweet', 'twitter', 'x', 'always', 'auto', 'expand']">
+								<MkPreferenceContainer k="alwaysExpandTweet">
+									<MkSwitch v-model="alwaysExpandTweet">
+										<template #label><SearchLabel>{{ i18n.ts._settings.alwaysExpandTweet }}</SearchLabel></template>
+										<template #caption><SearchText>{{ i18n.ts._settings.alwaysExpandTweetDescription }}</SearchText></template>
+									</MkSwitch>
+								</MkPreferenceContainer>
+							</SearchMarker>
+						</div>
+					</div>
+				</MkFolder>
+			</SearchMarker>
+
 			<SearchMarker v-slot="slotProps" :keywords="['datasaver']">
 				<MkFolder :defaultOpen="slotProps.isParentOfTarget">
 					<template #label><SearchLabel>{{ i18n.ts.dataSaver }}</SearchLabel></template>
@@ -901,6 +978,7 @@ import { miLocalStorage } from '@/local-storage.js';
 import { prefer } from '@/preferences.js';
 import MkPreferenceContainer from '@/components/MkPreferenceContainer.vue';
 import MkFeatureBanner from '@/components/MkFeatureBanner.vue';
+import MkColorInput from '@/components/MkColorInput.vue';
 import { globalEvents } from '@/events.js';
 import { claimAchievement } from '@/utility/achievements.js';
 import { instance } from '@/instance.js';
@@ -920,6 +998,11 @@ const showTitlebar = prefer.model('showTitlebar');
 const keepCw = prefer.model('keepCw');
 const serverDisconnectedBehavior = prefer.model('serverDisconnectedBehavior');
 const hemisphere = prefer.model('hemisphere');
+const showVisibilityColor = prefer.model('showVisibilityColor');
+const homeColor = prefer.model('homeColor');
+const followerColor = prefer.model('followerColor');
+const specifiedColor = prefer.model('specifiedColor');
+const localOnlyColor = prefer.model('localOnlyColor');
 const showNoteActionsOnlyHover = prefer.model('showNoteActionsOnlyHover');
 const showClipButtonInNoteFooter = prefer.model('showClipButtonInNoteFooter');
 const collapseRenotes = prefer.model('collapseRenotes');
@@ -938,6 +1021,7 @@ const showAvailableReactionsFirstInNote = prefer.model('showAvailableReactionsFi
 const useGroupedNotifications = prefer.model('useGroupedNotifications');
 const alwaysConfirmFollow = prefer.model('alwaysConfirmFollow');
 const confirmWhenRevealingSensitiveMedia = prefer.model('confirmWhenRevealingSensitiveMedia');
+const revealSensitiveMediaByTapHold = prefer.model('revealSensitiveMediaByTapHold');
 const confirmOnReact = prefer.model('confirmOnReact');
 const defaultNoteVisibility = prefer.model('defaultNoteVisibility');
 const defaultNoteLocalOnly = prefer.model('defaultNoteLocalOnly');
@@ -970,6 +1054,8 @@ const disableShowingAnimatedImages = prefer.model('disableShowingAnimatedImages'
 const keepScreenOn = prefer.model('keepScreenOn');
 const enableHorizontalSwipe = prefer.model('enableHorizontalSwipe');
 const showPageTabBarBottom = prefer.model('showPageTabBarBottom');
+const alwaysShowPlayer = prefer.model('alwaysShowPlayer');
+const alwaysExpandTweet = prefer.model('alwaysExpandTweet');
 const enablePullToRefresh = prefer.model('enablePullToRefresh');
 const useNativeUiForVideoAudioPlayer = prefer.model('useNativeUiForVideoAudioPlayer');
 const contextMenu = prefer.model('contextMenu');
@@ -1005,6 +1091,7 @@ watch([
 	realtimeMode,
 	pollingInterval,
 	enableInfiniteScroll,
+	showVisibilityColor,
 	showNoteActionsOnlyHover,
 	overridedDeviceKind,
 	alwaysConfirmFollow,

@@ -652,6 +652,7 @@ function guardMouseMove(ev: MouseEvent) {
 	text-overflow: ellipsis;
 	text-decoration: none !important;
 	color: var(--menuFg, var(--MI_THEME-fg));
+	transition: all 0.2s ease;
 
 	&::before {
 		content: "";
@@ -665,6 +666,8 @@ function guardMouseMove(ev: MouseEvent) {
 		width: calc(100% - 16px);
 		height: 100%;
 		border-radius: 6px;
+		opacity: 0;
+		transition: opacity 0.1s ease;
 	}
 
 	&:focus-visible {
@@ -685,6 +688,7 @@ function guardMouseMove(ev: MouseEvent) {
 			z-index: 10; // guardより上にする
 
 			&::before {
+				opacity: 1;
 				background-color: var(--menuHoverBg, var(--MI_THEME-accentedBg));
 			}
 		}
@@ -694,6 +698,7 @@ function guardMouseMove(ev: MouseEvent) {
 			color: var(--menuActiveFg, var(--MI_THEME-fgOnAccent));
 
 			&::before {
+				opacity: 1;
 				background-color: var(--menuActiveBg, var(--MI_THEME-accent));
 			}
 		}

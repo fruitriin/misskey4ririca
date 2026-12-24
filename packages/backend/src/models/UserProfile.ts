@@ -4,7 +4,7 @@
  */
 
 import { Entity, Column, Index, OneToOne, JoinColumn, PrimaryColumn } from 'typeorm';
-import { obsoleteNotificationTypes, followingVisibilities, followersVisibilities, notificationTypes } from '@/types.js';
+import { obsoleteNotificationTypes, followingVisibilities, followersVisibilities, notificationTypes, pointsVisibilities } from '@/types.js';
 import { id } from './util/id.js';
 import { MiUser } from './User.js';
 import { MiPage } from './Page.js';
@@ -75,6 +75,7 @@ export class MiUserProfile {
 	})
 	public url: string | null;
 
+	@Index('IDX_user_profile_email', { where: '"email" IS NOT NULL' })
 	@Column('varchar', {
 		length: 128, nullable: true,
 		comment: 'The email address of the User.',
@@ -275,6 +276,18 @@ export class MiUserProfile {
 		length: 32, array: true, default: '{}',
 	})
 	public loggedInDates: string[];
+
+	@Column('varchar', {
+		length: 32, nullable: true,
+	})
+	public lastLoginBonusDate: string | null;
+
+	@Column('enum', {
+		enum: pointsVisibilities,
+		default: 'public',
+		comment: 'Who can view points on profile.',
+	})
+	public pointsVisibility: typeof pointsVisibilities[number];
 
 	@Column('jsonb', {
 		default: [],

@@ -13,6 +13,7 @@ import type { PutObjectCommandInput } from '@aws-sdk/client-s3';
 import { DI } from '@/di-symbols.js';
 import type { DriveFilesRepository, UsersRepository, DriveFoldersRepository, UserProfilesRepository, MiMeta } from '@/models/_.js';
 import type { Config } from '@/config.js';
+import { resolveObjectStorage } from '@/misc/resolve-object-storage.js';
 import Logger from '@/logger.js';
 import type { MiRemoteUser, MiUser } from '@/models/User.js';
 import { MiDriveFile } from '@/models/DriveFile.js';
@@ -45,6 +46,8 @@ import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 
 type AddFileArgs = {
+	/** 分割アップロードのコミットを再試行するときも同じIDで登録する。 */
+	reservedId?: MiDriveFile['id'];
 	/** User who wish to add file */
 	user: { id: MiUser['id']; host: MiUser['host'] } | null;
 	/** File path */
@@ -93,6 +96,10 @@ export class DriveService {
 	private registerLogger: Logger;
 	private downloaderLogger: Logger;
 	private deleteLogger: Logger;
+
+	private getStorageConfig() {
+		return resolveObjectStorage(this.config, this.meta);
+	}
 
 	constructor(
 		@Inject(DI.config)
@@ -150,7 +157,8 @@ export class DriveService {
 	// thunbnail, webpublic を必要なら生成
 		const alts = await this.generateAlts(path, type, !file.uri);
 
-		if (this.meta.useObjectStorage) {
+		const storage = this.getStorageConfig();
+		if (this.meta.useObjectStorage || storage.useObjectStorage) {
 		//#region ObjectStorage params
 			let [ext] = (name.match(/\.([a-zA-Z0-9_-]+)$/) ?? ['']);
 
@@ -169,11 +177,11 @@ export class DriveService {
 				ext = '';
 			}
 
-			const baseUrl = this.meta.objectStorageBaseUrl
-				?? `${ this.meta.objectStorageUseSSL ? 'https' : 'http' }://${ this.meta.objectStorageEndpoint }${ this.meta.objectStoragePort ? `:${this.meta.objectStoragePort}` : '' }/${ this.meta.objectStorageBucket }`;
+			const baseUrl = storage.objectStorageBaseUrl
+				?? `${ storage.objectStorageUseSSL ? 'https' : 'http' }://${ storage.objectStorageEndpoint }${ storage.objectStoragePort ? `:${storage.objectStoragePort}` : '' }/${ this.getStorageConfig().objectStorageBucket }`;
 
 			// for original
-			const prefix = this.meta.objectStoragePrefix ? `${this.meta.objectStoragePrefix}/` : '';
+			const prefix = storage.objectStoragePrefix ? `${storage.objectStoragePrefix}/` : '';
 			const key = `${prefix}${randomUUID()}${ext}`;
 			const url = `${ baseUrl }/${ key }`;
 
@@ -390,7 +398,7 @@ export class DriveService {
 		if (!FILE_TYPE_BROWSERSAFE.includes(type)) type = 'application/octet-stream';
 
 		const params: Omit<PutObjectCommandInput, 'Body'> = {
-			Bucket: this.meta.objectStorageBucket ?? undefined,
+			Bucket: this.getStorageConfig().objectStorageBucket ?? undefined,
 			Key: key,
 			ContentType: type,
 			CacheControl: 'max-age=31536000, immutable',
@@ -402,7 +410,7 @@ export class DriveService {
 			// 許可されているファイル形式でしか拡張子をつけない
 			ext ? correctFilename(filename, ext) : filename,
 		);
-		if (this.meta.objectStorageSetPublicRead) params.ACL = 'public-read';
+		if (this.getStorageConfig().objectStorageSetPublicRead) params.ACL = 'public-read';
 
 		await this.s3Service.upload(this.meta, params, source);
 		this.registerLogger.debug(`Uploaded: ${params.Bucket}/${key}`);
@@ -444,6 +452,7 @@ export class DriveService {
 	 */
 	@bindThis
 	public async addFile({
+		reservedId,
 		user,
 		path,
 		name = null,
@@ -586,7 +595,7 @@ export class DriveService {
 		const profile = user ? await this.userProfilesRepository.findOneBy({ userId: user.id }) : null;
 
 		let file = new MiDriveFile();
-		file.id = this.idService.gen();
+		file.id = reservedId ?? this.idService.gen();
 		file.userId = user ? user.id : null;
 		file.userHost = user ? user.host : null;
 		file.folderId = folder !== null ? folder.id : null;

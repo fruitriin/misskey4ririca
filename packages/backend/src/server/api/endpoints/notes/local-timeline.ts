@@ -90,6 +90,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			if (ps.withReplies && ps.withFiles) throw new ApiError(meta.errors.bothWithRepliesAndWithFiles);
 
+			if (me == null && this.serverSettings.ugcVisibilityForVisitor === 'none') return [];
+
 			if (!this.serverSettings.enableFanoutTimeline) {
 				const timeline = await this.getFromDb({
 					untilId,
@@ -162,9 +164,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		if (me) {
 			this.queryService.generateMutedUserRenotesQueryForNotes(query, me);
 
-			const mutedChannelIds = await this.channelMutingService
-				.list({ requestUserId: me.id }, { idOnly: true })
-				.then(x => x.map(x => x.id));
+			const mutedChannelIds = Array.from(await this.channelMutingService.mutingChannelsCache.fetch(me.id));
 			if (mutedChannelIds.length > 0) {
 				query.andWhere(new Brackets(qb => {
 					qb.orWhere('note.renoteChannelId IS NULL')

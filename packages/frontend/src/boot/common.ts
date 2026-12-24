@@ -5,9 +5,9 @@
 
 import { watch, version as vueVersion } from 'vue';
 import { compareVersions } from 'compare-versions';
-import { version, lang, isSafeMode } from '@@/js/config.js';
-import defaultLightTheme from '@@/themes/l-light.json5';
-import defaultDarkTheme from '@@/themes/d-green-lime.json5';
+import { version, lang, apiUrl, isSafeMode } from '@@/js/config.js';
+import defaultLightTheme from '@@/themes/l-TypeLightEmerald.json5';
+import defaultDarkTheme from '@@/themes/d-TypeDarkEmerald.json5';
 import { storeBootloaderErrors } from '@@/js/store-boot-errors';
 import type { App } from 'vue';
 import widgets from '@/widgets/index.js';
@@ -30,10 +30,13 @@ import { fetchCustomEmojis } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { $i } from '@/i.js';
 import { launchPlugins } from '@/plugin.js';
-import { initTelemetry } from '@/telemetry.js';
+import { startRealtimeSkyBackground, stopRealtimeSkyBackground } from '@/utility/realtime-sky-background.js';
 
 export async function common(createVue: () => Promise<App<Element>>) {
 	console.info(`Misskey v${version}`);
+	if (typeof _COMMIT_ !== 'undefined' && _COMMIT_) {
+		console.info(`Commit ${_COMMIT_}`);
+	}
 
 	if (_DEV_) {
 		console.warn('Development mode!!!');
@@ -75,6 +78,10 @@ export async function common(createVue: () => Promise<App<Element>>) {
 				isClientUpdated = true;
 			}
 		} catch (err) { /* empty */ }
+
+		if (!isClientUpdated && lastVersion != null) {
+			isClientUpdated = true;
+		}
 	}
 	//#endregion
 
@@ -212,6 +219,30 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		}
 	}, { immediate: true });
 
+	function hexToRgb(hex: string) {
+		hex = hex.replace(/^#/, '');
+		const r = parseInt(hex.substring(0, 2), 16);
+		const g = parseInt(hex.substring(2, 4), 16);
+		const b = parseInt(hex.substring(4, 6), 16);
+		return `${r},${g},${b}`;
+	}
+
+	watch(prefer.r.homeColor, v => {
+		window.document.documentElement.style.setProperty('--homeColor', hexToRgb(v));
+	}, { immediate: true });
+
+	watch(prefer.r.followerColor, v => {
+		window.document.documentElement.style.setProperty('--followerColor', hexToRgb(v));
+	}, { immediate: true });
+
+	watch(prefer.r.specifiedColor, v => {
+		window.document.documentElement.style.setProperty('--specifiedColor', hexToRgb(v));
+	}, { immediate: true });
+
+	watch(prefer.r.localOnlyColor, v => {
+		window.document.documentElement.style.setProperty('--localOnlyColor', hexToRgb(v));
+	}, { immediate: true });
+
 	// Keep screen on
 	const onVisibilityChange = () => window.document.addEventListener('visibilitychange', () => {
 		if (window.document.visibilityState === 'visible') {
@@ -235,6 +266,14 @@ export async function common(createVue: () => Promise<App<Element>>) {
 	if (prefer.s.makeEveryTextElementsSelectable) {
 		window.document.documentElement.classList.add('forceSelectableAll');
 	}
+
+	watch(prefer.r.dynamicSkyTheme, enabled => {
+		if (enabled) {
+			void startRealtimeSkyBackground();
+		} else {
+			stopRealtimeSkyBackground();
+		}
+	}, { immediate: true });
 
 	//#region Fetch user
 	if ($i && $i.token) {
@@ -291,7 +330,40 @@ export async function common(createVue: () => Promise<App<Element>>) {
 		return root;
 	})();
 
-	await initTelemetry(instance, app);
+	if (instance.sentryForFrontend) {
+		const Sentry = await import('@sentry/vue');
+		Sentry.init({
+			app,
+			integrations: [
+				...(instance.sentryForFrontend.vueIntegration !== undefined ? [
+					Sentry.vueIntegration(instance.sentryForFrontend.vueIntegration ?? undefined),
+				] : []),
+				...(instance.sentryForFrontend.browserTracingIntegration !== undefined ? [
+					Sentry.browserTracingIntegration(instance.sentryForFrontend.browserTracingIntegration ?? undefined),
+				] : []),
+				...(instance.sentryForFrontend.replayIntegration !== undefined ? [
+					Sentry.replayIntegration(instance.sentryForFrontend.replayIntegration ?? undefined),
+				] : []),
+			],
+
+			// Set tracesSampleRate to 1.0 to capture 100%
+			tracesSampleRate: 1.0,
+
+			// Set `tracePropagationTargets` to control for which URLs distributed tracing should be enabled
+			...(instance.sentryForFrontend.browserTracingIntegration !== undefined ? {
+				tracePropagationTargets: [apiUrl],
+			} : {}),
+
+			// Capture Replay for 10% of all sessions,
+			// plus for 100% of sessions with an error
+			...(instance.sentryForFrontend.replayIntegration !== undefined ? {
+				replaysSessionSampleRate: 0.1,
+				replaysOnErrorSampleRate: 1.0,
+			} : {}),
+
+			...instance.sentryForFrontend.options,
+		});
+	}
 
 	try {
 		await launchPlugins();

@@ -3,11 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { h } from 'vue';
 import { createMfmRenderer } from '@@/js/mfm-renderer.js';
 import type { MfmBaseProps } from '@@/js/mfm-renderer.js';
 import type { MkABehavior } from '@/components/global/MkA.vue';
 import MkUrl from '@/components/global/MkUrl.vue';
 import MkTime from '@/components/global/MkTime.vue';
+import MkUrlEventCard from '@/components/MkUrlEventCard.vue';
+import MkUrlCallsCard from '@/components/MkUrlCallsCard.vue';
+import MkUrlContentCard from '@/components/MkUrlContentCard.vue';
 import MkLink from '@/components/MkLink.vue';
 import MkMention from '@/components/MkMention.vue';
 import MkEmoji from '@/components/global/MkEmoji.vue';
@@ -18,6 +22,7 @@ import MkGoogle from '@/components/MkGoogle.vue';
 import MkSparkle from '@/components/MkSparkle.vue';
 import MkA from '@/components/global/MkA.vue';
 import { prefer } from '@/preferences.js';
+import { getLocalContent, getLocalUrlCard, isEnabledUrlPreview } from '@/utility/url-preview.js';
 
 type MfmProps = MfmBaseProps & {
 	enableEmojiMenu?: boolean;
@@ -44,6 +49,16 @@ export default createMfmRenderer<MfmProps>({
 		advancedMfm: prefer.s.advancedMfm,
 		animatedMfm: prefer.s.animatedMfm,
 	}),
+	renderUrlCard: (url) => {
+		const card = getLocalUrlCard(url);
+		if (card == null) {
+			const content = isEnabledUrlPreview.value ? getLocalContent(url) : null;
+			return content != null ? h(MkUrlContentCard, { content }) : null;
+		}
+		return card.kind === 'event'
+			? h(MkUrlEventCard, { key: card.id, eventId: card.id })
+			: h(MkUrlCallsCard, { key: card.id, roomId: card.id });
+	},
 	supports: {
 		navigationBehavior: true,
 		emojiMenu: true,

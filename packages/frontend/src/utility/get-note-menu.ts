@@ -209,6 +209,10 @@ export function getNoteMenu(props: {
 		});
 	}
 
+	function edit(): void {
+		os.post({ initialNote: appearNote, renote: appearNote.renote, reply: appearNote.reply, channel: appearNote.channel == null ? appearNote.channel : { ...appearNote.channel, isLocalOnly: false }, updateMode: true });
+	}
+
 	function delEdit(): void {
 		os.confirm({
 			type: 'warning',
@@ -223,7 +227,7 @@ export function getNoteMenu(props: {
 				globalEvents.emit('noteDeleted', appearNote.id);
 			});
 
-			os.post({ initialNote: appearNote, renote: appearNote.renote, reply: appearNote.reply, channel: appearNote.channel });
+			os.post({ initialNote: appearNote, renote: appearNote.renote, reply: appearNote.reply, channel: appearNote.channel == null ? appearNote.channel : { ...appearNote.channel, isLocalOnly: false } });
 
 			if (Date.now() - new Date(appearNote.createdAt).getTime() < 1000 * 60 && appearNote.userId === $i.id) {
 				claimAchievement('noteDeletedWithin1min');
@@ -461,6 +465,53 @@ export function getNoteMenu(props: {
 			}
 		}
 
+		// 自分のリアクションを削除するメニュー
+		const myReactions = (appearNote as any).myReactions ?? (appearNote.myReaction ? [appearNote.myReaction] : []);
+		if (myReactions.length > 0) {
+			if (myReactions.length === 1) {
+				// リアクションが1つの場合は直接削除
+				menuItems.push({
+					icon: 'ti ti-mood-off',
+					text: i18n.ts.cancelReaction,
+					danger: true,
+					action: () => {
+						os.confirm({
+							type: 'warning',
+							text: i18n.ts.cancelReactionConfirm,
+						}).then(({ canceled }) => {
+							if (canceled) return;
+							misskeyApi('notes/reactions/delete', {
+								noteId: appearNote.id,
+								reaction: myReactions[0],
+							});
+						});
+					},
+				});
+			} else {
+				// リアクションが複数ある場合は子メニューで選択
+				menuItems.push({
+					type: 'parent',
+					icon: 'ti ti-mood-off',
+					text: i18n.ts.cancelReaction,
+					children: myReactions.map((reaction: string) => ({
+						text: reaction,
+						action: () => {
+							os.confirm({
+								type: 'warning',
+								text: i18n.ts.cancelReactionConfirm,
+							}).then(({ canceled }) => {
+								if (canceled) return;
+								misskeyApi('notes/reactions/delete', {
+									noteId: appearNote.id,
+									reaction,
+								});
+							});
+						},
+					})),
+				});
+			}
+		}
+
 		menuItems.push({
 			type: 'parent',
 			icon: 'ti ti-user',
@@ -518,6 +569,10 @@ export function getNoteMenu(props: {
 			if (appearNote.userId === $i.id) {
 				menuItems.push({
 					icon: 'ti ti-edit',
+					text: i18n.ts.edit,
+					action: edit,
+				}, {
+					icon: 'ti ti-eraser',
 					text: i18n.ts.deleteAndEdit,
 					action: delEdit,
 				});
@@ -667,7 +722,7 @@ export function getRenoteMenu(props: {
 				if (!props.mock) {
 					os.post({
 						renote: appearNote,
-						channel: appearNote.channel,
+						channel: appearNote.channel == null ? appearNote.channel : { ...appearNote.channel, isLocalOnly: false },
 					});
 				}
 			},

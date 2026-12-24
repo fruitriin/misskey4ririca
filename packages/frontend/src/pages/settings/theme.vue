@@ -36,6 +36,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<template #label><SearchLabel>{{ i18n.ts.syncDeviceDarkMode }}</SearchLabel></template>
 					</MkSwitch>
 				</SearchMarker>
+				<SearchMarker :keywords="['sky', 'dynamic', 'background', 'theme']">
+					<MkSwitch v-model="dynamicSkyTheme">
+						<template #label><SearchLabel>Dynamic sky background</SearchLabel></template>
+					</MkSwitch>
+				</SearchMarker>
 			</div>
 		</div>
 
@@ -207,8 +212,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, ref, watch } from 'vue';
 import JSON5 from 'json5';
-import defaultLightTheme from '@@/themes/l-light.json5';
-import defaultDarkTheme from '@@/themes/d-green-lime.json5';
+import defaultLightTheme from '@@/themes/l-TypeLightEmerald.json5';
+import defaultDarkTheme from '@@/themes/d-TypeDarkEmerald.json5';
 import { isSafeMode } from '@@/js/config.js';
 import type { Theme } from '@@/js/theme.js';
 import * as os from '@/os.js';
@@ -272,6 +277,7 @@ const lightThemeId = computed({
 });
 
 const syncDeviceDarkMode = prefer.model('syncDeviceDarkMode');
+const dynamicSkyTheme = prefer.model('dynamicSkyTheme');
 const themesCount = installedThemes.value.length;
 
 watch(syncDeviceDarkMode, () => {
@@ -642,6 +648,9 @@ definePage(() => ({
 	}
 
 	> .sync {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
 		padding: 14px 16px;
 		border-top: solid 0.5px var(--MI_THEME-divider);
 	}

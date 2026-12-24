@@ -4,6 +4,7 @@ packages:
   - packages/frontend
   - packages/frontend-builder
   - packages/frontend-embed
+  - packages/frontend-worker
   - packages/i18n
   - packages/icons-subsetter
   - packages/sw
@@ -11,6 +12,7 @@ packages:
   - packages/misskey-js/generator
   - packages/misskey-reversi
   - packages/misskey-bubble-game
+  - packages/calls-reference-client
   - packages-private/*
 allowBuilds:
   '@nestjs/core': true

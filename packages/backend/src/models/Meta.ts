@@ -38,6 +38,11 @@ export class MiMeta {
 	public shortName: string | null;
 
 	@Column('varchar', {
+		length: 64, nullable: true,
+	})
+	public pointName: string | null;
+
+	@Column('varchar', {
 		length: 1024, nullable: true,
 	})
 	public description: string | null;
@@ -132,6 +137,11 @@ export class MiMeta {
 	})
 	public backgroundImageUrl: string | null;
 
+	@Column('jsonb', {
+		default: [],
+	})
+	public backgroundImageUrls: { url: string }[];
+
 	@Column('varchar', {
 		length: 1024,
 		nullable: true,
@@ -188,6 +198,28 @@ export class MiMeta {
 		default: false,
 	})
 	public emailRequiredForSignup: boolean;
+
+	@Column('boolean', {
+		default: false,
+		comment: 'Whether to enable login bonus feature.',
+	})
+	public enableLoginBonus: boolean;
+
+	@Column('varchar', {
+		length: 5,
+		default: '00:00',
+	})
+	public loginBonusResetTime: string;
+
+	@Column('integer', {
+		default: 1,
+	})
+	public loginBonusMinPoints: number;
+
+	@Column('integer', {
+		default: 5,
+	})
+	public loginBonusMaxPoints: number;
 
 	@Column('boolean', {
 		default: false,
@@ -387,14 +419,14 @@ export class MiMeta {
 
 	@Column('varchar', {
 		length: 1024,
-		default: 'https://github.com/misskey-dev/misskey',
+		default: 'https://github.com/Type4ny-Project/Misskey',
 		nullable: true,
 	})
 	public repositoryUrl: string | null;
 
 	@Column('varchar', {
 		length: 1024,
-		default: 'https://github.com/misskey-dev/misskey/issues/new',
+		default: 'https://github.com/Type4ny-Project/Misskey/issues/new',
 		nullable: true,
 	})
 	public feedbackUrl: string | null;
@@ -628,6 +660,33 @@ export class MiMeta {
 		default: false,
 	})
 	public enableReactionsBuffering: boolean;
+
+	@Column('boolean', {
+		default: false,
+	})
+	public emojiSuggestionEnabled: boolean;
+
+	@Column('varchar', {
+		length: 1024,
+		nullable: true,
+	})
+	public emojiSuggestionEndpoint: string | null;
+
+	@Column('varchar', {
+		length: 1024,
+		nullable: true,
+	})
+	public emojiSuggestionApiKey: string | null;
+
+	@Column('integer', {
+		default: 300,
+	})
+	public emojiSuggestionTimeoutMs: number;
+
+	@Column('integer', {
+		default: 8,
+	})
+	public emojiSuggestionMaxSuggestions: number;
 
 	@Column('integer', {
 		default: 0,

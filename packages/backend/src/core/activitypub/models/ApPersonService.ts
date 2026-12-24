@@ -396,6 +396,7 @@ export class ApPersonService implements OnModuleInit {
 					requireSigninToViewContents: person._misskey_requireSigninToViewContents === true,
 					makeNotesFollowersOnlyBefore: person._misskey_makeNotesFollowersOnlyBefore ?? null,
 					makeNotesHiddenBefore: person._misskey_makeNotesHiddenBefore ?? null,
+					followRequestsOnlyFromFollowing: person._misskey_followRequestsOnlyFromFollowing === true,
 					emojis,
 				})) as MiRemoteUser;
 
@@ -476,7 +477,8 @@ export class ApPersonService implements OnModuleInit {
 		}
 		//#endregion
 
-		await this.updateFeatured(user.id, resolver).catch(err => this.logger.error(err));
+		// Backfillで参照先の投稿者を登録する時に、固定ノートを通常取得しない。
+		if (!resolver.skipFeatured) await this.updateFeatured(user.id, resolver).catch(err => this.logger.error(err));
 
 		return user;
 	}
@@ -574,11 +576,12 @@ export class ApPersonService implements OnModuleInit {
 			makeNotesFollowersOnlyBefore: person._misskey_makeNotesFollowersOnlyBefore ?? null,
 			makeNotesHiddenBefore: person._misskey_makeNotesHiddenBefore ?? null,
 			isLocked: person.manuallyApprovesFollowers,
+			followRequestsOnlyFromFollowing: person._misskey_followRequestsOnlyFromFollowing === true,
 			movedToUri: person.movedTo ?? null,
 			alsoKnownAs: person.alsoKnownAs ? toArray(person.alsoKnownAs) : null,
 			isExplorable: person.discoverable,
 			...(await this.resolveAvatarAndBanner(exist, person.icon, person.image).catch(() => ({}))),
-		} as Partial<MiRemoteUser> & Pick<MiRemoteUser, 'isBot' | 'isCat' | 'isLocked' | 'movedToUri' | 'alsoKnownAs' | 'isExplorable'>;
+		} as Partial<MiRemoteUser> & Pick<MiRemoteUser, 'isBot' | 'isCat' | 'isLocked' | 'followRequestsOnlyFromFollowing' | 'movedToUri' | 'alsoKnownAs' | 'isExplorable'>;
 
 		const moving = ((): boolean => {
 			// 移行先がない→ある

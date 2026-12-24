@@ -249,6 +249,10 @@ export const packedUserDetailedNotMeOnlySchema = {
 			type: 'boolean',
 			nullable: false, optional: false,
 		},
+		followRequestsOnlyFromFollowing: {
+			type: 'boolean',
+			nullable: false, optional: false,
+		},
 		isSilenced: {
 			type: 'boolean',
 			nullable: false, optional: false,
@@ -358,6 +362,15 @@ export const packedUserDetailedNotMeOnlySchema = {
 			nullable: false, optional: false,
 			enum: ['public', 'followers', 'private'],
 		},
+		points: {
+			type: 'number',
+			nullable: true, optional: true,
+		},
+		pointsVisibility: {
+			type: 'string',
+			nullable: false, optional: true,
+			enum: ['public', 'followers', 'private'],
+		},
 		chatScope: {
 			type: 'string',
 			nullable: false, optional: false,
@@ -414,6 +427,10 @@ export const packedUserDetailedNotMeOnlySchema = {
 			nullable: false, optional: true,
 		},
 		hasPendingFollowRequestToYou: {
+			type: 'boolean',
+			nullable: false, optional: true,
+		},
+		canSendFollowRequest: {
 			type: 'boolean',
 			nullable: false, optional: true,
 		},
@@ -628,6 +645,7 @@ export const packedMeDetailedOnlySchema = {
 				test: { optional: true, ...notificationRecieveConfig },
 				login: { optional: true, ...notificationRecieveConfig },
 				createToken: { optional: true, ...notificationRecieveConfig },
+				pointReceived: { optional: true, ...notificationRecieveConfig },
 				exportCompleted: { optional: true, ...notificationRecieveConfig },
 			},
 		},
