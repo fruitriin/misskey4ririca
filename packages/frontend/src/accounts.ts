@@ -212,6 +212,18 @@ function signinDialog(initialUsername?: string, message?: string): Promise<(Miss
 }
 
 async function reauthenticateAccount(id: string): Promise<SavedCredential | null> {
+	// MissRirica standalone: ここで得たトークンはシェルの台帳に入らないため、ログインし直しは Riricaメニューのログインの画面で行う
+	if (isStandaloneServing) {
+		// 使用中のトークンがまだ使えるなら何もしない（myTokenRegenerated はネイティブのトークンを作り直したときに、MiAuth のトークンの接続にも届く）
+		if ($i != null && $i.id === id) {
+			const me = $i;
+			const stillUsable = await fetchAccount(me.token, id).then(() => true, reason => reason !== isTokenRevoked);
+			if (stillUsable) return null;
+		}
+		await alert({ type: 'error', title: i18n.ts.tokenRevoked, text: i18n.ts.tokenRevokedDescription });
+		if (openRiricaLauncher({ view: 'signin' })) return null;
+	}
+
 	const cached = store.s.accountInfos[host + '/' + id] ?? ($i?.id === id ? $i : undefined);
 	const parents = cached?.accountParents;
 	const root = parents?.length ? parents[parents.length - 1] : parents ? { id, username: cached!.username } : undefined;
@@ -486,7 +498,13 @@ export async function getAccountMenu(opts: {
 	// トークンは選んだときにシェルから受け取る
 	if (!opts.withExtraOperation && isStandaloneServing) {
 		if (opts.includeCurrentAccount) {
-			menuItems.push(createItem(host, $i.id, $i.username, $i, $i.token));
+			// 使用中のアカウントは switchAccount を通さない（i/get-sub-account-tokens はサードパーティのトークンでは失敗し、callback が呼ばれない）
+			menuItems.push({
+				type: 'user',
+				user: me,
+				active: opts.active != null ? opts.active === me.id : false,
+				action: () => { callback?.(me); },
+			});
 		}
 		for (const shellAccount of listRiricaAccountsOnThisServer() ?? []) {
 			const userId = shellAccount.userId;

@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div class="_gaps">
 		<div class="_buttons">
 			<MkButton primary @click="addAccount"><i class="ti ti-plus"></i> {{ i18n.ts.addAccount }}</MkButton>
-			<MkButton primary @click="syncSubAccounts"><i class="ti ti-reload"></i> {{ i18n.ts.syncSubAccounts }}</MkButton>
+			<MkButton v-if="!isStandaloneServing" primary @click="syncSubAccounts"><i class="ti ti-reload"></i> {{ i18n.ts.syncSubAccounts }}</MkButton>
 			<!--<MkButton @click="refreshAllAccounts"><i class="ti ti-refresh"></i></MkButton>-->
 		</div>
 
@@ -42,9 +42,10 @@ const accounts = ref(await getAccounts());
 const subAccounts = ref<string[]>([]);
 
 onMounted(async () => {
+	// MissRirica standalone: サードパーティのトークン（MiAuth・手動）では i/get-sub-account-tokens が失敗するので、失敗しても一覧は組む
 	await addSubAccounts().then((res) => {
 			subAccounts.value = res.map(r => r.id);
-		});
+		}).catch((err) => { if (!isStandaloneServing) throw err; });
 	accounts.value = await getAccounts();
 });
 
@@ -158,9 +159,13 @@ async function deleteSubAccount(host: string, user: Pick<Misskey.entities.User, 
 
 	await os.alert({
 		title: i18n.ts._accountDelete.started,
+		// MissRirica standalone: removeAccount は frontend の保存だけを消し、シェルの台帳には残るため、Riricaメニューで消してもらう。
+		// standalone 専用のため日本語直書き
+		text: isStandaloneServing ? `Riricaメニューでも @${user.username} を削除してください` : undefined,
 	});
 	
 	await removeAccount(host, user.id);
+	if (openRiricaLauncher()) return;
 	unisonReload();
 }
 
