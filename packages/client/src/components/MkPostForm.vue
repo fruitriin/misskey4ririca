@@ -518,7 +518,7 @@ import { instance } from "@/instance";
 import { notePage } from "@/filters/note";
 import {
 	$i,
-	getAccounts,
+	getSelectableAccounts,
 	openAccountMenu as openAccountMenu_,
 } from "@/account";
 import { uploadFile, uploadFromUrl, uploads } from "@/scripts/upload";
@@ -2969,7 +2969,7 @@ async function resolvePostAccountToken(
 ): Promise<string | undefined> {
 	if (!account) return undefined;
 
-	const storedAccounts = await getAccounts();
+	const storedAccounts = await getSelectableAccounts();
 	return storedAccounts.find((x) => x.id === account.id)?.token;
 }
 
