@@ -16,7 +16,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { $i } from '@/i.js';
 import { signout } from '@/signout.js';
-import { isStandaloneServing, listRiricaAccounts, switchRiricaAccount, openRiricaLauncher } from '@/utility/ririca-bridge.js';
+import { isStandaloneServing, listRiricaAccounts, listRiricaAccountsOnThisServer, getRiricaAccountToken, switchRiricaAccount, openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 type AccountWithToken = Misskey.entities.MeDetailed & { token: string };
 
@@ -27,6 +27,27 @@ export async function getAccounts(): Promise<{
 	user?: Misskey.entities.MeDetailed | null;
 	token: string | null;
 }[]> {
+	// MissRirica standalone: アカウントの台帳はシェル側が持つ（ririca/token-signin）。
+	// prefer.s.accounts には設定のバックアップの復元などで台帳に無いアカウントが残り、
+	// トークンも store に無いため、接続中のサーバーの台帳のアカウントをシェルから受け取ったトークンで返す
+	if (isStandaloneServing) {
+		const shellAccounts = listRiricaAccountsOnThisServer() ?? [];
+		const results = await Promise.all(shellAccounts.map(async shellAccount => {
+			const userId = shellAccount.userId;
+			if (userId == null) return null;
+			const token = await getRiricaAccountToken(shellAccount.id);
+			if (token == null) return null;
+			return {
+				host,
+				id: userId,
+				username: shellAccount.username,
+				user: store.s.accountInfos[host + '/' + userId],
+				token,
+			};
+		}));
+		return results.filter(x => x != null);
+	}
+
 	const tokens = store.s.accountTokens;
 	const accountInfos = store.s.accountInfos;
 	const accounts = prefer.s.accounts;
@@ -385,6 +406,52 @@ export async function getAccountMenu(opts: {
 				openRiricaLauncher();
 			},
 		});
+		return menuItems;
+	}
+
+	// MissRirica standalone: 投稿フォームなどのアカウントの選択も、接続中のサーバーの台帳のアカウントから組む。
+	// トークンは選んだときにシェルから受け取る
+	if (!opts.withExtraOperation && isStandaloneServing) {
+		if (opts.includeCurrentAccount) {
+			menuItems.push(createItem(host, $i.id, $i.username, $i, $i.token));
+		}
+		for (const shellAccount of listRiricaAccountsOnThisServer() ?? []) {
+			const userId = shellAccount.userId;
+			if (userId == null || userId === me.id) continue;
+			// MkAvatar が要求する最小限のユーザー形（台帳が持つのはアバター URL まで）
+			const avatarUser = {
+				id: userId,
+				username: shellAccount.username,
+				host: null,
+				name: shellAccount.name,
+				avatarUrl: shellAccount.avatarUrl,
+				avatarDecorations: [],
+				avatarBlurhash: null,
+			} as unknown as Misskey.entities.User;
+			menuItems.push({
+				type: 'button',
+				avatar: avatarUser,
+				text: shellAccount.name ? `${shellAccount.name} (@${shellAccount.username})` : `@${shellAccount.username}`,
+				active: opts.active != null ? opts.active === userId : false,
+				action: async () => {
+					if (callback == null) {
+						switchRiricaAccount(shellAccount.id);
+						return;
+					}
+					const token = await getRiricaAccountToken(shellAccount.id);
+					if (token == null) {
+						await alert({
+							type: 'error',
+							text: 'cannot find the token of the selected account.',
+						});
+						return;
+					}
+					fetchAccount(token, userId).then(account => {
+						callback(account);
+					});
+				},
+			});
+		}
 		return menuItems;
 	}
 
