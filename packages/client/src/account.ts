@@ -13,8 +13,10 @@ import { resetAppBadgeReceivedCount } from "@/scripts/app-badge-counter";
 import { setPushWanted } from "@/scripts/push-opt-out";
 import { unisonReload, reloadChannel } from "@/scripts/unison-reload";
 import {
+	getRiricaAccountToken,
 	isStandaloneServing,
 	listRiricaAccounts,
+	listRiricaAccountsOnThisServer,
 	openRiricaLauncher,
 	switchRiricaAccount,
 } from "@/scripts/ririca-bridge";
@@ -210,6 +212,29 @@ export async function getAccounts(): Promise<
 	return validAccounts;
 }
 
+/**
+ * アカウントの選択（投稿フォームなど）に出すアカウント。
+ * MissRirica のシェルから読み込まれたときは、この画面の IndexedDB のアカウント一覧
+ * （設定のバックアップの復元などで台帳に無いアカウントが残る）ではなく、
+ * 接続中のサーバーの台帳のアカウントを、シェルから受け取ったトークンで返す
+ */
+export async function getSelectableAccounts(): Promise<
+	{ id: Account["id"]; token: Account["token"] }[]
+> {
+	if (!isStandaloneServing) return getAccounts();
+	const shellAccounts = listRiricaAccountsOnThisServer() ?? [];
+	const results = await Promise.all(
+		shellAccounts.map(async (a) => {
+			if (a.userId == null) return null;
+			const token = await getRiricaAccountToken(a.id);
+			return token == null ? null : { id: a.userId, token };
+		}),
+	);
+	return results.filter(
+		(x): x is { id: Account["id"]; token: Account["token"] } => x != null,
+	);
+}
+
 export async function addAccount(id: Account["id"], token: Account["token"]) {
 	// 壊れた ID を保存すると、一覧の取得（users/show）が丸ごと失敗するため入口でも弾く
 	if (!isValidAccountId(id)) return;
@@ -383,6 +408,14 @@ export async function openAccountMenu(
 	}
 
 	async function switchAccount(account: misskey.entities.UserDetailed) {
+		// MissRirica のシェルから読み込まれたときは、シェルの台帳で切り替える
+		if (isStandaloneServing) {
+			const entry = (listRiricaAccountsOnThisServer() ?? []).find(
+				(a) => a.userId === account.id,
+			);
+			if (entry != null) switchRiricaAccount(entry.id);
+			return;
+		}
 		const storedAccounts = await getAccounts();
 		const token = storedAccounts.find((x) => x.id === account.id).token;
 		switchAccountWithToken(token);
@@ -392,7 +425,7 @@ export async function openAccountMenu(
 		login(token);
 	}
 
-	const storedAccounts = await getAccounts().then((accounts) =>
+	const storedAccounts = await getSelectableAccounts().then((accounts) =>
 		accounts.filter((x) => x.id !== $i.id),
 	);
 	const accountsPromise = api("users/show", {

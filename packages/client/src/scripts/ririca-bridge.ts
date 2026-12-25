@@ -19,6 +19,8 @@ type RiricaBridgeAccount = {
 	instanceThemeColor?: string | null;
 	/** 'native'（パスワードログイン）/ 'miauth' / 'manual' */
 	tokenKind?: string | null;
+	/** Misskey のユーザー id（台帳の id とは別。古いシェルでは undefined） */
+	userId?: string | null;
 	active: boolean;
 };
 
@@ -27,6 +29,7 @@ type RiricaBridge = {
 	listAccounts?: () => RiricaBridgeAccount[];
 	switchAccount?: (id: string) => boolean;
 	openNotificationSettings?: () => void;
+	getAccountToken?: (id: string) => Promise<string | null>;
 };
 
 function bridge(): RiricaBridge | undefined {
@@ -88,4 +91,33 @@ export function switchRiricaAccount(id: string): boolean {
 	const ririca = bridge();
 	if (!ririca?.switchAccount) return false;
 	return ririca.switchAccount(id) === true;
+}
+
+/** シェルの台帳のうち、接続中のサーバーのアカウント。standalone でない・口が無いときは null */
+export function listRiricaAccountsOnThisServer(): RiricaBridgeAccount[] | null {
+	const accounts = listRiricaAccounts();
+	if (accounts == null) return null;
+	return accounts.filter((a) => {
+		try {
+			return new URL(a.instanceUrl).origin === url;
+		} catch {
+			return false;
+		}
+	});
+}
+
+/**
+ * シェルの台帳のアカウントのトークンを受け取る（投稿フォームで別のアカウントとして投稿するときなど）。
+ * シェルは接続中のサーバーのアカウントのトークンだけを返す。standalone でない・シェルが古い・受け取れないときは null
+ */
+export async function getRiricaAccountToken(id: string): Promise<string | null> {
+	if (!isStandaloneServing) return null;
+	const ririca = bridge();
+	if (!ririca?.getAccountToken) return null;
+	try {
+		const token = await ririca.getAccountToken(id);
+		return typeof token === "string" && token !== "" ? token : null;
+	} catch {
+		return null;
+	}
 }
