@@ -64,7 +64,7 @@
 import { onMounted } from "vue";
 import MkButton from "@/components/MkButton.vue";
 import { popups } from "@/os";
-import { $i, getAccounts, openAccountMenu, signout } from "@/account";
+import { $i, getSelectableAccounts, openAccountMenu, signout } from "@/account";
 import { i18n } from "@/i18n";
 import {
 	cancelAccountDeletionWithConfirm,
@@ -75,7 +75,7 @@ import {
 let hasOtherAccounts = $ref(false);
 
 onMounted(async () => {
-	const accounts = await getAccounts();
+	const accounts = await getSelectableAccounts();
 	hasOtherAccounts = accounts.some((account) => account.id !== $i?.id);
 });
 

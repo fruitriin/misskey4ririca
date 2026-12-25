@@ -93,7 +93,7 @@ export function switchRiricaAccount(id: string): boolean {
 	return ririca.switchAccount(id) === true;
 }
 
-/** シェルの台帳のうち、接続中のサーバーのアカウント。standalone でない・口が無いときは null */
+/** シェルの台帳のうち、接続中のサーバーのアカウント。standalone でない・listAccounts が無いときは null */
 export function listRiricaAccountsOnThisServer(): RiricaBridgeAccount[] | null {
 	const accounts = listRiricaAccounts();
 	if (accounts == null) return null;
