@@ -23,6 +23,7 @@ import * as os from '@/os.js';
 import { switchAccount, removeAccount, login, getAccountWithSigninDialog, getAccountWithSignupDialog, getAccounts } from '@/accounts.js';
 import { i18n } from '@/i18n.js';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
+import { isStandaloneServing, openRiricaLauncher, findRiricaAccountOnThisServer } from '@/utility/ririca-bridge.js';
 
 const accounts = await getAccounts();
 
@@ -43,10 +44,28 @@ function showMenu(host: string, id: string, ev: PointerEvent) {
 		action: () => removeAccount(host, id),
 	}];
 
+	// MissRirica standalone: アカウントの台帳はシェル側が持つ（ririca/token-signin）。
+	// 削除は Riricaメニューのアカウントのタブで行う。使用中のアカウントには切り替えを出さない
+	if (isStandaloneServing) {
+		menu = [...(findRiricaAccountOnThisServer(id)?.active === true ? [] : [{
+			text: i18n.ts.switch,
+			icon: 'ti ti-switch-horizontal',
+			action: () => switchAccount(host, id),
+		}]), {
+			// standalone 専用のため日本語直書き（アカウントメニューの「Riricaメニューへ戻る」と同じ扱い）
+			text: 'Riricaメニューで削除',
+			icon: 'ti ti-trash',
+			action: () => { openRiricaLauncher(); },
+		}];
+	}
+
 	os.popupMenu(menu, ev.currentTarget ?? ev.target);
 }
 
 function addAccount(ev: PointerEvent) {
+	// MissRirica standalone: アカウントの追加は Riricaメニューのログインの画面で行う（台帳に入れるため）
+	if (openRiricaLauncher({ view: 'signin' })) return;
+
 	os.popupMenu([{
 		text: i18n.ts.existingAccount,
 		action: () => { addExistingAccount(); },
