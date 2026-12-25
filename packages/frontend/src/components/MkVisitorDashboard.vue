@@ -25,15 +25,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<MkInfo v-else-if="instance.federation === 'none'" warn>{{ i18n.ts.federationDisabled }}</MkInfo>
 			</div>
 			<div class="_gaps_s" :class="$style.mainActions">
-				<template v-if="instance.disableRegistration && juicePublicSettings.approvalRequiredForSignup && juicePublicSettings.invitationRegistrationEnabled">
-					<MkButton :class="$style.mainAction" full rounded gradate data-testid="signup-invitation" style="margin-right: 12px;" @click="signup('invitation')">{{ i18n.ts._juice.registerWithInvitation }}</MkButton>
-					<MkButton :class="$style.mainAction" full rounded gradate data-testid="signup-application" style="margin-right: 12px;" @click="signup('application')">{{ i18n.ts._juice.applyToJoin }}<span class="_juice" :class="$style.juiceOnGradate">JUICE</span></MkButton>
+				<template v-if="!isStandaloneServing">
+					<template v-if="instance.disableRegistration && juicePublicSettings.approvalRequiredForSignup && juicePublicSettings.invitationRegistrationEnabled">
+						<MkButton :class="$style.mainAction" full rounded gradate data-testid="signup-invitation" style="margin-right: 12px;" @click="signup('invitation')">{{ i18n.ts._juice.registerWithInvitation }}</MkButton>
+						<MkButton :class="$style.mainAction" full rounded gradate data-testid="signup-application" style="margin-right: 12px;" @click="signup('application')">{{ i18n.ts._juice.applyToJoin }}<span class="_juice" :class="$style.juiceOnGradate">JUICE</span></MkButton>
+					</template>
+					<MkButton v-else :class="$style.mainAction" full rounded gradate data-testid="signup" style="margin-right: 12px;" @click="signup()">{{ juicePublicSettings.approvalRequiredForSignup ? i18n.ts._juice.applyToJoin : i18n.ts.joinThisServer }}<span v-if="juicePublicSettings.approvalRequiredForSignup" class="_juice" :class="$style.juiceOnGradate">JUICE</span></MkButton>
+					<MkButton v-if="juicePublicSettings.exploreOtherServersEnabled" :class="$style.mainAction" full rounded type="a" target="_blank" rel="noopener" href="https://servers.misskey.ink/">{{ i18n.ts.exploreOtherServers }}</MkButton>
 				</template>
-				<MkButton v-else :class="$style.mainAction" full rounded gradate data-testid="signup" style="margin-right: 12px;" @click="signup()">{{ juicePublicSettings.approvalRequiredForSignup ? i18n.ts._juice.applyToJoin : i18n.ts.joinThisServer }}<span v-if="juicePublicSettings.approvalRequiredForSignup" class="_juice" :class="$style.juiceOnGradate">JUICE</span></MkButton>
-				<MkButton v-if="juicePublicSettings.exploreOtherServersEnabled" :class="$style.mainAction" full rounded type="a" target="_blank" rel="noopener" href="https://servers.misskey.ink/">{{ i18n.ts.exploreOtherServers }}</MkButton>
 				<MkButton :class="$style.mainAction" full rounded data-testid="signin" @click="signin()">{{ i18n.ts.login }}</MkButton>
 			</div>
-			<div v-if="juicePublicSettings.approvalRequiredForSignup" :class="$style.mainSignupCheck">
+			<div v-if="!isStandaloneServing && juicePublicSettings.approvalRequiredForSignup" :class="$style.mainSignupCheck">
 				<MkButton :class="$style.mainAction" full rounded data-testid="signup-check" @click="openSignupCheck()">{{ i18n.ts._juice.signupCheck }}<span class="_juice">JUICE</span></MkButton>
 			</div>
 		</div>
@@ -63,7 +65,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { defineAsyncComponent, onMounted, ref } from 'vue';
 import * as Misskey from 'misskey-js';
-import { instanceName } from '@@/js/config.js';
+import { instanceName, url } from '@@/js/config.js';
 import MkButton from '@/components/MkButton.vue';
 import MkStreamingNotesTimeline from '@/components/MkStreamingNotesTimeline.vue';
 import MkInfo from '@/components/MkInfo.vue';
@@ -80,6 +82,8 @@ const props = defineProps<{
 	// JUICE: 背景画像の上に置くとき、パネルを半透明にして背景画像が透けて見えるようにする
 	translucent?: boolean;
 }>();
+
+const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
 
 const XActiveUsersChart = defineAsyncComponent(() => import('@/components/MkVisitorDashboard.ActiveUsersChart.vue'));
 
