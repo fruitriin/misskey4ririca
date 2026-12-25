@@ -9,12 +9,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<Transition :name="prefer.s.animation ? 'fade' : ''" mode="out-in">
 			<div v-if="note">
 				<div v-if="showNext" class="_margin">
-					<MkNotesTimeline direction="up" :withControl="false" :pullToRefresh="false" class="" :paginator="showNext === 'channel' ? nextChannelPaginator : nextUserPaginator" :noGap="true" :forceDisableInfiniteScroll="true" />
+					<MkNotesTimeline direction="up" :withControl="false" :pullToRefresh="false" class="" :paginator="nextPaginator" :noGap="true" :forceDisableInfiniteScroll="true" />
 				</div>
 
 				<div class="_margin">
 					<div v-if="!showNext" class="_buttons" :class="$style.loadNext">
 						<MkButton v-if="note.channelId" rounded :class="$style.loadButton" @click="showNext = 'channel'"><i class="ti ti-chevron-up"></i> <i class="ti ti-device-tv"></i></MkButton>
+						<template v-else-if="note.visibility === 'public'">
+							<MkButton v-if="prefer.s.localNeighborNotes" rounded :class="$style.loadButton" @click="showNext = 'local'"><i class="ti ti-chevron-up"></i> <i class="ti ti-planet"></i></MkButton>
+							<MkButton v-if="prefer.s.globalNeighborNotes" rounded :class="$style.loadButton" @click="showNext = 'global'"><i class="ti ti-chevron-up"></i> <i class="ti ti-whirl"></i></MkButton>
+						</template>
 						<MkButton rounded :class="$style.loadButton" @click="showNext = 'user'"><i class="ti ti-chevron-up"></i> <i class="ti ti-user"></i></MkButton>
 					</div>
 					<div class="_margin _gaps_s">
@@ -29,12 +33,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<div v-if="!showPrev" class="_buttons" :class="$style.loadPrev">
 						<MkButton v-if="note.channelId" rounded :class="$style.loadButton" @click="showPrev = 'channel'"><i class="ti ti-chevron-down"></i> <i class="ti ti-device-tv"></i></MkButton>
+						<template v-else-if="note.visibility === 'public'">
+							<MkButton v-if="prefer.s.localNeighborNotes" rounded :class="$style.loadButton" @click="showPrev = 'local'"><i class="ti ti-chevron-down"></i> <i class="ti ti-planet"></i></MkButton>
+							<MkButton v-if="prefer.s.globalNeighborNotes" rounded :class="$style.loadButton" @click="showPrev = 'global'"><i class="ti ti-chevron-down"></i> <i class="ti ti-whirl"></i></MkButton>
+						</template>
 						<MkButton rounded :class="$style.loadButton" @click="showPrev = 'user'"><i class="ti ti-chevron-down"></i> <i class="ti ti-user"></i></MkButton>
 					</div>
 				</div>
 
 				<div v-if="showPrev" class="_margin">
-					<MkNotesTimeline :withControl="false" :pullToRefresh="false" class="" :paginator="showPrev === 'channel' ? prevChannelPaginator : prevUserPaginator" :noGap="true"/>
+					<MkNotesTimeline :withControl="false" :pullToRefresh="false" class="" :paginator="prevPaginator" :noGap="true"/>
 				</div>
 			</div>
 			<MkError v-else-if="error" @retry="fetchNote()"/>
@@ -47,7 +55,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { computed, watch, ref, markRaw } from 'vue';
 import * as Misskey from 'misskey-js';
-import { host } from '@@/js/config.js';
+import { host, hostname } from '@@/js/config.js';
 import MkNoteDetailed from '@/components/MkNoteDetailed.vue';
 import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
 import MkRemoteCaution from '@/components/MkRemoteCaution.vue';
@@ -72,15 +80,37 @@ const props = defineProps<{
 	initialTab?: string;
 }>();
 
+function userOf(note: Misskey.entities.Note): Misskey.entities.User {
+	return note.anonymousChannelUsername ? { ...note.user, username: note.anonymousChannelUsername, avatarUrl: `${location.origin}/identicon/@${note.anonymousChannelUsername}@${hostname}` } : note.user;
+}
+
 const note = ref<null | Misskey.entities.Note>(CTX_NOTE);
 const clips = ref<Misskey.entities.Clip[]>();
-const showPrev = ref<'user' | 'channel' | false>(false);
-const showNext = ref<'user' | 'channel' | false>(false);
+const showPrev = ref<'user' | 'global' | 'local' | 'channel' | false>(false);
+const showNext = ref<'user' | 'global' | 'local' | 'channel' | false>(false);
 const initialTab = computed<'reactions' | 'replies' | 'renotes' | undefined>(() => {
 	if (['reactions', 'replies', 'renotes'].includes(props.initialTab ?? '')) {
 		return props.initialTab as 'reactions' | 'replies' | 'renotes';
 	}
 	return undefined;
+});
+const prevPaginator = computed(() => {
+	switch (showPrev.value) {
+		case 'channel': return prevChannelPaginator;
+		case 'local': return prevLocalPaginator;
+		case 'global': return prevGlobalPaginator;
+		case 'user': return prevUserPaginator;
+		default: return undefined as never;
+	}
+});
+const nextPaginator = computed(() => {
+	switch (showNext.value) {
+		case 'channel': return nextChannelPaginator;
+		case 'local': return nextLocalPaginator;
+		case 'global': return nextGlobalPaginator;
+		case 'user': return nextUserPaginator;
+		default: return undefined as never;
+	}
 });
 const error = ref();
 
@@ -99,6 +129,28 @@ const nextUserPaginator = markRaw(new Paginator('users/notes', {
 	computedParams: computed(() => note.value ? ({
 		userId: note.value.userId,
 	}) : undefined),
+}));
+
+const prevGlobalPaginator = markRaw(new Paginator('notes/global-timeline', {
+	limit: 10,
+	initialId: props.noteId,
+}));
+
+const nextGlobalPaginator = markRaw(new Paginator('notes/global-timeline', {
+	limit: 10,
+	initialId: props.noteId,
+	initialDirection: 'newer',
+}));
+
+const prevLocalPaginator = markRaw(new Paginator('notes/local-timeline', {
+	limit: 10,
+	initialId: props.noteId,
+}));
+
+const nextLocalPaginator = markRaw(new Paginator('notes/local-timeline', {
+	limit: 10,
+	initialId: props.noteId,
+	initialDirection: 'newer',
 }));
 
 const prevChannelPaginator = markRaw(new Paginator('channels/timeline', {
@@ -168,10 +220,12 @@ definePage(() => ({
 	title: i18n.ts.note,
 	...note.value ? {
 		subtitle: dateString(note.value.createdAt),
-		avatar: note.value.user,
+		avatar: note.value.anonymouslySendToUser ? undefined : userOf(note.value),
 		path: `/notes/${note.value.id}`,
 		share: {
-			title: i18n.tsx.noteOf({ user: note.value.user.name ?? note.value.user.username }),
+			title: note.value.anonymouslySendToUser
+				? i18n.tsx.anonymouslySendToUser({ user: note.value.anonymouslySendToUser.name ?? note.value.anonymouslySendToUser.username })
+				: i18n.tsx.noteOf({ user: note.value.anonymousChannelUsername ?? note.value.user.name ?? note.value.user.username }),
 			text: note.value.text,
 		},
 	} : {},

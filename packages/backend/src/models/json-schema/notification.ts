@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { GAME_NAMES } from '@/games/names.js';
 import { notificationTypes, userExportableEntities } from '@/types.js';
 
 const baseSchema = {
@@ -323,11 +324,123 @@ export const packedNotificationSchema = {
 			type: {
 				type: 'string',
 				optional: false, nullable: false,
+				enum: ['expressionReview'],
+			},
+			user: {
+				type: 'object',
+				ref: 'UserLite',
+				optional: true, nullable: false,
+			},
+			userId: {
+				type: 'string',
+				optional: true, nullable: false,
+				format: 'id',
+			},
+			packId: {
+				type: 'string',
+				optional: false, nullable: false,
+				format: 'id',
+			},
+			packName: {
+				type: 'string',
+				optional: false, nullable: false,
+			},
+			versionId: {
+				type: 'string',
+				optional: false, nullable: false,
+				format: 'id',
+			},
+			event: {
+				type: 'string',
+				optional: false, nullable: false,
+				enum: ['hearted', 'issued', 'platinumHearted', 'disqualified', 'revertedByChecklist', 'approved', 'withdrawn', 'revoked', 'graveyarded', 'statusChanged'],
+			},
+			status: {
+				type: 'string',
+				optional: true, nullable: false,
+				enum: ['wip', 'pending', 'qualified', 'approved', 'graveyard'],
+			},
+		},
+	}, {
+		type: 'object',
+		properties: {
+			...baseSchema.properties,
+			type: {
+				type: 'string',
+				optional: false, nullable: false,
+				enum: ['expressionRequest'],
+			},
+			user: {
+				type: 'object',
+				ref: 'UserLite',
+				optional: true, nullable: false,
+			},
+			userId: {
+				type: 'string',
+				optional: true, nullable: false,
+				format: 'id',
+			},
+			packId: {
+				type: 'string',
+				optional: false, nullable: false,
+				format: 'id',
+			},
+			packName: {
+				type: 'string',
+				optional: false, nullable: false,
+			},
+			requestId: {
+				type: 'string',
+				optional: false, nullable: false,
+				format: 'id',
+			},
+			event: {
+				type: 'string',
+				optional: false, nullable: false,
+				enum: ['created', 'hearted', 'issued', 'platinumHearted', 'rejected', 'approved'],
+			},
+		},
+	}, {
+		type: 'object',
+		properties: {
+			...baseSchema.properties,
+			type: {
+				type: 'string',
+				optional: false, nullable: false,
 				enum: ['chatRoomInvitationReceived'],
 			},
 			invitation: {
 				type: 'object',
 				ref: 'ChatRoomInvitation',
+				optional: false, nullable: false,
+			},
+		},
+	}, {
+		type: 'object',
+		properties: {
+			...baseSchema.properties,
+			type: {
+				type: 'string',
+				optional: false, nullable: false,
+				enum: ['gameInvitationReceived'],
+			},
+			user: {
+				type: 'object',
+				ref: 'UserLite',
+				optional: false, nullable: false,
+			},
+			userId: {
+				type: 'string',
+				optional: false, nullable: false,
+				format: 'id',
+			},
+			game: {
+				type: 'string',
+				optional: false, nullable: false,
+				enum: GAME_NAMES,
+			},
+			roomId: {
+				type: 'string',
 				optional: false, nullable: false,
 			},
 		},

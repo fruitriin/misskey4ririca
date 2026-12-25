@@ -168,6 +168,23 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
+				<SearchMarker v-slot="slotProps" :keywords="['banned', 'media', 'domains', 'blacklist']">
+					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+						<template #label><SearchLabel>Banned Media Domains</SearchLabel></template>
+						<template v-if="bannedMediaDomainsForm.modified.value" #footer>
+							<MkFormFooter :form="bannedMediaDomainsForm"/>
+						</template>
+
+						<div class="_gaps_m">
+							<SearchMarker>
+								<MkTextarea v-model="bannedMediaDomainsForm.state.bannedMediaDomains">
+									<template #label><SearchLabel>Banned Media Domains List</SearchLabel></template>
+								</MkTextarea>
+							</SearchMarker>
+						</div>
+					</MkFolder>
+				</SearchMarker>
+
 				<SearchMarker v-slot="slotProps" :keywords="['log', 'ipAddress']">
 					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
 						<template #label><SearchLabel>Log IP address</SearchLabel></template>
@@ -278,6 +295,15 @@ const bannedEmailDomainsForm = useForm({
 }, async (state) => {
 	await os.apiWithDialog('admin/update-meta', {
 		bannedEmailDomains: state.bannedEmailDomains.split('\n'),
+	});
+	fetchInstance(true);
+});
+
+const bannedMediaDomainsForm = useForm({
+	bannedMediaDomains: meta.bannedMediaDomains?.join('\n') || '',
+}, async (state) => {
+	await os.apiWithDialog('admin/update-meta', {
+		bannedMediaDomains: state.bannedMediaDomains.split('\n'),
 	});
 	fetchInstance(true);
 });

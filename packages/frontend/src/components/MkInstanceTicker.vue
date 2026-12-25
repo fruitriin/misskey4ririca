@@ -33,14 +33,14 @@ const faviconUrl = computed(() => {
 	let imageSrc: string | null = null;
 	if (props.host == null) {
 		if (localInstance.iconUrl == null) {
-			return '/favicon.ico';
+			return '/favicon.png';
 		} else {
 			imageSrc = localInstance.iconUrl;
 		}
 	} else {
 		imageSrc = props.instance?.faviconUrl ?? null;
 	}
-	return getProxiedImageUrlNullable(imageSrc);
+	return getProxiedImageUrlNullable(imageSrc, 'preview');
 });
 
 const themeColorStyle = computed<CSSProperties>(() => {

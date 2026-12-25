@@ -90,6 +90,7 @@ export function clip(id = 'someclipid', name = 'Some Clip'): entities.Clip {
 		name,
 		description: 'Some clip description',
 		isPublic: false,
+		isShownInFeed: false,
 		favoritedCount: 0,
 	};
 }
@@ -181,6 +182,7 @@ export function flash(): entities.Flash {
 		summary: 'Some Play summary',
 		script,
 		visibility: 'public',
+		isShownInFeed: false,
 		likedCount: 0,
 		isLiked: false,
 	};
@@ -430,5 +432,6 @@ export function emoji(params?: {
 		localOnly: params?.localOnly ?? false,
 		roleIdsThatCanBeUsedThisEmojiAsReaction: params?.roleIdsThatCanBeUsedThisEmojiAsReaction ?? [],
 		updatedAt: updatedAt,
+		userPack: null,
 	}
 }

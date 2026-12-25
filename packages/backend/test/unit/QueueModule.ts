@@ -30,6 +30,7 @@ describe('QueueModule', () => {
 				if (token === DI.config) {
 					return { redisForJobQueue: { prefix: 'test', keyPrefix: 'test:', db: 3, protocol: 2 } };
 				}
+				if (token === DI.redisForPub) return {};
 			})
 			.compile();
 		queueModule = app.get(QueueModule);

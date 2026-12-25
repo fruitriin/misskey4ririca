@@ -5,7 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import type { MiNote } from '@/models/Note.js';
-import type { MiMeta, NotesRepository } from '@/models/_.js';
+import type { MiMeta, NotesRepository, NoteRelationsRepository } from '@/models/_.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { DI } from '@/di-symbols.js';
@@ -52,6 +52,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.notesRepository)
 		private notesRepository: NotesRepository,
 
+		@Inject(DI.noteRelationsRepository)
+		private noteRelationsRepository: NoteRelationsRepository,
+
 		@Inject(DI.meta)
 		private serverSettings: MiMeta,
 
@@ -69,26 +72,33 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			const conversation: MiNote[] = [];
 			let i = 0;
 
-			const get = async (id: any) => {
-				i++;
+			const parentIdOf = async (id: MiNote['id'], replyId: MiNote['id'] | null): Promise<MiNote['id'] | null> => {
+				const relation = await this.noteRelationsRepository.findOneBy({ childId: id, kind: 0 });
+				return relation?.parentId ?? replyId;
+			};
+
+			const get = async (id: MiNote['id']) => {
 				const p = await this.notesRepository.findOneBy({ id });
-				if (p == null) return;
+				if (p != null) {
+					i++;
+					if (i > ps.offset!) {
+						conversation.push(p);
+					}
 
-				if (i > ps.offset!) {
-					conversation.push(p);
+					if (conversation.length === ps.limit) {
+						return;
+					}
 				}
 
-				if (conversation.length === ps.limit) {
-					return;
-				}
-
-				if (p.replyId) {
-					await get(p.replyId);
+				const parentId = await parentIdOf(id, p?.replyId ?? null);
+				if (parentId) {
+					await get(parentId);
 				}
 			};
 
-			if (note.replyId) {
-				await get(note.replyId);
+			const startId = await parentIdOf(note.id, note.replyId);
+			if (startId) {
+				await get(startId);
 			}
 
 			return await this.noteEntityService.packMany(conversation, me);

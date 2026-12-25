@@ -16,13 +16,18 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<!--<div v-if="appearNote._featuredId_" class="tip"><i class="ti ti-bolt"></i> {{ i18n.ts.featured }}</div>-->
 	<div v-if="isRenote" :class="$style.renote">
 		<div v-if="note.channel" :class="$style.colorBar" :style="{ background: note.channel.color }"></div>
+		<div v-if="note.visibility === 'followers'" :class="$style.followersBar"></div>
+		<div v-if="note.visibility === 'specified'" :class="$style.specifiedBar"></div>
 		<EmAvatar :class="$style.renoteAvatar" :user="note.user" link/>
 		<i class="ti ti-repeat" style="margin-right: 4px;"></i>
-		<I18n :src="i18n.ts.renotedBy" tag="span" :class="$style.renoteText">
+		<I18n :src="note.channel && note.channel.id !== inChannel ? i18n.ts.renotedByChannel : i18n.ts.renotedBy" tag="span" :class="$style.renoteText">
 			<template #user>
 				<EmA :class="$style.renoteUserName" :to="userPage(note.user)">
 					<EmUserName :user="note.user"/>
 				</EmA>
+			</template>
+			<template v-if="note.channel" #channel>
+				<EmA :to="`/channels/${note.channel.id}`">{{ note.channel.name }}</EmA>
 			</template>
 		</I18n>
 		<div :class="$style.renoteInfo">
@@ -41,6 +46,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 	<article :class="$style.article">
 		<div v-if="appearNote.channel" :class="$style.colorBar" :style="{ background: appearNote.channel.color }"></div>
+		<div v-if="appearNote.visibility === 'followers'" :class="$style.followersBar"></div>
+		<div v-if="appearNote.visibility === 'specified'" :class="$style.specifiedBar"></div>
 		<EmAvatar :class="$style.avatar" :user="appearNote.user" link/>
 		<div :class="$style.main">
 			<EmNoteHeader :note="appearNote" :mini="true"/>
@@ -60,7 +67,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:text="appearNote.text"
 							:author="appearNote.user"
 							:nyaize="'respect'"
-							:emojiUrls="appearNote.emojis"
+							:emojiUrls="appearNote.emojis" :emojiIds="appearNote.emojiIds"
 							:enableEmojiMenu="!true"
 							:enableEmojiMenuReaction="true"
 						/>
@@ -150,7 +157,7 @@ const isRenote = Misskey.note.isPureRenote(note.value);
 const rootEl = shallowRef<HTMLElement>();
 const renoteTime = shallowRef<HTMLElement>();
 const appearNote = computed(() => getAppearNote(note.value) ?? note.value);
-const showContent = ref(false);
+const showContent = ref(appearNote.value.cw != null && prefer.s.autoOpenCws.some((word) => appearNote.value.cw!.includes(word)));
 const parsed = computed(() => appearNote.value.text ? mfm.parse(appearNote.value.text) : null);
 const isLong = shouldCollapsed(appearNote.value, []);
 const collapsed = ref(appearNote.value.cw == null && isLong);
@@ -341,6 +348,25 @@ const isDeleted = ref(false);
 	height: calc(100% - 16px);
 	border-radius: 999px;
 	pointer-events: none;
+}
+
+.followersBar {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	height: calc(100% - 16px);
+	pointer-events: none;
+	border-right: 5px dotted;
+}
+
+.specifiedBar {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	height: calc(100% - 16px);
+	pointer-events: none;
+	border-right: 5px solid;
+	border-radius: 2.5px;
 }
 
 .avatar {

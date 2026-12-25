@@ -3,15 +3,21 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { PrimaryColumn, Entity, Index, Column } from 'typeorm';
+import { PrimaryColumn, Entity, Index, Column, OneToOne, JoinColumn } from 'typeorm';
 import { id } from './util/id.js';
+import { MiExpression } from './Expression.js';
+import type { MiDriveFile } from './DriveFile.js';
 
 @Entity('emoji')
-@Index(['name', 'host'], { unique: true })
+@Index(['host', 'uri', 'originalUrl'], { unique: true })
 @Index('IDX_EMOJI_ROLE_IDS', { synchronize: false }) // GIN for roleIdsThatCanBeUsedThisEmojiAsReaction in production
 export class MiEmoji {
 	@PrimaryColumn(id())
-	public id: string;
+	public id: MiExpression['id'];
+
+	@OneToOne(() => MiExpression)
+	@JoinColumn({ name: 'id' })
+	public expression: MiExpression | null;
 
 	@Column('timestamp with time zone', {
 		nullable: true,
@@ -52,6 +58,13 @@ export class MiEmoji {
 	})
 	public uri: string | null;
 
+	@Index()
+	@Column({
+		...id(),
+		nullable: true,
+	})
+	public fileId: MiDriveFile['id'] | null;
+
 	// publicUrlの方のtypeが入る
 	@Column('varchar', {
 		length: 64, nullable: true,
@@ -72,6 +85,17 @@ export class MiEmoji {
 		default: false,
 	})
 	public localOnly: boolean;
+
+	@Index()
+	@Column('boolean', {
+		default: false,
+	})
+	public hidden: boolean;
+
+	@Column('smallint', {
+		default: 1,
+	})
+	public conspicuousScale: number;
 
 	@Column('boolean', {
 		default: false,

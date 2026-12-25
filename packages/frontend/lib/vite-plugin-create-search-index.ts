@@ -43,6 +43,7 @@ export interface SearchIndexItem {
 	texts: string[];
 	icon?: string;
 	inlining?: string[];
+	prefKeys?: string[];
 }
 
 export type Options = {
@@ -231,15 +232,32 @@ function extractElementText2Inner(node: TemplateChildNode, processingNodeName: s
 /**
  * SearchLabel/SearchText/SearchIconを探して抽出する関数
  */
-function extractSugarTags(nodes: TemplateChildNode[], id: string): { label: string | null; texts: string[]; icon: string | null; } {
+function extractSugarTags(nodes: TemplateChildNode[], id: string, controls: Map<string, string>): { label: string | null; texts: string[]; icon: string | null; prefKeys: string[]; } {
 	let label: string | null | undefined = undefined;
 	let icon: string | null | undefined = undefined;
 	const texts: string[] = [];
+	const prefKeys: string[] = [];
 
 	logger.info(`Extracting labels and texts from ${nodes.length} nodes`);
 
 	walkVueElements(nodes, null, (node) => {
+		const controlFile = controls.get(node.tag);
+		if (controlFile != null) {
+			const controlAst = vueSfcParse(fs.readFileSync(controlFile, 'utf-8'), { filename: controlFile }).descriptor.template?.ast;
+			const extracted = extractSugarTags(controlAst?.children ?? [], controlFile, new Map());
+			if (label === undefined && extracted.label != null) label = extracted.label;
+			if (icon === undefined && extracted.icon != null) icon = extracted.icon;
+			texts.push(...extracted.texts);
+			prefKeys.push(path.basename(controlFile, '.vue'), ...extracted.prefKeys);
+			return;
+		}
+
 		switch (node.tag) {
+			case 'MkPreferenceContainer': {
+				const k = getStringProp(findAttribute(node.props, 'k'), id);
+				if (k != null) prefKeys.push(k);
+				return;
+			}
 			case 'SearchMarker':
 				return false; // SearchMarkerはスキップ
 			case 'SearchLabel':
@@ -281,7 +299,7 @@ function extractSugarTags(nodes: TemplateChildNode[], id: string): { label: stri
 
 	// デバッグ情報
 	logger.info(`Extraction completed: label=${label}, text=[${texts.join(', ')}, icon=${icon}]`);
-	return { label: label ?? null, texts, icon: icon ?? null };
+	return { label: label ?? null, texts, icon: icon ?? null, prefKeys: [...new Set(prefKeys)] };
 }
 
 function getStringProp(attr: AttributeNode | DirectiveNode | null, id: string): string | null {
@@ -326,6 +344,7 @@ function getStringArrayProp(attr: AttributeNode | DirectiveNode | null, id: stri
 function extractUsageInfoFromTemplateAst(
 	templateAst: RootNode | undefined,
 	id: string,
+	controls: Map<string, string>,
 ): SearchIndexItem[] {
 	const allMarkers: SearchIndexItem[] = [];
 	const markerMap = new Map<string, SearchIndexItem>();
@@ -378,12 +397,13 @@ function extractUsageInfoFromTemplateAst(
 
 		// SearchLabelとSearchTextを抽出 (AST全体を探索)
 		{
-			const extracted = extractSugarTags(node.children, id);
+			const extracted = extractSugarTags(node.children, id, controls);
 			if (extracted.label && markerInfo.label) logger.warn(`Duplicate label found for ${markerId} at ${id}:${node.loc.start.line}`);
 			if (extracted.icon && markerInfo.icon) logger.warn(`Duplicate icon found for ${markerId} at ${id}:${node.loc.start.line}`);
 			markerInfo.label = extracted.label ?? markerInfo.label ?? '';
 			markerInfo.texts = [...extracted.texts, ...markerInfo.texts];
 			markerInfo.icon = extracted.icon ?? markerInfo.icon ?? undefined;
+			if (extracted.prefKeys.length > 0) markerInfo.prefKeys = extracted.prefKeys;
 		}
 
 		if (!markerInfo.label) {
@@ -462,7 +482,19 @@ function propertyAccessProxy(path: string[]): AccessProxy {
 
 const i18nProxy = propertyAccessProxy(['i18n']);
 
-export function collectFileMarkers(id: string, code: string | RolldownMagicString | undefined): SearchIndexItem[] {
+function collectControlImports(id: string, scripts: (string | undefined)[]): Map<string, string> {
+	const srcDir = id.replace(/\/src\/.*$/, '/src');
+	const controls = new Map<string, string>();
+	for (const script of scripts) {
+		if (script == null) continue;
+		for (const match of script.matchAll(/import\s+(\w+)\s+from\s+'@\/(preferences\/controls\/[^']+\.vue)'/g)) {
+			controls.set(match[1], path.posix.join(srcDir, match[2]));
+		}
+	}
+	return controls;
+}
+
+export function collectFileMarkers(id: string, code: string | RolldownMagicString | undefined, onDependency?: (file: string) => void): SearchIndexItem[] {
 	try {
 		let codeStr: string;
 		if (typeof code === 'string') {
@@ -482,7 +514,9 @@ export function collectFileMarkers(id: string, code: string | RolldownMagicStrin
 			return []; // エラーが発生したファイルはスキップ
 		}
 
-		return extractUsageInfoFromTemplateAst(descriptor.template?.ast, id);
+		const controls = collectControlImports(id, [descriptor.script?.content, descriptor.scriptSetup?.content]);
+		for (const file of controls.values()) onDependency?.(file);
+		return extractUsageInfoFromTemplateAst(descriptor.template?.ast, id, controls);
 	} catch (error) {
 		let _error = error instanceof Error ? error : new Error(String(error));
 		logger.error(`Error analyzing file ${id}:`, { error: _error });
@@ -553,7 +587,7 @@ export class MarkerIdAssigner {
 
 				// markerId attribute を追加
 				const endOfStartTag = findEndOfStartTagAttributes(node);
-				s.appendRight(endOfStartTag, ` markerId="${generatedMarkerId}" data-in-app-search-marker-id="${generatedMarkerId}"`);
+				s.appendRight(endOfStartTag, ` markerId="${generatedMarkerId}"`);
 
 				nodeMarkerId = generatedMarkerId;
 			}
@@ -753,7 +787,7 @@ export function pluginCreateSearchIndexVirtualModule(options: Options, asigner: 
 					this.addWatchFile(searchIndexFilePath);
 
 					const code = await asigner.getOrLoad(searchIndexFilePath);
-					return generateJavaScriptCode(collectFileMarkers(searchIndexFilePath, code));
+					return generateJavaScriptCode(collectFileMarkers(searchIndexFilePath, code, file => this.addWatchFile(file)));
 				}
 				return null;
 			},

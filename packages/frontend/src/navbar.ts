@@ -122,6 +122,12 @@ export const navbarItemDef = reactive<{
 		show: computed(() => $i != null),
 		to: '/my/clips',
 	},
+	expressionPacks: {
+		title: i18n.ts._expressionPack.title,
+		icon: 'ti ti-mood-happy',
+		to: '/expression-packs',
+		indicated: computed(() => $i != null && $i.hasUnreadExpressionPack),
+	},
 	channels: {
 		title: i18n.ts.channel,
 		icon: 'ti ti-device-tv',
@@ -144,6 +150,12 @@ export const navbarItemDef = reactive<{
 		title: 'Misskey Games',
 		icon: 'ti ti-device-gamepad',
 		to: '/games',
+	},
+	jobs: {
+		title: i18n.ts.jobQueue,
+		icon: 'ti ti-clock-play',
+		show: computed(() => $i != null),
+		to: '/jobs',
 	},
 	ui: {
 		title: i18n.ts.switchUi,

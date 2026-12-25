@@ -12,6 +12,7 @@ import { DI } from '@/di-symbols.js';
 import type { NotesRepository } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import { acquireChartInsertLock } from '@/misc/distributed-lock.js';
+import { QueryService } from '@/core/QueryService.js';
 import Chart from '../core.js';
 import { ChartLoggerService } from '../ChartLoggerService.js';
 import { name, schema } from './entities/per-user-notes.js';
@@ -33,13 +34,14 @@ export default class PerUserNotesChart extends Chart<typeof schema> { // eslint-
 		private notesRepository: NotesRepository,
 
 		private chartLoggerService: ChartLoggerService,
+		private queryService: QueryService,
 	) {
 		super(db, (k) => acquireChartInsertLock(redisClient, k), chartLoggerService.logger, name, schema, true);
 	}
 
 	protected async tickMajor(group: string): Promise<Partial<KVs<typeof schema>>> {
 		const [count] = await Promise.all([
-			this.notesRepository.countBy({ userId: group }),
+			this.queryService.countAcrossPartitions(this.notesRepository.createQueryBuilder('note').where({ userId: group }), { floorKey: await this.queryService.noteFloorOf(group) }),
 		]);
 
 		return {
@@ -61,6 +63,13 @@ export default class PerUserNotesChart extends Chart<typeof schema> { // eslint-
 			'diffs.renote': note.renoteId != null ? (isAdditional ? 1 : -1) : 0,
 			'diffs.reply': note.replyId != null ? (isAdditional ? 1 : -1) : 0,
 			'diffs.withFile': note.fileIds.length > 0 ? (isAdditional ? 1 : -1) : 0,
+		}, user.id);
+	}
+
+	@bindThis
+	public promote(user: { id: MiUser['id'] }): void {
+		this.commit({
+			promote: 1,
 		}, user.id);
 	}
 }

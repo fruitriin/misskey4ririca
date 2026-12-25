@@ -70,6 +70,7 @@ export function misskeyApiGet<
 >(
 	endpoint: E,
 	data: P = {} as any,
+	signal?: AbortSignal,
 ): Promise<_ResT> {
 	pendingApiRequestsCount.value++;
 
@@ -77,7 +78,7 @@ export function misskeyApiGet<
 		pendingApiRequestsCount.value--;
 	};
 
-	const query = new URLSearchParams(data as any);
+	const query = new URLSearchParams(Object.entries(data).filter(([, v]) => v !== undefined) as [string, string][]);
 
 	const promise = new Promise<_ResT>((resolve, reject) => {
 		// Send request
@@ -85,6 +86,7 @@ export function misskeyApiGet<
 			method: 'GET',
 			credentials: 'omit',
 			cache: 'default',
+			signal,
 		}).then(async (res) => {
 			const body = res.status === 204 ? null : await res.json();
 

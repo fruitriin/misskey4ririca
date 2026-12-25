@@ -17,6 +17,7 @@ import { DebounceLoader } from '@/misc/loader.js';
 import { IdService } from '@/core/IdService.js';
 import { shouldHideNoteByTime } from '@/misc/should-hide-note-by-time.js';
 import { isQuotePacked, isRenotePacked } from '@/misc/is-renote.js';
+import { groupByPrefix } from '@/misc/partition.js';
 import { ReactionsBufferingService } from '@/core/ReactionsBufferingService.js';
 import { CacheService } from '@/core/CacheService.js';
 import type { OnModuleInit } from '@nestjs/common';
@@ -24,6 +25,8 @@ import type { CustomEmojiService } from '../CustomEmojiService.js';
 import type { ReactionService } from '../ReactionService.js';
 import type { UserEntityService } from './UserEntityService.js';
 import type { DriveFileEntityService } from './DriveFileEntityService.js';
+import type { SystemAccountService } from '../SystemAccountService.js';
+import type { QueryService } from '../QueryService.js';
 
 /**
  * renote 先を detail: true で pack する深さの上限
@@ -75,6 +78,8 @@ export class NoteEntityService implements OnModuleInit {
 	private reactionsBufferingService: ReactionsBufferingService;
 	private idService: IdService;
 	private cacheService: CacheService;
+	private systemAccountService: SystemAccountService;
+	private queryService: QueryService;
 	private noteLoader = new DebounceLoader(this.findNoteOrFail);
 
 	constructor(
@@ -120,6 +125,8 @@ export class NoteEntityService implements OnModuleInit {
 		this.customEmojiService = this.moduleRef.get('CustomEmojiService');
 		this.reactionService = this.moduleRef.get('ReactionService');
 		this.reactionsBufferingService = this.moduleRef.get('ReactionsBufferingService');
+		this.systemAccountService = this.moduleRef.get('SystemAccountService');
+		this.queryService = this.moduleRef.get('QueryService');
 		this.idService = this.moduleRef.get('IdService');
 		this.cacheService = this.moduleRef.get('CacheService');
 	}
@@ -259,7 +266,7 @@ export class NoteEntityService implements OnModuleInit {
 		if (_hint_?.myReactions) {
 			const reaction = _hint_.myReactions.get(note.id);
 			if (reaction) {
-				return this.reactionService.convertLegacyReaction(reaction);
+				return await this.reactionService.toIdReaction(reaction);
 			} else {
 				return undefined;
 			}
@@ -270,7 +277,7 @@ export class NoteEntityService implements OnModuleInit {
 		if (note.reactionAndUserPairCache && reactionsCount <= note.reactionAndUserPairCache.length) {
 			const pair = note.reactionAndUserPairCache.find(p => p.startsWith(meId));
 			if (pair) {
-				return this.reactionService.convertLegacyReaction(pair.split('/')[1]);
+				return await this.reactionService.toIdReaction(pair.split('/')[1]);
 			} else {
 				return undefined;
 			}
@@ -287,7 +294,7 @@ export class NoteEntityService implements OnModuleInit {
 		});
 
 		if (reaction) {
-			return this.reactionService.convertLegacyReaction(reaction.reaction);
+			return await this.reactionService.toIdReaction(reaction.reaction);
 		}
 
 		return undefined;
@@ -412,7 +419,7 @@ export class NoteEntityService implements OnModuleInit {
 			: this.meta.enableReactionsBuffering
 				? await this.reactionsBufferingService.get(note.id)
 				: { deltas: {}, pairs: [] };
-		const reactions = this.reactionService.convertLegacyReactions(this.reactionsBufferingService.mergeReactions(note.reactions, bufferedReactions.deltas ?? {}));
+		const reactions = await this.reactionService.toIdReactions(this.reactionsBufferingService.mergeReactions(note.reactions, bufferedReactions.deltas ?? {}));
 
 		const reactionAndUserPairCache = note.reactionAndUserPairCache.concat(bufferedReactions.pairs.map(x => x.join('/')));
 
@@ -429,7 +436,7 @@ export class NoteEntityService implements OnModuleInit {
 			: null;
 
 		const reactionEmojiNames = Object.keys(reactions)
-			.filter(x => x.startsWith(':') && x.includes('@') && !x.includes('@.')) // リモートカスタム絵文字のみ
+			.filter(x => x.startsWith(':') && ((x.includes('@') && !x.includes('@.')) || x.startsWith(':_')))
 			.map(x => this.reactionService.decodeReaction(x).reaction.replaceAll(':', ''));
 		const packedFiles = options?._hint_?.packedFiles;
 		const packedUsers = options?._hint_?.packedUsers;
@@ -437,8 +444,8 @@ export class NoteEntityService implements OnModuleInit {
 		const packed: Packed<'Note'> = await awaitAll({
 			id: note.id,
 			createdAt: this.idService.parse(note.id).date.toISOString(),
-			userId: note.userId,
-			user: packedUsers?.get(note.userId) ?? this.userEntityService.pack(note.user ?? note.userId, me),
+			userId: note.anonymouslySendToUserId || note.anonymousChannelUsername ? this.systemAccountService.fetch('actor').then(user => user.id) : note.userId,
+			user: note.anonymouslySendToUserId || note.anonymousChannelUsername ? this.systemAccountService.fetch('actor').then(user => this.userEntityService.pack(user, me)) : packedUsers?.get(note.userId) ?? this.userEntityService.pack(note.user ?? note.userId, me),
 			text: text,
 			cw: note.cw,
 			visibility: note.visibility,
@@ -450,13 +457,21 @@ export class NoteEntityService implements OnModuleInit {
 			reactionCount: Object.values(reactions).reduce((a, b) => a + b, 0),
 			reactions: reactions,
 			reactionEmojis: this.customEmojiService.populateEmojis(reactionEmojiNames, host),
-			reactionAndUserPairCache: opts.withReactionAndUserPairCache ? reactionAndUserPairCache : undefined,
-			emojis: host != null ? this.customEmojiService.populateEmojis(note.emojis, host) : undefined,
+			reactionAndUserPairCache: opts.withReactionAndUserPairCache ? Promise.all(reactionAndUserPairCache.map(async pair => {
+				const [userId, reaction] = pair.split('/');
+				return `${userId}/${await this.reactionService.toIdReaction(reaction)}`;
+			})) : undefined,
+			emojis: this.customEmojiService.populateTextEmojis(note, host),
+			emojiIds: note.emojiIds ?? undefined,
 			tags: note.tags.length > 0 ? note.tags : undefined,
 			fileIds: note.fileIds,
 			files: packedFiles != null ? this.packAttachedFiles(note.fileIds, packedFiles) : this.driveFileEntityService.packManyByIds(note.fileIds),
 			replyId: note.replyId,
 			renoteId: note.renoteId,
+			anonymouslySendToUserId: note.anonymouslySendToUserId,
+			anonymouslySendToUser: note.anonymouslySendToUserId ? this.userEntityService.pack(note.anonymouslySendToUser ?? note.anonymouslySendToUserId, me, {
+				schema: 'UserLite',
+			}) : undefined,
 			channelId: note.channelId ?? undefined,
 			channel: channel ? {
 				id: channel.id,
@@ -466,6 +481,7 @@ export class NoteEntityService implements OnModuleInit {
 				allowRenoteToExternal: channel.allowRenoteToExternal,
 				userId: channel.userId,
 			} : undefined,
+			anonymousChannelUsername: note.anonymousChannelUsername ?? undefined,
 			mentions: note.mentions.length > 0 ? note.mentions : undefined,
 			hasPoll: note.hasPoll || undefined,
 			uri: note.uri ?? undefined,
@@ -524,6 +540,22 @@ export class NoteEntityService implements OnModuleInit {
 	) {
 		if (notes.length === 0) return [];
 
+		const missingNoteIds = new Set<MiNote['id']>();
+		for (const note of notes) {
+			if (note.renoteId != null && note.renote === undefined) missingNoteIds.add(note.renoteId);
+			if (note.replyId != null && note.reply === undefined) missingNoteIds.add(note.replyId);
+		}
+		if (missingNoteIds.size > 0) {
+			const relatedNotes = new Map<MiNote['id'], MiNote>();
+			for (const ids of groupByPrefix(missingNoteIds).values()) {
+				for (const note of await this.notesRepository.findBy({ id: In(ids) })) relatedNotes.set(note.id, note);
+			}
+			for (const note of notes) {
+				if (note.renoteId != null && note.renote === undefined) note.renote = relatedNotes.get(note.renoteId) ?? null;
+				if (note.replyId != null && note.reply === undefined) note.reply = relatedNotes.get(note.replyId) ?? null;
+			}
+		}
+
 		const bufferedReactions = this.meta.enableReactionsBuffering ? await this.reactionsBufferingService.getMany([...getAppearNoteIds(notes)]) : null;
 
 		const meId = me ? me.id : null;
@@ -532,7 +564,7 @@ export class NoteEntityService implements OnModuleInit {
 			const idsNeedFetchMyReaction = new Set<MiNote['id']>();
 
 			// パフォーマンスのためノートが作成されてから2秒以上経っていない場合はリアクションを取得しない
-			const oldId = this.idService.gen(Date.now() - 2000);
+			const oldId = this.idService.gen(Date.now() - 2000, true);
 
 			for (const note of notes) {
 				if (isPureRenote(note)) {
@@ -583,7 +615,7 @@ export class NoteEntityService implements OnModuleInit {
 		}
 
 		await this.customEmojiService.prefetchEmojis(this.aggregateNoteEmojis(notes));
-		// TODO: 本当は renote とか reply がないのに renoteId とか replyId があったらここで解決しておく
+		await this.customEmojiService.getEmojisByIds(this.aggregateNoteEmojiIds(notes));
 		const fileIds = notes.map(n => [n.fileIds, n.renote?.fileIds, n.reply?.fileIds]).flat(2).filter(x => x != null);
 		const packedFiles = fileIds.length > 0 ? await this.driveFileEntityService.packManyByIdsMap(fileIds) : new Map();
 		const users = new Map<MiUser['id'], MiUser['id'] | MiUser>();
@@ -598,7 +630,7 @@ export class NoteEntityService implements OnModuleInit {
 			}
 		}
 		const packedUsers = await this.userEntityService.packMany([...users.values()], me)
-			.then(users => new Map(users.map(u => [u.id, u])));
+			.then(users => new Map(users.filter(u => u.id).map(u => [u.id!, u])));
 
 		return await Promise.all(notes.map(n => this.pack(n, me, {
 			...options,
@@ -609,6 +641,27 @@ export class NoteEntityService implements OnModuleInit {
 				packedUsers,
 			},
 		})));
+	}
+
+	@bindThis
+	public aggregateNoteEmojiIds(notes: MiNote[]): string[] {
+		const ids: string[] = [];
+		const add = (entity: { emojiIds: Record<string, string> | null } | null | undefined) => {
+			if (entity?.emojiIds != null) ids.push(...Object.values(entity.emojiIds));
+		};
+		const processedUserIds = new Set<MiUser['id']>();
+		const addUser = (user: MiUser | null | undefined) => {
+			if (user == null || processedUserIds.has(user.id)) return;
+			processedUserIds.add(user.id);
+			add(user);
+		};
+		for (const note of notes) {
+			add(note);
+			addUser(note.user);
+			add(note.renote);
+			addUser(note.renote?.user);
+		}
+		return ids;
 	}
 
 	@bindThis
@@ -647,15 +700,15 @@ export class NoteEntityService implements OnModuleInit {
 	}
 
 	@bindThis
-	private findNoteOrFail(id: string): Promise<MiNote> {
-		return this.notesRepository.findOneOrFail({
+	private async findNoteOrFail(id: string): Promise<MiNote> {
+		const note = await this.notesRepository.findOneOrFail({
 			where: { id },
 			relations: {
 				user: true,
-				renote: true,
-				reply: true,
 			},
 		});
+		await this.queryService.attachReplyAndRenote([note]);
+		return note;
 	}
 
 	@bindThis
@@ -690,14 +743,14 @@ export class NoteEntityService implements OnModuleInit {
 
 		const bufferedReactionsMap = this.meta.enableReactionsBuffering ? await this.reactionsBufferingService.getMany(noteIds) : null;
 
-		const packings = notes.map(note => {
+		const packings = notes.map(async note => {
 			const bufferedReactions = bufferedReactionsMap?.get(note.id);
 			//const reactionAndUserPairCache = note.reactionAndUserPairCache.concat(bufferedReactions.pairs.map(x => x.join('/')));
 
-			const reactions = this.reactionService.convertLegacyReactions(this.reactionsBufferingService.mergeReactions(note.reactions, bufferedReactions?.deltas ?? {}));
+			const reactions = await this.reactionService.toIdReactions(this.reactionsBufferingService.mergeReactions(note.reactions, bufferedReactions?.deltas ?? {}));
 
 			const reactionEmojiNames = Object.keys(reactions)
-				.filter(x => x.startsWith(':') && x.includes('@') && !x.includes('@.')) // リモートカスタム絵文字のみ
+				.filter(x => x.startsWith(':') && ((x.includes('@') && !x.includes('@.')) || x.startsWith(':_')))
 				.map(x => this.reactionService.decodeReaction(x).reaction.replaceAll(':', ''));
 
 			return this.customEmojiService.populateEmojis(reactionEmojiNames, note.userHost).then(reactionEmojis => ({

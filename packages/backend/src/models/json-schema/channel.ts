@@ -30,6 +30,21 @@ export const packedChannelSchema = {
 			type: 'string',
 			optional: false, nullable: true,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		userId: {
 			type: 'string',
 			nullable: true, optional: false,
@@ -61,6 +76,11 @@ export const packedChannelSchema = {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},
+		anonymousStrategy: {
+			type: 'string',
+			enum: ['daily', 'weekly', 'monthly', 'yearly', 'manual'],
+			nullable: true, optional: false,
+		},
 		usersCount: {
 			type: 'number',
 			nullable: false, optional: false,
@@ -70,6 +90,10 @@ export const packedChannelSchema = {
 			nullable: false, optional: false,
 		},
 		isSensitive: {
+			type: 'boolean',
+			optional: false, nullable: false,
+		},
+		requirePublicWriteAccess: {
 			type: 'boolean',
 			optional: false, nullable: false,
 		},

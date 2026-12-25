@@ -28,7 +28,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<MkButton type="submit" rounded :disabled="processing" primary style="margin: 0 auto;">{{ i18n.ts.send }}</MkButton>
 
+				<!--
 				<MkInfo>{{ i18n.ts._forgotPassword.ifNoEmail }}</MkInfo>
+				-->
 			</div>
 		</form>
 		<div v-else>
@@ -43,7 +45,6 @@ import { ref, useTemplateRef } from 'vue';
 import MkModalWindow from '@/components/MkModalWindow.vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInput from '@/components/MkInput.vue';
-import MkInfo from '@/components/MkInfo.vue';
 import * as os from '@/os.js';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';

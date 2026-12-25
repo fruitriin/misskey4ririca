@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #label>{{ i18n.ts.info }}</template>
 				<XEditor :modelValue="role" readonly/>
 			</MkFolder>
-			<MkFolder v-if="role.target === 'manual'" defaultOpen>
+			<MkFolder defaultOpen>
 				<template #icon><i class="ti ti-users"></i></template>
 				<template #label>{{ i18n.ts.users }}</template>
 				<template #suffix>{{ role.usersCount }}</template>
@@ -47,7 +47,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkPagination>
 				</div>
 			</MkFolder>
-			<MkInfo v-else>{{ i18n.ts._role.isConditionalRole }}</MkInfo>
 		</div>
 	</div>
 </PageWithHeader>

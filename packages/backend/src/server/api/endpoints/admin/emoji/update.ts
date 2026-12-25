@@ -33,6 +33,21 @@ export const meta = {
 			code: 'SAME_NAME_EMOJI_EXISTS',
 			id: '7180fe9d-1ee3-bff9-647d-fe9896d2ffb8',
 		},
+		invalidExpressionCode: {
+			message: 'The name cannot be used as a code of an expression pack.',
+			code: 'INVALID_EXPRESSION_CODE',
+			id: 'c33c8a85-3780-432c-a94f-b08325aa8068',
+		},
+		expressionCategoryIsPack: {
+			message: 'The category of an emoji in a user pack is the pack itself and cannot be changed.',
+			code: 'EXPRESSION_CATEGORY_IS_PACK',
+			id: '70ae81a4-1d7c-44bf-984d-fc4b619d7147',
+		},
+		expressionNotInCurrentVersion: {
+			message: 'The emoji is not in the current version of its pack.',
+			code: 'EXPRESSION_NOT_IN_CURRENT_VERSION',
+			id: 'c267db3e-9304-4544-b148-51579573d81a',
+		},
 	},
 } as const;
 
@@ -71,6 +86,8 @@ export const paramDef = {
 				license: { type: 'string', nullable: true },
 				isSensitive: { type: 'boolean' },
 				localOnly: { type: 'boolean' },
+				hidden: { type: 'boolean', default: false },
+				conspicuousScale: { type: 'number', minimum: 1, maximum: 2 },
 				roleIdsThatCanBeUsedThisEmojiAsReaction: { type: 'array', items: {
 					type: 'string',
 				} },
@@ -108,6 +125,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				license: ps.license,
 				isSensitive: ps.isSensitive,
 				localOnly: ps.localOnly,
+				hidden: ps.hidden,
+				conspicuousScale: ps.conspicuousScale,
 				roleIdsThatCanBeUsedThisEmojiAsReaction: ps.roleIdsThatCanBeUsedThisEmojiAsReaction,
 			}, me);
 
@@ -115,6 +134,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				case null: return;
 				case 'NO_SUCH_EMOJI': throw new ApiError(meta.errors.noSuchEmoji);
 				case 'SAME_NAME_EMOJI_EXISTS': throw new ApiError(meta.errors.sameNameEmojiExists);
+				case 'INVALID_EXPRESSION_CODE': throw new ApiError(meta.errors.invalidExpressionCode);
+				case 'EXPRESSION_CATEGORY_IS_PACK': throw new ApiError(meta.errors.expressionCategoryIsPack);
+				case 'EXPRESSION_NOT_IN_CURRENT_VERSION': throw new ApiError(meta.errors.expressionNotInCurrentVersion);
 			}
 			// 網羅性チェック
 			const _mustBeNever: never = error;

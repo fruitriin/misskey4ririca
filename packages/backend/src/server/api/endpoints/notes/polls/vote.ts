@@ -4,7 +4,8 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import type { UsersRepository, PollsRepository, PollVotesRepository } from '@/models/_.js';
+import { DataSource } from 'typeorm';
+import type { UsersRepository, PollsRepository, PollVotesRepository, MiPollVote } from '@/models/_.js';
 import type { MiRemoteUser } from '@/models/User.js';
 import { IdService } from '@/core/IdService.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
@@ -80,6 +81,9 @@ export const paramDef = {
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(
+		@Inject(DI.db)
+		private db: DataSource,
+
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
 
@@ -151,12 +155,19 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			// Create vote
-			const vote = await this.pollVotesRepository.insertOne({
-				id: this.idService.gen(createdAt.getTime()),
-				noteId: note.id,
-				userId: me.id,
-				choice: ps.choice,
+			const inserted: MiPollVote[] = await this.db.transaction('READ COMMITTED', async transactionalEntityManager => {
+				await transactionalEntityManager.query('SELECT 1 FROM "user" WHERE "id" = $1 FOR KEY SHARE', [me.id]);
+				return await transactionalEntityManager.query(
+					'WITH "target" AS (SELECT "id" FROM "note" WHERE "id" = $4 FOR KEY SHARE) INSERT INTO "poll_vote" ("id", "noteId", "userId", "choice") SELECT $1, "id", $2, $3 FROM "target" RETURNING *',
+					[this.idService.gen(createdAt.getTime()), me.id, ps.choice, note.id],
+				);
 			});
+
+			if (inserted.length === 0) {
+				throw new ApiError(meta.errors.noSuchNote);
+			}
+
+			const vote = inserted[0];
 
 			// Increment votes count
 			const index = ps.choice + 1; // In SQL, array index is 1 based

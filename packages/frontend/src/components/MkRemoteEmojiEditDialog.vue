@@ -116,7 +116,7 @@ async function done() {
 .img {
 	display: block;
 	height: 64px;
-	width: 64px;
+	max-width: 100%;
 	object-fit: contain;
 }
 

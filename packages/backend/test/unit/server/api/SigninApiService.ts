@@ -8,6 +8,7 @@ import { SigninApiService } from '@/server/api/SigninApiService.js';
 import { SigninWithPasskeyApiService } from '@/server/api/SigninWithPasskeyApiService.js';
 import type { Config } from '@/config.js';
 import type { IdService } from '@/core/IdService.js';
+import type { UserEntityService } from '@/core/entities/UserEntityService.js';
 import type { LoggerService } from '@/core/LoggerService.js';
 import type { CaptchaService } from '@/core/CaptchaService.js';
 import type { UserAuthService } from '@/core/UserAuthService.js';
@@ -98,19 +99,15 @@ describe('SigninApiService', () => {
 describe('SigninWithPasskeyApiService', () => {
 	function createService(user: MiLocalUser | null) {
 		const usersRepository = { findOneBy: vi.fn(async () => user) };
-		const userProfilesRepository = { findOneByOrFail: vi.fn(async () => ({ userId: user?.id, usePasswordLessLogin: false })) };
-		const signinsRepository = { insert: vi.fn(async () => {}) };
-		const idService = { gen: vi.fn(() => 'signinId') };
-		const webAuthnService = { verifySignInWithPasskeyAuthentication: vi.fn(async () => user?.id ?? null) };
+		const signinService = { signin: vi.fn(async () => ({ finished: true })) };
+		const webAuthnService = { verifySignInWithPasskeyAuthentication: vi.fn(async () => ({ userId: user?.id ?? null, finished: true })) };
 
 		return new SigninWithPasskeyApiService(
 			config,
 			usersRepository as unknown as UsersRepository,
-			userProfilesRepository as unknown as UserProfilesRepository,
-			signinsRepository as unknown as SigninsRepository,
-			idService as unknown as IdService,
+			{} as UserEntityService,
 			{} as RateLimiterService,
-			{} as SigninService,
+			signinService as unknown as SigninService,
 			webAuthnService as unknown as WebAuthnService,
 			loggerService,
 		);
@@ -132,9 +129,8 @@ describe('SigninWithPasskeyApiService', () => {
 	test('proceeds past the user check for a user who is not deleted', async () => {
 		const { reply, res } = await signin(createService(createUser()));
 
-		// パスワードレスログインが無効なため、ユーザーの確認を通過した先で拒否される
-		expect(reply.statusCode).toBe(403);
-		expect(res).toEqual({ error: { id: '2d84773e-f7b7-4d0b-8f72-bb69b584c912' } });
+		expect(reply.statusCode).toBe(200);
+		expect(res).toEqual({ signinResponse: { finished: true } });
 	});
 
 	test('treats a deleted user as nonexistent', async () => {

@@ -9,8 +9,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 </div>
 <div v-else-if="!muted" :class="[$style.root, { [$style.children]: depth > 1 }]">
 	<div :class="$style.main">
-		<div v-if="note.channel" :class="$style.colorBar" :style="{ background: note.channel.color }"></div>
-		<MkAvatar :class="$style.avatar" :user="note.user" link preview/>
+		<div :class="$style.colorBar" :style="{ background: note.channel?.color }"></div>
+		<div :class="[$style.visibilityBar, { [$style.followersBar]: note.visibility === 'followers', [$style.specifiedBar]: note.visibility === 'specified', [$style.visibilityBarDisabled]: note.visibility === 'public' || note.visibility === 'home' }]"></div>
+		<MkAvatar :class="$style.avatar" :user="userOf(note)" :link="!note.anonymouslySendToUser && !note.anonymousChannelUsername" small/>
 		<div :class="$style.body">
 			<MkNoteHeader :class="$style.header" :note="note" :mini="true"/>
 			<div>
@@ -34,8 +35,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 <div v-else :class="$style.muted" @click="muted = false">
 	<I18n :src="i18n.ts.userSaysSomething" tag="small">
 		<template #name>
-			<MkA v-user-preview="note.userId" :to="userPage(note.user)">
-				<MkUserName :user="note.user"/>
+			<MkA v-user-preview="note.anonymouslySendToUser?.id ?? note.userId" :to="userPage(note.anonymouslySendToUser ?? note.user)">
+				<MkUserName :user="note.anonymouslySendToUser ?? note.user"/>
 			</MkA>
 		</template>
 	</I18n>
@@ -45,6 +46,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 <script lang="ts" setup>
 import { ref } from 'vue';
 import * as Misskey from 'misskey-js';
+import { hostname } from '@@/js/config.js';
 import MkNoteHeader from '@/components/MkNoteHeader.vue';
 import MkSubNoteContent from '@/components/MkSubNoteContent.vue';
 import MkCwButton from '@/components/MkCwButton.vue';
@@ -54,6 +56,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { userPage } from '@@/js/user.js';
 import { checkWordMute } from '@/utility/check-word-mute.js';
+import { prefer } from '@/preferences.js';
 
 const props = withDefaults(defineProps<{
 	note: Misskey.entities.Note | null;
@@ -65,9 +68,17 @@ const props = withDefaults(defineProps<{
 	depth: 1,
 });
 
+function userOf(note: Misskey.entities.Note): Misskey.entities.User {
+	return note.anonymousChannelUsername ? {
+		...note.user,
+		username: note.anonymousChannelUsername,
+		avatarUrl: `${location.origin}/identicon/@${note.anonymousChannelUsername}@${hostname}`,
+	} : note.user;
+}
+
 const muted = ref(props.note && $i ? checkWordMute(props.note, $i, $i.mutedWords) : false);
 
-const showContent = ref(false);
+const showContent = ref(props.note?.cw != null && prefer.s.autoOpenCws.some((word) => props.note!.cw!.includes(word)));
 const replies = ref<Misskey.entities.Note[]>([]);
 
 if (props.detail && props.note) {
@@ -94,16 +105,34 @@ if (props.detail && props.note) {
 
 .main {
 	display: flex;
+	position: relative;
 }
 
 .colorBar {
 	position: absolute;
-	top: 8px;
-	left: 8px;
+	top: -8px;
+	bottom: 0;
+	left: -24px;
 	width: 5px;
-	height: calc(100% - 8px);
 	border-radius: 999px;
 	pointer-events: none;
+}
+
+.visibilityBar {
+	position: absolute;
+	top: -8px;
+	right: -24px;
+	bottom: 0;
+	pointer-events: none;
+	border-right: 5px solid;
+}
+
+.followersBar {
+	border-right-style: dotted;
+}
+
+.specifiedBar {
+	border-radius: 2.5px;
 }
 
 .avatar {
@@ -153,6 +182,14 @@ if (props.detail && props.note) {
 		&.children {
 			padding: 10px 0 0 8px;
 		}
+
+		.colorBar {
+			left: -8px;
+		}
+
+		.visibilityBar {
+			right: -8px;
+		}
 	}
 }
 
@@ -172,5 +209,10 @@ if (props.detail && props.note) {
 	background-size: auto auto;
 	background-image: repeating-linear-gradient(135deg, transparent, transparent 10px, var(--color) 4px, var(--color) 14px);
 	border-radius: 8px;
+}
+
+.visibilityBarDisabled {
+	border-right-color: transparent;
+	user-select: none;
 }
 </style>

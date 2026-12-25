@@ -59,6 +59,7 @@ describe('Inbox LD signature verification', () => {
 					return { user: { uri, host: new URL(uri).hostname }, key: { keyPem: publicKey } };
 				},
 			},
+			{ createResolver: async () => ({ markLastAttempt: () => {} }) },
 			{},
 			{ inbox: vi.fn() },
 			{ inbox: vi.fn() },
@@ -73,6 +74,8 @@ describe('Inbox LD signature verification', () => {
 				activity: structuredClone(signedActivity),
 				signature: { keyId: `${relay}#main-key` },
 			},
+			attemptsMade: 0,
+			opts: { attempts: 8 },
 		} as Job<InboxJobData>;
 	}
 

@@ -43,6 +43,7 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		userId: { type: 'string', format: 'misskey:id' },
+		noteId: { type: 'string', format: 'misskey:id' },
 		comment: { type: 'string', minLength: 1, maxLength: 2048 },
 	},
 	required: ['userId', 'comment'],
@@ -61,18 +62,28 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				if (err.id === '15348ddd-432d-49c2-8a5a-8069753becff') throw new ApiError(meta.errors.noSuchUser);
 				throw err;
 			});
+			let targetUserId = targetUser.id;
+			let targetUserHost = targetUser.host;
 
 			if (targetUser.id === me.id) {
 				throw new ApiError(meta.errors.cannotReportYourself);
 			}
 
-			if (await this.roleService.isAdministrator(targetUser)) {
+			if (targetUserHost && !targetUser.username.includes('.') && await this.roleService.isAdministrator(targetUser)) {
 				throw new ApiError(meta.errors.cannotReportAdmin);
 			}
 
+			if (ps.noteId && !targetUserHost && targetUser.username.includes('.')) { // パブリックレターに対する通報の可能性がある
+				const note = await this.getterService.getNote(ps.noteId).catch(() => {});
+				if (note) {
+					targetUserId = note.userId;
+					targetUserHost = null;
+				}
+			}
+
 			await this.abuseReportService.report([{
-				targetUserId: targetUser.id,
-				targetUserHost: targetUser.host,
+				targetUserId,
+				targetUserHost,
 				reporterId: me.id,
 				reporterHost: null,
 				comment: ps.comment,

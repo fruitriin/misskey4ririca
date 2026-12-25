@@ -36,28 +36,35 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<template #prefix>@</template>
 				<template #suffix>@{{ host }}</template>
 			</MkInput>
+			<!-- some user-agents cannot initiate conditional mediation without a password field -->
+			<input :class="$style.password" type="password" autocomplete="current-password" tabindex="-1" @input="emit('passwordProvided', ($event.target as HTMLInputElement).value)" />
 			<MkButton type="submit" large primary rounded style="margin: 0 auto;" data-testid="signin-page-input-continue">{{ i18n.ts.continue }} <i class="ti ti-arrow-right"></i></MkButton>
 		</form>
 
 		<!-- パスワードレスログイン -->
-		<div :class="$style.orHr">
-			<p :class="$style.orMsg">{{ i18n.ts.or }}</p>
-		</div>
-		<div>
-			<MkButton type="submit" style="margin: auto auto;" large rounded primary gradate @click="emit('passkeyClick', $event)">
-				<i class="ti ti-device-usb" style="font-size: medium;"></i>{{ i18n.ts.signinWithPasskey }}
-			</MkButton>
-		</div>
+		<template v-if="!useConditionalMediation">
+			<div :class="$style.orHr">
+				<p :class="$style.orMsg">{{ i18n.ts.or }}</p>
+			</div>
+			<div>
+				<MkButton type="submit" style="margin: auto auto;" large rounded primary gradate @click="emit('passkeyClick', $event)">
+					<i class="ti ti-device-usb" style="font-size: medium;"></i>{{ i18n.ts.signinWithPasskey }}
+				</MkButton>
+			</div>
+		</template>
 	</div>
 </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, onUnmounted, ref } from 'vue';
 import { toUnicode } from 'punycode.js';
+import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/browser';
 
 import { query, extractDomain } from '@@/js/url.js';
 import { host as configHost } from '@@/js/config.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
 import type { OpenOnRemoteOptions } from '@/utility/please-login.js';
 import { i18n } from '@/i18n.js';
 import * as os from '@/os.js';
@@ -70,20 +77,54 @@ const props = withDefaults(defineProps<{
 	message?: string,
 	openOnRemote?: OpenOnRemoteOptions,
 	initialUsername?: string;
+	useConditionalMediation?: boolean,
 }>(), {
 	message: '',
 	openOnRemote: undefined,
 	initialUsername: undefined,
+	useConditionalMediation: false,
 });
 
 const emit = defineEmits<{
 	(ev: 'usernameSubmitted', v: string): void;
+	(ev: 'passwordProvided', v: string): void;
 	(ev: 'passkeyClick', v: PointerEvent): void;
+	(ev: 'done', v: { context: string, credential: AuthenticationResponseJSON }): void;
 }>();
 
 const host = toUnicode(configHost);
 
 const username = ref(props.initialUsername ?? '');
+const abortController = new AbortController();
+
+onMounted(() => {
+	if (!props.useConditionalMediation || !browserSupportsWebAuthn()) return;
+
+	misskeyApi('signin-with-passkey', {}, undefined, abortController.signal)
+		.then((response) => {
+			if (abortController.signal.aborted) return;
+
+			startAuthentication({ optionsJSON: response.option, useBrowserAutofill: true })
+				.then(credential => {
+					emit('done', {
+						context: response.context,
+						credential,
+					});
+				})
+				.catch(err => {
+					if (abortController.signal.aborted || err?.name === 'AbortError') return;
+					console.error(err);
+				});
+		})
+		.catch(err => {
+			if (abortController.signal.aborted || err?.name === 'AbortError') return;
+			console.error(err);
+		});
+});
+
+onUnmounted(() => {
+	abortController.abort();
+});
 
 //#region Open on remote
 function openRemote(options: OpenOnRemoteOptions, targetHost?: string): void {
@@ -172,6 +213,18 @@ async function specifyHostAndOpenRemote(options: OpenOnRemoteOptions): Promise<v
 	font-size: 24px;
 	line-height: 64px;
 	border-radius: 50%;
+}
+
+.password {
+	clip: rect(1px, 1px, 1px, 1px);
+	clip-path: inset(50%);
+	contain: strict;
+	height: 1px;
+	overflow: clip;
+	padding: 0;
+	position: absolute;
+	white-space: nowrap;
+	width: 1px;
 }
 
 .instanceManualSelectButton {

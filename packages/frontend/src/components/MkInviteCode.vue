@@ -27,7 +27,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="moderator">
 				<div :class="$style.label">{{ i18n.ts.inviteCodeCreator }}</div>
 				<div v-if="invite.createdBy" :class="$style.user">
-					<MkAvatar :user="invite.createdBy" :class="$style.avatar" link preview/>
+				<MkAvatar :user="invite.createdBy" :class="$style.avatar" link preview small/>
 					<MkUserName :user="invite.createdBy" :nowrap="false"/>
 					<div v-if="moderator">({{ invite.createdBy.id }})</div>
 				</div>
@@ -36,7 +36,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div v-if="invite.used">
 				<div :class="$style.label">{{ i18n.ts.registeredUserUsingInviteCode }}</div>
 				<div v-if="invite.usedBy" :class="$style.user">
-					<MkAvatar :user="invite.usedBy" :class="$style.avatar" link preview/>
+				<MkAvatar :user="invite.usedBy" :class="$style.avatar" link preview small/>
 					<MkUserName :user="invite.usedBy" :nowrap="false"/>
 					<div v-if="moderator">({{ invite.usedBy.id }})</div>
 				</div>

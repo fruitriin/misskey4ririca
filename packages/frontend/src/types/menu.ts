@@ -19,6 +19,7 @@ export interface MenuButton {
 	text: Text;
 	caption?: Text | null | undefined | ComputedRef<null | undefined>;
 	icon?: string;
+	suffixIcon?: string;
 	indicate?: boolean;
 	danger?: boolean;
 	active?: boolean | ComputedRef<boolean>;
@@ -49,6 +50,7 @@ export interface MenuLabel extends MenuBase {
 export interface MenuLink extends TextMenuBase {
 	type: 'link';
 	to: string;
+	suffixIcon?: string;
 	indicate?: boolean;
 	avatar?: Misskey.entities.User;
 }
@@ -58,6 +60,7 @@ export interface MenuA extends TextMenuBase {
 	href: string;
 	target?: string;
 	download?: string;
+	suffixIcon?: string;
 	indicate?: boolean;
 }
 

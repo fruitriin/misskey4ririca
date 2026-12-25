@@ -16,6 +16,7 @@ function createService() {
 	const userEntityService = { pack: vi.fn(async () => ({})) };
 	const driveFileEntityService = { pack: vi.fn(async () => ({})), packMany: vi.fn(async () => []) };
 	const idService = { parse: () => ({ date: new Date(0) }) };
+	const customEmojiService = { packEmojiIds: vi.fn(async () => undefined) };
 
 	const service = new PageEntityService(
 		pagesRepository as any,
@@ -24,6 +25,7 @@ function createService() {
 		userEntityService as any,
 		driveFileEntityService as any,
 		idService as any,
+		customEmojiService as any,
 	);
 	return { service, pagesRepository, driveFilesRepository };
 }
@@ -43,9 +45,11 @@ function createPage(content: MiPage['content']): MiPage {
 		eyeCatchingImageId: null,
 		eyeCatchingImage: null,
 		content,
+		emojiIds: null,
 		variables: [],
 		script: '',
 		visibility: 'public',
+		isShownInFeed: false,
 		visibleUserIds: [],
 		likedCount: 0,
 	};
@@ -132,7 +136,7 @@ describe('PageService', () => {
 				decrement: vi.fn(async () => undefined),
 			};
 			const db = { transaction: vi.fn(async (fn: (t: typeof transaction) => Promise<void>) => await fn(transaction)) };
-			const service = new PageService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any);
+			const service = new PageService(db as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, { resolveTextEmojiIds: vi.fn(async () => ({})) } as any);
 			const collectReferencedNotes = vi.spyOn(service, 'collectReferencedNotes');
 			return { service, transaction, collectReferencedNotes };
 		}

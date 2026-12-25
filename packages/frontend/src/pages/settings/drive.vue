@@ -28,6 +28,37 @@ SPDX-License-Identifier: AGPL-3.0-only
 							<template #value>{{ bytes(usage, 1) }}</template>
 						</MkKeyValue>
 					</FormSplit>
+					<template v-for="uploadBandwidth, i in uploadBandwidths" :key="i">
+						<div>
+							<div :class="$style.meter">
+								<div
+									:class="$style.meterValue"
+									:style="{
+										width: `${uploadBandwidth.usage / uploadBandwidth.capacity * 100}%`,
+										background: tinycolor({
+											h: 180 - (uploadBandwidth.usage / uploadBandwidth.capacity * 180),
+											s: 0.7,
+											l: 0.5,
+										}).toString(),
+									}"
+								/>
+							</div>
+						</div>
+						<FormSplit :minWidth="144">
+							<MkKeyValue>
+								<template #key>{{ i18n.ts._poll.duration }}</template>
+								<template #value>{{ hours(uploadBandwidth.duration) }}</template>
+							</MkKeyValue>
+							<MkKeyValue>
+								<template #key>{{ i18n.ts.capacity }}</template>
+								<template #value>{{ bytes(uploadBandwidth.capacity, 1) }}</template>
+							</MkKeyValue>
+							<MkKeyValue>
+								<template #key>{{ i18n.ts.inUse }}</template>
+								<template #value>{{ bytes(uploadBandwidth.usage, 1) }}</template>
+							</MkKeyValue>
+						</FormSplit>
+					</template>
 				</div>
 			</FormSection>
 		</SearchMarker>
@@ -45,11 +76,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<div class="_gaps_m">
 					<SearchMarker :keywords="['default', 'upload', 'folder']">
-						<FormLink @click="chooseUploadFolder()">
-							<SearchLabel>{{ i18n.ts.uploadFolder }}</SearchLabel>
-							<template #suffix>{{ uploadFolder ? uploadFolder.name : '-' }}</template>
-							<template #icon><i class="ti ti-folder"></i></template>
-						</FormLink>
+						<XUploadFolder/>
 					</SearchMarker>
 
 					<FormLink to="/settings/drive/cleaner">
@@ -57,12 +84,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</FormLink>
 
 					<SearchMarker :keywords="['keep', 'original', 'filename']">
-						<MkPreferenceContainer k="keepOriginalFilename">
-							<MkSwitch v-model="keepOriginalFilename">
-								<template #label><SearchLabel>{{ i18n.ts.keepOriginalFilename }}</SearchLabel></template>
-								<template #caption><SearchText>{{ i18n.ts.keepOriginalFilenameDescription }}</SearchText></template>
-							</MkSwitch>
-						</MkPreferenceContainer>
+						<XKeepOriginalFilename/>
 					</SearchMarker>
 
 					<SearchMarker :keywords="['always', 'default', 'mark', 'nsfw', 'sensitive', 'media', 'file']">
@@ -94,15 +116,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 							<div class="_gaps">
 								<div class="_gaps_s">
-									<XWatermarkItem
-										v-for="(preset, i) in prefer.r.watermarkPresets.value"
-										:key="preset.id"
-										:preset="preset"
-										@updatePreset="onUpdateWatermarkPreset(preset.id, $event)"
-										@del="onDeleteWatermarkPreset(preset.id)"
-									/>
-
-									<MkButton iconOnly rounded style="margin: 0 auto;" @click="addWatermarkPreset"><i class="ti ti-plus"></i></MkButton>
+									<SearchMarker :label="i18n.ts.watermark">
+										<XWatermarkPresets/>
+									</SearchMarker>
 
 									<SearchMarker :keywords="['sync', 'watermark', 'preset', 'devices']">
 										<MkSwitch :modelValue="watermarkPresetsSyncEnabled" @update:modelValue="changeWatermarkPresetsSyncEnabled">
@@ -114,11 +130,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 								<hr>
 
 								<SearchMarker :keywords="['default', 'watermark', 'preset']">
-									<MkPreferenceContainer k="defaultWatermarkPresetId">
-										<MkSelect v-model="defaultWatermarkPresetId" :items="[{ label: i18n.ts.none, value: null }, ...prefer.r.watermarkPresets.value.map(p => ({ label: p.name || i18n.ts.noName, value: p.id }))]">
-											<template #label><SearchLabel>{{ i18n.ts.defaultPreset }}</SearchLabel></template>
-										</MkSelect>
-									</MkPreferenceContainer>
+									<XDefaultWatermarkPresetId/>
 								</SearchMarker>
 							</div>
 						</MkFolder>
@@ -132,15 +144,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 							<div class="_gaps">
 								<div class="_gaps_s">
-									<XImageFrameItem
-										v-for="(preset, i) in prefer.r.imageFramePresets.value"
-										:key="preset.id"
-										:preset="preset"
-										@updatePreset="onUpdateImageFramePreset(preset.id, $event)"
-										@del="onDeleteImageFramePreset(preset.id)"
-									/>
-
-									<MkButton iconOnly rounded style="margin: 0 auto;" @click="addImageFramePreset"><i class="ti ti-plus"></i></MkButton>
+									<SearchMarker :label="i18n.ts.frame">
+										<XImageFramePresets/>
+									</SearchMarker>
 
 									<SearchMarker :keywords="['sync', 'frame', 'label', 'preset', 'devices']">
 										<MkSwitch :modelValue="imageFramePresetsSyncEnabled" @update:modelValue="changeImageFramePresetsSyncEnabled">
@@ -153,19 +159,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</SearchMarker>
 
 					<SearchMarker :keywords="['default', 'image', 'compression']">
-						<MkPreferenceContainer k="defaultImageCompressionLevel">
-							<MkSelect
-								v-model="defaultImageCompressionLevel" :items="[
-									{ label: i18n.ts.none, value: 0 },
-									{ label: `${i18n.ts.low} (${i18n.ts._compression._quality.high}; ${i18n.ts._compression._size.large})`, value: 1 },
-									{ label: `${i18n.ts.medium} (${i18n.ts._compression._quality.medium}; ${i18n.ts._compression._size.medium})`, value: 2 },
-									{ label: `${i18n.ts.high} (${i18n.ts._compression._quality.low}; ${i18n.ts._compression._size.small})`, value: 3 },
-								]"
-							>
-								<template #label><SearchLabel>{{ i18n.ts.defaultCompressionLevel }}</SearchLabel></template>
-								<template #caption><div v-html="i18n.ts.defaultCompressionLevel_description"></div></template>
-							</MkSelect>
-						</MkPreferenceContainer>
+						<XDefaultImageCompressionLevel/>
 					</SearchMarker>
 				</div>
 			</FormSection>
@@ -177,19 +171,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 				<div class="_gaps_m">
 					<SearchMarker :keywords="['default', 'video', 'compression']">
-						<MkPreferenceContainer k="defaultVideoCompressionLevel">
-							<MkSelect
-								v-model="defaultVideoCompressionLevel" :items="[
-									{ label: i18n.ts.none, value: 0 },
-									{ label: `${i18n.ts.low} (${i18n.ts._compression._quality.high}; ${i18n.ts._compression._size.large})`, value: 1 },
-									{ label: `${i18n.ts.medium} (${i18n.ts._compression._quality.medium}; ${i18n.ts._compression._size.medium})`, value: 2 },
-									{ label: `${i18n.ts.high} (${i18n.ts._compression._quality.low}; ${i18n.ts._compression._size.small})`, value: 3 },
-								]"
-							>
-								<template #label><SearchLabel>{{ i18n.ts.defaultCompressionLevel }}</SearchLabel></template>
-								<template #caption><div v-html="i18n.ts.defaultCompressionLevel_description"></div></template>
-							</MkSelect>
-						</MkPreferenceContainer>
+						<XDefaultVideoCompressionLevel/>
 					</SearchMarker>
 				</div>
 			</FormSection>
@@ -198,60 +180,51 @@ SPDX-License-Identifier: AGPL-3.0-only
 </SearchMarker>
 </template>
 
+<script lang="ts">
+const durationFormat = Intl.DurationFormat && new Intl.DurationFormat(navigator.language);
+
+function hours(duration: number) {
+	return durationFormat?.format({ hours: duration / 36e5 }) ?? hms(duration, { textFormat: 'locale' });
+}
+</script>
+
 <script lang="ts" setup>
 import { computed, defineAsyncComponent, ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import tinycolor from 'tinycolor2';
-import XWatermarkItem from './drive.WatermarkItem.vue';
-import XImageFrameItem from './drive.ImageFrameItem.vue';
-import type { WatermarkPreset } from '@/utility/watermark/WatermarkRenderer.js';
-import type { ImageFramePreset } from '@/utility/image-frame-renderer/ImageFrameRenderer.js';
 import FormLink from '@/components/form/link.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
-import MkSelect from '@/components/MkSelect.vue';
 import FormSection from '@/components/form/section.vue';
 import MkKeyValue from '@/components/MkKeyValue.vue';
 import FormSplit from '@/components/form/split.vue';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import bytes from '@/filters/bytes.js';
+import { hms } from '@/filters/hms.js';
 import MkChart from '@/components/MkChart.vue';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { ensureSignin } from '@/i.js';
 import { prefer } from '@/preferences.js';
-import MkPreferenceContainer from '@/components/MkPreferenceContainer.vue';
 import MkFeatureBanner from '@/components/MkFeatureBanner.vue';
-import { selectDriveFolder } from '@/utility/drive.js';
 import MkFolder from '@/components/MkFolder.vue';
-import MkButton from '@/components/MkButton.vue';
 import { genId } from '@/utility/id.js';
+import XUploadFolder from '@/preferences/controls/uploadFolder.vue';
+import XKeepOriginalFilename from '@/preferences/controls/keepOriginalFilename.vue';
+import XWatermarkPresets from '@/preferences/controls/watermarkPresets.vue';
+import XDefaultWatermarkPresetId from '@/preferences/controls/defaultWatermarkPresetId.vue';
+import XImageFramePresets from '@/preferences/controls/imageFramePresets.vue';
+import XDefaultImageCompressionLevel from '@/preferences/controls/defaultImageCompressionLevel.vue';
+import XDefaultVideoCompressionLevel from '@/preferences/controls/defaultVideoCompressionLevel.vue';
 
 const $i = ensureSignin();
 
 const fetching = ref(true);
 const usage = ref<number | null>(null);
 const capacity = ref<number | null>(null);
-const uploadFolder = ref<Misskey.entities.DriveFolder | null>(null);
+const uploadBandwidths = ref<Misskey.entities.DriveResponse['uploadBandwidths'] | null>(null);
 const alwaysMarkNsfw = ref($i.alwaysMarkNsfw);
 const autoSensitive = ref($i.autoSensitive);
-
-const meterStyle = computed(() => {
-	if (!capacity.value || !usage.value) return {};
-	return {
-		width: `${usage.value / capacity.value * 100}%`,
-		background: tinycolor({
-			h: 180 - (usage.value / capacity.value * 180),
-			s: 0.7,
-			l: 0.5,
-		}).toHslString(),
-	};
-});
-
-const keepOriginalFilename = prefer.model('keepOriginalFilename');
-const defaultWatermarkPresetId = prefer.model('defaultWatermarkPresetId');
-const defaultImageCompressionLevel = prefer.model('defaultImageCompressionLevel');
-const defaultVideoCompressionLevel = prefer.model('defaultVideoCompressionLevel');
 
 const watermarkPresetsSyncEnabled = ref(prefer.isSyncEnabled('watermarkPresets'));
 
@@ -281,106 +254,24 @@ function changeImageFramePresetsSyncEnabled(value: boolean) {
 	}
 }
 
+const meterStyle = computed(() => {
+	if (!capacity.value || !usage.value) return {};
+	return {
+		width: `${usage.value / capacity.value * 100}%`,
+		background: tinycolor({
+			h: 180 - (usage.value / capacity.value * 180),
+			s: 0.7,
+			l: 0.5,
+		}).toHslString(),
+	};
+});
+
 misskeyApi('drive').then(info => {
 	capacity.value = info.capacity;
 	usage.value = info.usage;
+	uploadBandwidths.value = info.uploadBandwidths;
 	fetching.value = false;
 });
-
-if (prefer.s.uploadFolder) {
-	misskeyApi('drive/folders/show', {
-		folderId: prefer.s.uploadFolder,
-	}).then(response => {
-		uploadFolder.value = response;
-	});
-}
-
-function chooseUploadFolder() {
-	selectDriveFolder(null).then(async ({ canceled, folders }) => {
-		if (canceled) return;
-		prefer.commit('uploadFolder', folders[0] ? folders[0].id : null);
-		os.success();
-		if (prefer.s.uploadFolder) {
-			uploadFolder.value = await misskeyApi('drive/folders/show', {
-				folderId: prefer.s.uploadFolder,
-			});
-		} else {
-			uploadFolder.value = null;
-		}
-	});
-}
-
-async function addWatermarkPreset() {
-	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkWatermarkEditorDialog.vue').then(x => x.default), {
-		presetEditMode: true,
-		preset: null,
-		layers: [],
-	}, {
-		presetOk: (preset) => {
-			prefer.commit('watermarkPresets', [...prefer.s.watermarkPresets, preset]);
-		},
-		closed: () => dispose(),
-	});
-}
-
-function onUpdateWatermarkPreset(id: string, preset: WatermarkPreset) {
-	const index = prefer.s.watermarkPresets.findIndex(p => p.id === id);
-	if (index !== -1) {
-		prefer.commit('watermarkPresets', [
-			...prefer.s.watermarkPresets.slice(0, index),
-			preset,
-			...prefer.s.watermarkPresets.slice(index + 1),
-		]);
-	}
-}
-
-function onDeleteWatermarkPreset(id: string) {
-	const index = prefer.s.watermarkPresets.findIndex(p => p.id === id);
-	if (index !== -1) {
-		prefer.commit('watermarkPresets', [
-			...prefer.s.watermarkPresets.slice(0, index),
-			...prefer.s.watermarkPresets.slice(index + 1),
-		]);
-
-		if (prefer.s.defaultWatermarkPresetId === id) {
-			prefer.commit('defaultWatermarkPresetId', null);
-		}
-	}
-}
-
-function onUpdateImageFramePreset(id: string, preset: ImageFramePreset) {
-	const index = prefer.s.imageFramePresets.findIndex(p => p.id === id);
-	if (index !== -1) {
-		prefer.commit('imageFramePresets', [
-			...prefer.s.imageFramePresets.slice(0, index),
-			preset,
-			...prefer.s.imageFramePresets.slice(index + 1),
-		]);
-	}
-}
-
-function onDeleteImageFramePreset(id: string) {
-	const index = prefer.s.imageFramePresets.findIndex(p => p.id === id);
-	if (index !== -1) {
-		prefer.commit('imageFramePresets', [
-			...prefer.s.imageFramePresets.slice(0, index),
-			...prefer.s.imageFramePresets.slice(index + 1),
-		]);
-	}
-}
-
-async function addImageFramePreset() {
-	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkImageFrameEditorDialog.vue').then(x => x.default), {
-		presetEditMode: true,
-		preset: null,
-		params: null,
-	}, {
-		presetOk: (preset) => {
-			prefer.commit('imageFramePresets', [...prefer.s.imageFramePresets, preset]);
-		},
-		closed: () => dispose(),
-	});
-}
 
 function saveProfile() {
 	misskeyApi('i/update', {

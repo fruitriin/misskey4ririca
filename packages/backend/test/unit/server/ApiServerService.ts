@@ -59,6 +59,7 @@ describe('ApiServerService routing', () => {
 			{} as never,
 			{} as never,
 			{} as never,
+			{} as never,
 		);
 		fastify.register(service.createServer, { prefix: '/api' });
 		await fastify.ready();

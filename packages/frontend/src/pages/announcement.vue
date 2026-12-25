@@ -23,10 +23,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 						<i v-else-if="announcement.icon === 'error'" class="ti ti-circle-x" style="color: var(--MI_THEME-error);"></i>
 						<i v-else-if="announcement.icon === 'success'" class="ti ti-check" style="color: var(--MI_THEME-success);"></i>
 					</span>
-					<Mfm :text="announcement.title" class="_selectable"/>
+					<Mfm :text="announcement.title" class="_selectable" :emojiUrls="announcement.emojis" :emojiIds="announcement.emojiIds"/>
 				</div>
 				<div :class="$style.content">
-					<Mfm :text="announcement.text" class="_selectable"/>
+					<Mfm :text="announcement.text" class="_selectable" :emojiUrls="announcement.emojis" :emojiIds="announcement.emojiIds"/>
 					<img v-if="announcement.imageUrl" :src="announcement.imageUrl"/>
 					<div style="margin-top: 8px; opacity: 0.7; font-size: 85%;">
 						{{ i18n.ts.createdAt }}: <MkTime :time="announcement.createdAt" mode="detail"/>
@@ -140,8 +140,11 @@ definePage(() => ({
 .content {
 	> img {
 		display: block;
-		max-height: 300px;
-		max-width: 100%;
+		width: calc(100% + 32px);
+		margin: -104px -16px;
+		mask-image: linear-gradient(to top, black 0, transparent 100%);
+		pointer-events: none;
+		user-select: none;
 	}
 }
 

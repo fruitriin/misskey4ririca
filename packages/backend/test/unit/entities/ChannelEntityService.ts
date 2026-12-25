@@ -11,6 +11,7 @@ import type { ChannelFavoritesRepository, ChannelFollowingsRepository, ChannelMu
 import type { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import type { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import type { IdService } from '@/core/IdService.js';
+import type { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 describe('ChannelEntityService pinned notes', () => {
 	const pinIds = Array.from({ length: 50 }, (_, i) => `note${i}`);
@@ -40,7 +41,7 @@ describe('ChannelEntityService pinned notes', () => {
 
 		service = new ChannelEntityService(
 			channels, mock<ChannelFollowingsRepository>(), mock<ChannelFavoritesRepository>(),
-			mock<ChannelMutingRepository>(), notes, driveFiles, noteEntities, mock<DriveFileEntityService>(), ids,
+			mock<ChannelMutingRepository>(), notes, driveFiles, noteEntities, mock<DriveFileEntityService>(), ids, mock<CustomEmojiService>(),
 		);
 	});
 

@@ -164,6 +164,14 @@ export const packedUserLiteSchema = {
 				type: 'string',
 			},
 		},
+		emojiIds: {
+			type: 'object',
+			nullable: false, optional: true,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		onlineStatus: {
 			type: 'string',
 			nullable: false, optional: false,
@@ -343,6 +351,15 @@ export const packedUserDetailedNotMeOnlySchema = {
 			type: 'object',
 			nullable: true, optional: false,
 			ref: 'Page',
+		},
+		pinnedGalleryPostId: {
+			type: 'string',
+			nullable: true, optional: false,
+		},
+		pinnedGalleryPost: {
+			type: 'object',
+			nullable: true, optional: false,
+			ref: 'GalleryPost',
 		},
 		publicReactions: {
 			type: 'boolean',
@@ -540,6 +557,10 @@ export const packedMeDetailedOnlySchema = {
 			type: 'boolean',
 			nullable: false, optional: false,
 		},
+		hasUnreadExpressionPack: {
+			type: 'boolean',
+			nullable: false, optional: false,
+		},
 		unreadAnnouncements: {
 			type: 'array',
 			nullable: false, optional: false,
@@ -623,6 +644,7 @@ export const packedMeDetailedOnlySchema = {
 				followRequestAccepted: { optional: true, ...notificationRecieveConfig },
 				roleAssigned: { optional: true, ...notificationRecieveConfig },
 				chatRoomInvitationReceived: { optional: true, ...notificationRecieveConfig },
+				gameInvitationReceived: { optional: true, ...notificationRecieveConfig },
 				achievementEarned: { optional: true, ...notificationRecieveConfig },
 				app: { optional: true, ...notificationRecieveConfig },
 				test: { optional: true, ...notificationRecieveConfig },

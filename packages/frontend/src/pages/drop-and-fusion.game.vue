@@ -49,7 +49,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							:leaveToClass="$style.transition_stock_leaveTo"
 							:moveClass="$style.transition_stock_move"
 						>
-							<img v-for="x in stock" :key="x.id" :src="getTextureImageUrl(x.mono)" style="width: 32px; vertical-align: bottom;"/>
+							<img v-for="x in stock" :key="x.id" :src="getTextureImageUrl(x.mono)" style="width: 32px; vertical-align: bottom;" :style="{ scale: monoDefinitions.find(def => def.id === x.mono.id)!.spriteScale }"/>
 						</TransitionGroup>
 					</div>
 				</div>
@@ -78,7 +78,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 						:moveClass="$style.transition_picked_move"
 						mode="out-in"
 					>
-						<img v-if="currentPick" :key="currentPick.id" :src="getTextureImageUrl(currentPick.mono)" :class="$style.currentMono" :style="{ marginBottom: -((currentPick?.mono.sizeY * viewScale) / 2) + 'px', left: -((currentPick?.mono.sizeX * viewScale) / 2) + 'px', width: `${currentPick?.mono.sizeX * viewScale}px` }"/>
+						<img v-if="currentPick" :key="currentPick.id" :src="getTextureImageUrl(currentPick.mono)" :class="$style.currentMono" :style="{ marginBottom: -((currentPick?.mono.sizeY * viewScale * monoDefinitions.find(x => x.id === currentPick?.mono.id)?.spriteScale!) / 2) + 'px', left: -((currentPick?.mono.sizeX * viewScale * monoDefinitions.find(x => x.id === currentPick?.mono.id)?.spriteScale!) / 2) + 'px', width: `${currentPick?.mono.sizeX * viewScale * monoDefinitions.find(x => x.id === currentPick?.mono.id)?.spriteScale!}px` }"/>
 					</Transition>
 					<template v-if="dropReady && currentPick">
 						<img src="/client-assets/drop-and-fusion/drop-arrow.svg" :class="$style.currentMonoArrow"/>
@@ -172,7 +172,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<div>FUSION RECIPE</div>
 					<div>
 						<div v-for="(mono, i) in game.monoDefinitions.sort((a, b) => a.level - b.level)" :key="mono.id" style="display: inline-block;">
-							<img :src="getTextureImageUrl(mono)" style="width: 32px; vertical-align: bottom;"/>
+							<img :src="getTextureImageUrl(mono)" style="width: 32px; vertical-align: bottom;" :style="{ scale: monoDefinitions.find(x => x.id === mono.id)!.spriteScale }">
 							<div v-if="i < game.monoDefinitions.length - 1" style="display: inline-block; margin-left: 4px; vertical-align: bottom;"><i class="ti ti-arrow-big-right"></i></div>
 						</div>
 					</div>
@@ -511,8 +511,80 @@ const SWEETS_MONOS: FrontendMonoDefinition[] = [{
 	spriteScale: 1,
 }];
 
+const _10SECARISA_MONOS: FrontendMonoDefinition[] = [{
+	id: 'ac23eaf4-ff7a-4848-9071-4133b963c16a',
+	sfxPitch: 0.25,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/10.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 1.4,
+}, {
+	id: '9428fd5f-a97b-42c9-84bc-5b589decab29',
+	sfxPitch: 0.5,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/09.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 1.5,
+}, {
+	id: '872441e1-fefe-43d2-9693-d8d7bf8fb685',
+	sfxPitch: 0.75,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/08.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 1.4,
+}, {
+	id: '7ad2c550-f634-482a-948a-83dfadcffdc3',
+	sfxPitch: 1,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/07.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 1.7,
+}, {
+	id: '6e0861f6-e971-4066-bcc2-930c196dd307',
+	sfxPitch: 1.5,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/06.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 2.1,
+}, {
+	id: '5ec29f34-d1f2-4d47-b333-267b6f25261e',
+	sfxPitch: 2,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/05.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 2.4,
+}, {
+	id: '4ba4a70f-0a87-48b2-8ff7-10bd6248acca',
+	sfxPitch: 2.5,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/04.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 2.3,
+}, {
+	id: '3e15e087-25c9-4ae8-9e0b-d50269f9c91e',
+	sfxPitch: 3,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/03.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 2.8,
+}, {
+	id: '2f051890-0fa4-470b-b8f7-3782414d7016',
+	sfxPitch: 3.5,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/02.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 3.8,
+}, {
+	id: '1904602c-418f-42d7-ac9e-69ee996044ea',
+	sfxPitch: 4,
+	img: '/client-assets/drop-and-fusion/10secarisa_monos/01.png',
+	imgSizeX: 1280,
+	imgSizeY: 1280,
+	spriteScale: 4,
+}];
+
 const props = defineProps<{
-	gameMode: 'normal' | 'square' | 'yen' | 'sweets' | 'space';
+	gameMode: 'normal' | 'square' | 'yen' | 'sweets' | 'space' | '10secarisa';
 	mute: boolean;
 }>();
 
@@ -526,6 +598,7 @@ const monoDefinitions = computed(() => {
 		props.gameMode === 'yen' ? YEN_MONOS :
 		props.gameMode === 'sweets' ? SWEETS_MONOS :
 		props.gameMode === 'space' ? NORAML_MONOS :
+		props.gameMode === '10secarisa' ? _10SECARISA_MONOS :
 		[] as never;
 });
 
@@ -534,6 +607,7 @@ function getScoreUnit(gameMode: string) {
 		gameMode === 'square' ? 'pt' :
 		gameMode === 'yen' ? '円' :
 		gameMode === 'sweets' ? 'kcal' :
+		gameMode === '10secarisa' ? 'あり' :
 		'' as never;
 }
 
@@ -1208,13 +1282,14 @@ onMounted(async () => {
 
 	await start();
 
-	const bgmBuffer = await sound.loadAudio('/client-assets/drop-and-fusion/bgm_1.mp3');
+	const bgmBuffer = await sound.loadAudio(props.gameMode === '10secarisa' ? '/client-assets/drop-and-fusion/chang.mp3' : '/client-assets/drop-and-fusion/bgm_1.mp3');
 	if (!bgmBuffer) return;
 	bgmNodes = sound.createSourceNode(bgmBuffer, {
 		volume: props.mute ? 0 : bgmVolume.value,
 	});
 	if (!bgmNodes) return;
 	bgmNodes.soundSource.loop = true;
+	bgmNodes.soundSource.loopStart = props.gameMode === '10secarisa' ? 32 / 3 : 0;
 	bgmNodes.soundSource.start();
 });
 

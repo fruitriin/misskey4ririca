@@ -23,9 +23,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</template>
 			</span>
 			<span :class="$style.bodyName">{{ role.name }}</span>
-			<template v-if="detailed && 'target' in role && 'usersCount' in role">
-				<span v-if="role.target === 'manual'" :class="$style.bodyUsers">{{ role.usersCount }} users</span>
-				<span v-else-if="role.target === 'conditional'" :class="$style.bodyUsers">? users</span>
+			<template v-if="detailed && 'usersCount' in role">
+				<span :class="$style.bodyUsers">{{ role.usersCount }} users</span>
 			</template>
 		</div>
 		<div :class="$style.bodyDescription">{{ role.description }}</div>

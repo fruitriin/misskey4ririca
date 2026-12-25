@@ -11,7 +11,7 @@ import { findOne } from 'domutils';
 import { extractCustomEmojisFromMfm, extractCustomEmojisFromProfileFields } from '@/misc/extract-custom-emojis-from-mfm.js';
 import { extractHashtags } from '@/misc/extract-hashtags.js';
 import * as Acct from '@/misc/acct.js';
-import type { UsersRepository, DriveFilesRepository, MiMeta, UserProfilesRepository, PagesRepository } from '@/models/_.js';
+import type { UsersRepository, DriveFilesRepository, MiMeta, UserProfilesRepository, PagesRepository, GalleryPostsRepository } from '@/models/_.js';
 import type { MiLocalUser, MiUser } from '@/models/User.js';
 import { birthdaySchema, descriptionSchema, fieldNameSchema, fieldValueSchema, followedMessageSchema, locationSchema, nameSchema } from '@/models/User.js';
 import { MAX_USER_EMOJIS } from '@/const.js';
@@ -23,6 +23,7 @@ import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { GlobalEventService } from '@/core/GlobalEventService.js';
 import { UserFollowingService } from '@/core/UserFollowingService.js';
 import { AccountUpdateService } from '@/core/AccountUpdateService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { HashtagService } from '@/core/HashtagService.js';
 import { DI } from '@/di-symbols.js';
@@ -210,6 +211,7 @@ export const paramDef = {
 		followersVisibility: { type: 'string', enum: ['public', 'followers', 'private'] },
 		chatScope: { type: 'string', enum: ['everyone', 'followers', 'following', 'mutual', 'none'] },
 		pinnedPageId: { type: 'string', format: 'misskey:id', nullable: true },
+		pinnedGalleryPostId: { type: 'string', format: 'misskey:id', nullable: true },
 		mutedWords: muteWords,
 		hardMutedWords: muteWords,
 		mutedInstances: { type: 'array', items: {
@@ -233,6 +235,7 @@ export const paramDef = {
 				followRequestAccepted: notificationRecieveConfig,
 				roleAssigned: notificationRecieveConfig,
 				chatRoomInvitationReceived: notificationRecieveConfig,
+				gameInvitationReceived: notificationRecieveConfig,
 				achievementEarned: notificationRecieveConfig,
 				app: notificationRecieveConfig,
 				test: notificationRecieveConfig,
@@ -271,6 +274,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.pagesRepository)
 		private pagesRepository: PagesRepository,
 
+		@Inject(DI.galleryPostsRepository)
+		private galleryPostsRepository: GalleryPostsRepository,
+
 		private userEntityService: UserEntityService,
 		private driveFileEntityService: DriveFileEntityService,
 		private globalEventService: GlobalEventService,
@@ -284,6 +290,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private httpRequestService: HttpRequestService,
 		private avatarDecorationService: AvatarDecorationService,
 		private utilityService: UtilityService,
+		private customEmojiService: CustomEmojiService,
 	) {
 		super(meta, paramDef, async (ps, _user, token) => {
 			const user = await this.usersRepository.findOneByOrFail({ id: _user.id }) as MiLocalUser;
@@ -456,6 +463,16 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				profileUpdates.pinnedPageId = null;
 			}
 
+			if (ps.pinnedGalleryPostId) {
+				const galleryPost = await this.galleryPostsRepository.findOneBy({ id: ps.pinnedGalleryPostId, userId: user.id });
+
+				if (galleryPost == null) throw new ApiError(meta.errors.noSuchPage);
+
+				profileUpdates.pinnedGalleryPostId = galleryPost.id;
+			} else if (ps.pinnedGalleryPostId === null) {
+				profileUpdates.pinnedGalleryPostId = null;
+			}
+
 			if (ps.fields) {
 				profileUpdates.fields = ps.fields
 					.filter(x => typeof x.name === 'string' && x.name.trim() !== '' && typeof x.value === 'string' && x.value.trim() !== '')
@@ -532,7 +549,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				emojis = emojis.concat(extractCustomEmojisFromMfm(tokens));
 			}
 
-			updates.emojis = [...new Set(emojis)].slice(0, MAX_USER_EMOJIS);
+			updates.emojiIds = await this.customEmojiService.resolveEmojiCodes(user.id, [...new Set(emojis)].slice(0, MAX_USER_EMOJIS));
+			updates.emojis = Object.keys(updates.emojiIds);
 			updates.tags = tags;
 
 			// ハッシュタグ更新

@@ -18,6 +18,7 @@ import { IdService } from '@/core/IdService.js';
 import { MAX_PAGE_BLOCK_DEPTH, MAX_PAGE_BLOCKS } from '@/const.js';
 import { UserEntityService } from './UserEntityService.js';
 import { DriveFileEntityService } from './DriveFileEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 @Injectable()
 export class PageEntityService {
@@ -34,6 +35,7 @@ export class PageEntityService {
 		private userEntityService: UserEntityService,
 		private driveFileEntityService: DriveFileEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -117,8 +119,11 @@ export class PageEntityService {
 			title: page.title,
 			name: page.name,
 			summary: page.summary,
+			emojis: this.customEmojiService.packEmojiIds(page.emojiIds),
+			emojiIds: page.emojiIds ?? undefined,
 			hideTitleWhenPinned: page.hideTitleWhenPinned,
 			alignCenter: page.alignCenter,
+			isShownInFeed: page.isShownInFeed,
 			font: page.font,
 			script: page.script,
 			eyeCatchingImageId: page.eyeCatchingImageId,

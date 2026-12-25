@@ -62,6 +62,21 @@ export const packedNoteSchema = {
 			optional: true, nullable: true,
 			ref: 'Note',
 		},
+		anonymouslySendToUserId: {
+			type: 'string',
+			optional: true, nullable: true,
+			format: 'id',
+			example: 'xxxxxxxxxx',
+		},
+		anonymouslySendToUser: {
+			type: 'object',
+			optional: true, nullable: true,
+			ref: 'UserLite',
+		},
+		anonymousChannelUsername: {
+			type: 'string',
+			optional: true, nullable: false,
+		},
 		isHidden: {
 			type: 'boolean',
 			optional: true, nullable: false,
@@ -159,6 +174,14 @@ export const packedNoteSchema = {
 				anyOf: [{
 					type: 'string',
 				}],
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
 			},
 		},
 		channelId: {

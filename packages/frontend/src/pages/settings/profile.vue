@@ -14,6 +14,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</SearchMarker>
 				</div>
 			</div>
+			<SearchMarker :keywords="['pinned', 'gallery', 'post']">
+				<MkButton :disabled="!hasPinnedGalleryPost" primary rounded :class="$style.galleryPostRemove" @click="removePinnedGalleryPost"><SearchLabel>{{ i18n.ts.unpin }} ({{ i18n.ts.gallery }})</SearchLabel></MkButton>
+			</SearchMarker>
 			<div :class="$style.avatarContainer">
 				<MkAvatar :class="$style.avatar" :user="$i" forceShowDecoration @click="changeAvatar"/>
 				<div class="_buttonsCenter">
@@ -189,6 +192,7 @@ import { replaceCurrentAccountData, updateCurrentAccount } from '@/accounts.js';
 const $i = ensureSignin();
 
 const reactionAcceptance = store.model('reactionAcceptance');
+const hasPinnedGalleryPost = ref(!!$i.pinnedGalleryPostId);
 
 function assertVaildLang(lang: string | null): lang is keyof typeof langmap {
 	return lang != null && lang in langmap;
@@ -213,6 +217,13 @@ watch(() => profile, () => {
 
 const fields = ref($i.fields.map(field => ({ id: genId(), name: field.name, value: field.value })) ?? []);
 const fieldEditMode = ref(false);
+
+function removePinnedGalleryPost() {
+	os.apiWithDialog('i/update', {
+		pinnedGalleryPostId: null,
+	});
+	hasPinnedGalleryPost.value = false;
+}
 
 function addField() {
 	fields.value.push({
@@ -463,6 +474,12 @@ definePage(() => ({
 .bannerEdit {
 	position: absolute;
 	top: 16px;
+	right: 16px;
+}
+
+.galleryPostRemove {
+	position: absolute;
+	bottom: 16px;
 	right: 16px;
 }
 

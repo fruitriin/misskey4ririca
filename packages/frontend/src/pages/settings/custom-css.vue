@@ -16,7 +16,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, watch, computed } from 'vue';
+import { ref, watch, computed, onMounted, onUnmounted } from 'vue';
 import MkCodeEditor from '@/components/MkCodeEditor.vue';
 import FormInfo from '@/components/MkInfo.vue';
 import { isSafeMode } from '@@/js/config.js';
@@ -27,6 +27,21 @@ import { definePage } from '@/page.js';
 import { miLocalStorage } from '@/local-storage.js';
 
 const localCustomCss = ref(miLocalStorage.getItem('customCss') ?? '');
+
+let customCss: HTMLStyleElement | null = null;
+
+onMounted(() => {
+	customCss = window.document.getElementById('customCss') as HTMLStyleElement | null;
+	if (customCss != null) {
+		customCss.disabled = true;
+	}
+});
+
+onUnmounted(() => {
+	if (customCss != null) {
+		customCss.disabled = false;
+	}
+});
 
 async function apply() {
 	miLocalStorage.setItem('customCss', localCustomCss.value);

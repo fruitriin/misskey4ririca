@@ -49,6 +49,7 @@ import { NotificationService } from './NotificationService.js';
 import { PollService } from './PollService.js';
 import { PushNotificationService } from './PushNotificationService.js';
 import { QueryService } from './QueryService.js';
+import { PartitionMigrationStateService } from './PartitionMigrationStateService.js';
 import { ReactionService } from './ReactionService.js';
 import { ReactionsBufferingService } from './ReactionsBufferingService.js';
 import { RelayService } from './RelayService.js';
@@ -72,11 +73,19 @@ import { UtilityService } from './UtilityService.js';
 import { FileInfoService } from './FileInfoService.js';
 import { SearchService } from './SearchService.js';
 import { ClipService } from './ClipService.js';
+import { ExpressionPackService } from './ExpressionPackService.js';
+import { ContractService } from './ContractService.js';
+import { ExpressionReviewService } from './ExpressionReviewService.js';
+import { ExpressionRequestService } from './ExpressionRequestService.js';
+import { ExpressionDiscussionService } from './ExpressionDiscussionService.js';
 import { FeaturedService } from './FeaturedService.js';
 import { FanoutTimelineService } from './FanoutTimelineService.js';
 import { ChannelFollowingService } from './ChannelFollowingService.js';
 import { ChatService } from './ChatService.js';
 import { RegistryApiService } from './RegistryApiService.js';
+import { FeedService } from './FeedService.js';
+import { GamesListingService } from './GamesListingService.js';
+import { GamesService } from './GamesService.js';
 import { ReversiService } from './ReversiService.js';
 import { PageService } from './PageService.js';
 
@@ -104,6 +113,7 @@ import { BlockingEntityService } from './entities/BlockingEntityService.js';
 import { ChannelEntityService } from './entities/ChannelEntityService.js';
 import { ChatEntityService } from './entities/ChatEntityService.js';
 import { ClipEntityService } from './entities/ClipEntityService.js';
+import { ExpressionPackEntityService } from './entities/ExpressionPackEntityService.js';
 import { DriveFileEntityService } from './entities/DriveFileEntityService.js';
 import { DriveFolderEntityService } from './entities/DriveFolderEntityService.js';
 import { EmojiEntityService } from './entities/EmojiEntityService.js';
@@ -156,6 +166,7 @@ import { QueueService } from './QueueService.js';
 import { LoggerService } from './LoggerService.js';
 import { TelemetryService } from './telemetry/TelemetryService.js';
 import type { Provider } from '@nestjs/common';
+import { CirculationService } from './CirculationService.js';
 
 //#region 文字列ベースでのinjection用(循環参照対応のため)
 const $LoggerService: Provider = { provide: 'LoggerService', useExisting: LoggerService };
@@ -170,6 +181,7 @@ const $AntennaService: Provider = { provide: 'AntennaService', useExisting: Ante
 const $AchievementService: Provider = { provide: 'AchievementService', useExisting: AchievementService };
 const $AvatarDecorationService: Provider = { provide: 'AvatarDecorationService', useExisting: AvatarDecorationService };
 const $CaptchaService: Provider = { provide: 'CaptchaService', useExisting: CaptchaService };
+const $CirculationService: Provider = { provide: 'CirculationService', useExisting: CirculationService };
 const $CustomEmojiService: Provider = { provide: 'CustomEmojiService', useExisting: CustomEmojiService };
 const $DeleteAccountService: Provider = { provide: 'DeleteAccountService', useExisting: DeleteAccountService };
 const $DownloadService: Provider = { provide: 'DownloadService', useExisting: DownloadService };
@@ -195,6 +207,7 @@ const $PollService: Provider = { provide: 'PollService', useExisting: PollServic
 const $SystemAccountService: Provider = { provide: 'SystemAccountService', useExisting: SystemAccountService };
 const $PushNotificationService: Provider = { provide: 'PushNotificationService', useExisting: PushNotificationService };
 const $QueryService: Provider = { provide: 'QueryService', useExisting: QueryService };
+const $PartitionMigrationStateService: Provider = { provide: 'PartitionMigrationStateService', useExisting: PartitionMigrationStateService };
 const $ReactionService: Provider = { provide: 'ReactionService', useExisting: ReactionService };
 const $ReactionsBufferingService: Provider = { provide: 'ReactionsBufferingService', useExisting: ReactionsBufferingService };
 const $RelayService: Provider = { provide: 'RelayService', useExisting: RelayService };
@@ -222,6 +235,11 @@ const $FileInfoService: Provider = { provide: 'FileInfoService', useExisting: Fi
 const $FlashService: Provider = { provide: 'FlashService', useExisting: FlashService };
 const $SearchService: Provider = { provide: 'SearchService', useExisting: SearchService };
 const $ClipService: Provider = { provide: 'ClipService', useExisting: ClipService };
+const $ExpressionPackService: Provider = { provide: 'ExpressionPackService', useExisting: ExpressionPackService };
+const $ContractService: Provider = { provide: 'ContractService', useExisting: ContractService };
+const $ExpressionReviewService: Provider = { provide: 'ExpressionReviewService', useExisting: ExpressionReviewService };
+const $ExpressionRequestService: Provider = { provide: 'ExpressionRequestService', useExisting: ExpressionRequestService };
+const $ExpressionDiscussionService: Provider = { provide: 'ExpressionDiscussionService', useExisting: ExpressionDiscussionService };
 const $FeaturedService: Provider = { provide: 'FeaturedService', useExisting: FeaturedService };
 const $FanoutTimelineService: Provider = { provide: 'FanoutTimelineService', useExisting: FanoutTimelineService };
 const $FanoutTimelineEndpointService: Provider = { provide: 'FanoutTimelineEndpointService', useExisting: FanoutTimelineEndpointService };
@@ -229,6 +247,9 @@ const $ChannelFollowingService: Provider = { provide: 'ChannelFollowingService',
 const $ChannelMutingService: Provider = { provide: 'ChannelMutingService', useExisting: ChannelMutingService };
 const $ChatService: Provider = { provide: 'ChatService', useExisting: ChatService };
 const $RegistryApiService: Provider = { provide: 'RegistryApiService', useExisting: RegistryApiService };
+const $FeedService: Provider = { provide: 'FeedService', useExisting: FeedService };
+const $GamesListingService: Provider = { provide: 'GamesListingService', useExisting: GamesListingService };
+const $GamesService: Provider = { provide: 'GamesService', useExisting: GamesService };
 const $ReversiService: Provider = { provide: 'ReversiService', useExisting: ReversiService };
 const $PageService: Provider = { provide: 'PageService', useExisting: PageService };
 
@@ -257,6 +278,7 @@ const $BlockingEntityService: Provider = { provide: 'BlockingEntityService', use
 const $ChannelEntityService: Provider = { provide: 'ChannelEntityService', useExisting: ChannelEntityService };
 const $ChatEntityService: Provider = { provide: 'ChatEntityService', useExisting: ChatEntityService };
 const $ClipEntityService: Provider = { provide: 'ClipEntityService', useExisting: ClipEntityService };
+const $ExpressionPackEntityService: Provider = { provide: 'ExpressionPackEntityService', useExisting: ExpressionPackEntityService };
 const $DriveFileEntityService: Provider = { provide: 'DriveFileEntityService', useExisting: DriveFileEntityService };
 const $DriveFolderEntityService: Provider = { provide: 'DriveFolderEntityService', useExisting: DriveFolderEntityService };
 const $EmojiEntityService: Provider = { provide: 'EmojiEntityService', useExisting: EmojiEntityService };
@@ -323,6 +345,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		AchievementService,
 		AvatarDecorationService,
 		CaptchaService,
+		CirculationService,
 		CustomEmojiService,
 		DeleteAccountService,
 		DownloadService,
@@ -348,6 +371,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		SystemAccountService,
 		PushNotificationService,
 		QueryService,
+		PartitionMigrationStateService,
 		ReactionService,
 		ReactionsBufferingService,
 		RelayService,
@@ -375,6 +399,11 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		FlashService,
 		SearchService,
 		ClipService,
+		ExpressionPackService,
+		ContractService,
+		ExpressionReviewService,
+		ExpressionRequestService,
+		ExpressionDiscussionService,
 		FeaturedService,
 		FanoutTimelineService,
 		FanoutTimelineEndpointService,
@@ -382,6 +411,9 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		ChannelMutingService,
 		ChatService,
 		RegistryApiService,
+		FeedService,
+		GamesListingService,
+		GamesService,
 		ReversiService,
 		PageService,
 
@@ -410,6 +442,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		ChannelEntityService,
 		ChatEntityService,
 		ClipEntityService,
+		ExpressionPackEntityService,
 		DriveFileEntityService,
 		DriveFolderEntityService,
 		EmojiEntityService,
@@ -474,6 +507,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$AchievementService,
 		$AvatarDecorationService,
 		$CaptchaService,
+		$CirculationService,
 		$CustomEmojiService,
 		$DeleteAccountService,
 		$DownloadService,
@@ -499,6 +533,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$SystemAccountService,
 		$PushNotificationService,
 		$QueryService,
+		$PartitionMigrationStateService,
 		$ReactionService,
 		$ReactionsBufferingService,
 		$RelayService,
@@ -526,6 +561,11 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$FlashService,
 		$SearchService,
 		$ClipService,
+		$ExpressionPackService,
+		$ContractService,
+		$ExpressionReviewService,
+		$ExpressionRequestService,
+		$ExpressionDiscussionService,
 		$FeaturedService,
 		$FanoutTimelineService,
 		$FanoutTimelineEndpointService,
@@ -533,6 +573,9 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ChannelMutingService,
 		$ChatService,
 		$RegistryApiService,
+		$FeedService,
+		$GamesListingService,
+		$GamesService,
 		$ReversiService,
 		$PageService,
 
@@ -561,6 +604,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ChannelEntityService,
 		$ChatEntityService,
 		$ClipEntityService,
+		$ExpressionPackEntityService,
 		$DriveFileEntityService,
 		$DriveFolderEntityService,
 		$EmojiEntityService,
@@ -625,6 +669,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		AchievementService,
 		AvatarDecorationService,
 		CaptchaService,
+		CirculationService,
 		CustomEmojiService,
 		DeleteAccountService,
 		DownloadService,
@@ -650,6 +695,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		SystemAccountService,
 		PushNotificationService,
 		QueryService,
+		PartitionMigrationStateService,
 		ReactionService,
 		ReactionsBufferingService,
 		RelayService,
@@ -677,6 +723,11 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		FlashService,
 		SearchService,
 		ClipService,
+		ExpressionPackService,
+		ContractService,
+		ExpressionReviewService,
+		ExpressionRequestService,
+		ExpressionDiscussionService,
 		FeaturedService,
 		FanoutTimelineService,
 		FanoutTimelineEndpointService,
@@ -684,6 +735,9 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		ChannelMutingService,
 		ChatService,
 		RegistryApiService,
+		FeedService,
+		GamesListingService,
+		GamesService,
 		ReversiService,
 		PageService,
 
@@ -711,6 +765,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		ChannelEntityService,
 		ChatEntityService,
 		ClipEntityService,
+		ExpressionPackEntityService,
 		DriveFileEntityService,
 		DriveFolderEntityService,
 		EmojiEntityService,
@@ -775,6 +830,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$AchievementService,
 		$AvatarDecorationService,
 		$CaptchaService,
+		$CirculationService,
 		$CustomEmojiService,
 		$DeleteAccountService,
 		$DownloadService,
@@ -800,6 +856,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$SystemAccountService,
 		$PushNotificationService,
 		$QueryService,
+		$PartitionMigrationStateService,
 		$ReactionService,
 		$ReactionsBufferingService,
 		$RelayService,
@@ -826,6 +883,11 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$FileInfoService,
 		$SearchService,
 		$ClipService,
+		$ExpressionPackService,
+		$ContractService,
+		$ExpressionReviewService,
+		$ExpressionRequestService,
+		$ExpressionDiscussionService,
 		$FeaturedService,
 		$FanoutTimelineService,
 		$FanoutTimelineEndpointService,
@@ -833,6 +895,9 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ChannelMutingService,
 		$ChatService,
 		$RegistryApiService,
+		$FeedService,
+		$GamesListingService,
+		$GamesService,
 		$ReversiService,
 		$PageService,
 
@@ -860,6 +925,7 @@ const $ApQuestionService: Provider = { provide: 'ApQuestionService', useExisting
 		$ChannelEntityService,
 		$ChatEntityService,
 		$ClipEntityService,
+		$ExpressionPackEntityService,
 		$DriveFileEntityService,
 		$DriveFolderEntityService,
 		$EmojiEntityService,

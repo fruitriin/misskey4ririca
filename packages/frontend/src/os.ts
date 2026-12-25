@@ -19,8 +19,10 @@ import type { MkDialogReturnType } from '@/components/MkDialog.vue';
 import type { OverloadToUnion } from '@/types/overload-to-union.js';
 import type MkRoleSelectDialog_TypeReferenceOnly from '@/components/MkRoleSelectDialog.vue';
 import type MkEmojiPickerDialog_TypeReferenceOnly from '@/components/MkEmojiPickerDialog.vue';
+import type { PathResolvedResult } from '@/lib/nirax.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { prefer } from '@/preferences.js';
+import { miLocalStorage } from '@/local-storage.js';
 import { i18n } from '@/i18n.js';
 import MkPostFormDialog from '@/components/MkPostFormDialog.vue';
 import MkWaitingDialog from '@/components/MkWaitingDialog.vue';
@@ -707,6 +709,27 @@ export async function post(props: PostFormProps = {}): Promise<void> {
 	});
 }
 
+export async function postButtonTriggered(resolved: PathResolvedResult): Promise<void> {
+	if (prefer.s.postFormOnChannelShouldPostToChannel && resolved.route.name === 'channel') {
+		const channelId = resolved.props.get('channelId');
+		if (typeof channelId === 'string') {
+			// NOTE: チャンネルを開いているならば、チャンネルの情報がキャッシュされていることを期待できるはずである
+			const channelJSON = miLocalStorage.getItem(`channel:${channelId}`);
+			if (channelJSON) {
+				const channel = JSON.parse(channelJSON);
+				if (channel) {
+					await post({ channel });
+					return;
+				}
+				miLocalStorage.removeItem(`channel:${channelId}`);
+			}
+			const channel = await misskeyApi('channels/show', { channelId });
+			await post({ channel });
+			return;
+		}
+	}
+	await post();
+}
 /*
 export function checkExistence(fileData: ArrayBuffer): Promise<any> {
 	return new Promise((resolve, reject) => {

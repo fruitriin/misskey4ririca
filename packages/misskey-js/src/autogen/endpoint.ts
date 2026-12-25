@@ -37,6 +37,11 @@ import type {
 	AdminAvatarDecorationsUpdateRequest,
 	AdminCaptchaCurrentResponse,
 	AdminCaptchaSaveRequest,
+	AdminContractsCreateRequest,
+	AdminContractsCreateResponse,
+	AdminContractsListRequest,
+	AdminContractsListResponse,
+	AdminContractsUpdateRequest,
 	AdminDeleteAccountRequest,
 	AdminDeleteAllFilesOfAUserRequest,
 	AdminDriveFilesRequest,
@@ -60,6 +65,12 @@ import type {
 	AdminEmojiSetCategoryBulkRequest,
 	AdminEmojiSetLicenseBulkRequest,
 	AdminEmojiUpdateRequest,
+	AdminExpressionsChecklistUpdateRequest,
+	AdminExpressionsChecklistUpdateResponse,
+	AdminExpressionsDeleteRequest,
+	AdminExpressionsDiscussionsDeleteRequest,
+	AdminExpressionsPacksVersionsUpdateRequest,
+	AdminExpressionsRevokeRequest,
 	AdminFederationDeleteAllFilesRequest,
 	AdminFederationRefreshRemoteInstanceMetadataRequest,
 	AdminFederationRemoveAllFollowingRequest,
@@ -131,6 +142,8 @@ import type {
 	AdminSystemWebhookTestRequest,
 	AdminSystemWebhookUpdateRequest,
 	AdminSystemWebhookUpdateResponse,
+	AdminTestJobRequest,
+	AdminTestJobResponse,
 	AdminUnsetMfaRequest,
 	AdminUnsetUserAvatarRequest,
 	AdminUnsetUserBannerRequest,
@@ -282,6 +295,9 @@ import type {
 	ClipsUnfavoriteRequest,
 	ClipsUpdateRequest,
 	ClipsUpdateResponse,
+	ContractsAgreeRequest,
+	ContractsShowRequest,
+	ContractsShowResponse,
 	DriveResponse,
 	DriveFilesRequest,
 	DriveFilesResponse,
@@ -323,6 +339,43 @@ import type {
 	EndpointRequest,
 	EndpointResponse,
 	EndpointsResponse,
+	ExpressionsChecklistShowResponse,
+	ExpressionsDiscussionsCommentRequest,
+	ExpressionsDiscussionsRequestRequest,
+	ExpressionsDiscussionsRequestResponse,
+	ExpressionsDiscussionsReviewRequest,
+	ExpressionsDiscussionsTimelineRequest,
+	ExpressionsDiscussionsTimelineResponse,
+	ExpressionsPacksCreateRequest,
+	ExpressionsPacksCreateResponse,
+	ExpressionsPacksFollowRequest,
+	ExpressionsPacksListRequest,
+	ExpressionsPacksListResponse,
+	ExpressionsPacksReadRequest,
+	ExpressionsPacksShowRequest,
+	ExpressionsPacksShowResponse,
+	ExpressionsPacksUnfollowRequest,
+	ExpressionsPacksUpdateRequest,
+	ExpressionsPacksUsableResponse,
+	ExpressionsPacksVersionsCreateRequest,
+	ExpressionsPacksVersionsCreateResponse,
+	ExpressionsPacksVersionsListRequest,
+	ExpressionsPacksVersionsListResponse,
+	ExpressionsPacksVersionsShowRequest,
+	ExpressionsPacksVersionsShowResponse,
+	ExpressionsPacksVersionsSubmitRequest,
+	ExpressionsPacksVersionsUnsubmitRequest,
+	ExpressionsRequestRegulationsCreateRequest,
+	ExpressionsRequestRegulationsCreateResponse,
+	ExpressionsRequestRegulationsListRequest,
+	ExpressionsRequestRegulationsListResponse,
+	ExpressionsRequestRegulationsShowRequest,
+	ExpressionsRequestRegulationsShowResponse,
+	ExpressionsRequestRegulationsUpdateRequest,
+	ExpressionsRequestsCompleteRequest,
+	ExpressionsRequestsRejectRequest,
+	ExpressionsRequestsUpdateRequest,
+	ExpressionsRequestsWithdrawRequest,
 	FederationFollowersRequest,
 	FederationFollowersResponse,
 	FederationFollowingRequest,
@@ -336,6 +389,8 @@ import type {
 	FederationUpdateRemoteUserRequest,
 	FederationUsersRequest,
 	FederationUsersResponse,
+	FeedUpdatesRequest,
+	FeedUpdatesResponse,
 	FetchExternalResourcesRequest,
 	FetchExternalResourcesResponse,
 	FetchRssRequest,
@@ -389,6 +444,15 @@ import type {
 	GalleryPostsUnlikeRequest,
 	GalleryPostsUpdateRequest,
 	GalleryPostsUpdateResponse,
+	GamesCreateRequest,
+	GamesCreateResponse,
+	GamesInviteRequest,
+	GamesJoinRequest,
+	GamesJoinResponse,
+	GamesLeaveRequest,
+	GamesRefreshRequest,
+	GamesRoomsRequest,
+	GamesRoomsResponse,
 	GetAvatarDecorationsResponse,
 	GetOnlineUsersCountResponse,
 	HashtagsListRequest,
@@ -432,6 +496,7 @@ import type {
 	IImportFollowingRequest,
 	IImportMutingRequest,
 	IImportUserListsRequest,
+	IJobsResponse,
 	IMoveRequest,
 	IMoveResponse,
 	INotificationsRequest,
@@ -608,6 +673,8 @@ import type {
 	UsersResponse,
 	UsersAchievementsRequest,
 	UsersAchievementsResponse,
+	UsersAvatarsRequest,
+	UsersAvatarsResponse,
 	UsersClipsRequest,
 	UsersClipsResponse,
 	UsersFeaturedNotesRequest,
@@ -689,6 +756,9 @@ export type Endpoints = {
 	'admin/avatar-decorations/update': { req: AdminAvatarDecorationsUpdateRequest; res: EmptyResponse };
 	'admin/captcha/current': { req: EmptyRequest; res: AdminCaptchaCurrentResponse };
 	'admin/captcha/save': { req: AdminCaptchaSaveRequest; res: EmptyResponse };
+	'admin/contracts/create': { req: AdminContractsCreateRequest; res: AdminContractsCreateResponse };
+	'admin/contracts/list': { req: AdminContractsListRequest; res: AdminContractsListResponse };
+	'admin/contracts/update': { req: AdminContractsUpdateRequest; res: EmptyResponse };
 	'admin/delete-account': { req: AdminDeleteAccountRequest; res: EmptyResponse };
 	'admin/delete-all-files-of-a-user': { req: AdminDeleteAllFilesOfAUserRequest; res: EmptyResponse };
 	'admin/drive/clean-remote-files': { req: EmptyRequest; res: EmptyResponse };
@@ -708,6 +778,12 @@ export type Endpoints = {
 	'admin/emoji/set-category-bulk': { req: AdminEmojiSetCategoryBulkRequest; res: EmptyResponse };
 	'admin/emoji/set-license-bulk': { req: AdminEmojiSetLicenseBulkRequest; res: EmptyResponse };
 	'admin/emoji/update': { req: AdminEmojiUpdateRequest; res: EmptyResponse };
+	'admin/expressions/checklist/update': { req: AdminExpressionsChecklistUpdateRequest; res: AdminExpressionsChecklistUpdateResponse };
+	'admin/expressions/delete': { req: AdminExpressionsDeleteRequest; res: EmptyResponse };
+	'admin/expressions/discussions/delete': { req: AdminExpressionsDiscussionsDeleteRequest; res: EmptyResponse };
+	'admin/expressions/packs/versions/update': { req: AdminExpressionsPacksVersionsUpdateRequest; res: EmptyResponse };
+	'admin/expressions/revoke': { req: AdminExpressionsRevokeRequest; res: EmptyResponse };
+	'admin/expressions/withdraw-legacy': { req: EmptyRequest; res: EmptyResponse };
 	'admin/federation/delete-all-files': { req: AdminFederationDeleteAllFilesRequest; res: EmptyResponse };
 	'admin/federation/refresh-remote-instance-metadata': { req: AdminFederationRefreshRemoteInstanceMetadataRequest; res: EmptyResponse };
 	'admin/federation/remove-all-following': { req: AdminFederationRemoveAllFollowingRequest; res: EmptyResponse };
@@ -760,6 +836,7 @@ export type Endpoints = {
 	'admin/system-webhook/show': { req: AdminSystemWebhookShowRequest; res: AdminSystemWebhookShowResponse };
 	'admin/system-webhook/test': { req: AdminSystemWebhookTestRequest; res: EmptyResponse };
 	'admin/system-webhook/update': { req: AdminSystemWebhookUpdateRequest; res: AdminSystemWebhookUpdateResponse };
+	'admin/test-job': { req: AdminTestJobRequest; res: AdminTestJobResponse };
 	'admin/unset-mfa': { req: AdminUnsetMfaRequest; res: EmptyResponse };
 	'admin/unset-user-avatar': { req: AdminUnsetUserAvatarRequest; res: EmptyResponse };
 	'admin/unset-user-banner': { req: AdminUnsetUserBannerRequest; res: EmptyResponse };
@@ -854,6 +931,8 @@ export type Endpoints = {
 	'clips/show': { req: ClipsShowRequest; res: ClipsShowResponse };
 	'clips/unfavorite': { req: ClipsUnfavoriteRequest; res: EmptyResponse };
 	'clips/update': { req: ClipsUpdateRequest; res: ClipsUpdateResponse };
+	'contracts/agree': { req: ContractsAgreeRequest; res: EmptyResponse };
+	'contracts/show': { req: ContractsShowRequest; res: ContractsShowResponse };
 	'drive': { req: EmptyRequest; res: DriveResponse };
 	'drive/files': { req: DriveFilesRequest; res: DriveFilesResponse };
 	'drive/files/attached-chat-messages': { req: DriveFilesAttachedChatMessagesRequest; res: DriveFilesAttachedChatMessagesResponse };
@@ -879,6 +958,32 @@ export type Endpoints = {
 	'endpoint': { req: EndpointRequest; res: EndpointResponse };
 	'endpoints': { req: EmptyRequest; res: EndpointsResponse };
 	'export-custom-emojis': { req: EmptyRequest; res: EmptyResponse };
+	'expressions/checklist/show': { req: EmptyRequest; res: ExpressionsChecklistShowResponse };
+	'expressions/discussions/comment': { req: ExpressionsDiscussionsCommentRequest; res: EmptyResponse };
+	'expressions/discussions/request': { req: ExpressionsDiscussionsRequestRequest; res: ExpressionsDiscussionsRequestResponse };
+	'expressions/discussions/review': { req: ExpressionsDiscussionsReviewRequest; res: EmptyResponse };
+	'expressions/discussions/timeline': { req: ExpressionsDiscussionsTimelineRequest; res: ExpressionsDiscussionsTimelineResponse };
+	'expressions/packs/create': { req: ExpressionsPacksCreateRequest; res: ExpressionsPacksCreateResponse };
+	'expressions/packs/follow': { req: ExpressionsPacksFollowRequest; res: EmptyResponse };
+	'expressions/packs/list': { req: ExpressionsPacksListRequest; res: ExpressionsPacksListResponse };
+	'expressions/packs/read': { req: ExpressionsPacksReadRequest; res: EmptyResponse };
+	'expressions/packs/show': { req: ExpressionsPacksShowRequest; res: ExpressionsPacksShowResponse };
+	'expressions/packs/unfollow': { req: ExpressionsPacksUnfollowRequest; res: EmptyResponse };
+	'expressions/packs/update': { req: ExpressionsPacksUpdateRequest; res: EmptyResponse };
+	'expressions/packs/usable': { req: EmptyRequest; res: ExpressionsPacksUsableResponse };
+	'expressions/packs/versions/create': { req: ExpressionsPacksVersionsCreateRequest; res: ExpressionsPacksVersionsCreateResponse };
+	'expressions/packs/versions/list': { req: ExpressionsPacksVersionsListRequest; res: ExpressionsPacksVersionsListResponse };
+	'expressions/packs/versions/show': { req: ExpressionsPacksVersionsShowRequest; res: ExpressionsPacksVersionsShowResponse };
+	'expressions/packs/versions/submit': { req: ExpressionsPacksVersionsSubmitRequest; res: EmptyResponse };
+	'expressions/packs/versions/unsubmit': { req: ExpressionsPacksVersionsUnsubmitRequest; res: EmptyResponse };
+	'expressions/request-regulations/create': { req: ExpressionsRequestRegulationsCreateRequest; res: ExpressionsRequestRegulationsCreateResponse };
+	'expressions/request-regulations/list': { req: ExpressionsRequestRegulationsListRequest; res: ExpressionsRequestRegulationsListResponse };
+	'expressions/request-regulations/show': { req: ExpressionsRequestRegulationsShowRequest; res: ExpressionsRequestRegulationsShowResponse };
+	'expressions/request-regulations/update': { req: ExpressionsRequestRegulationsUpdateRequest; res: EmptyResponse };
+	'expressions/requests/complete': { req: ExpressionsRequestsCompleteRequest; res: EmptyResponse };
+	'expressions/requests/reject': { req: ExpressionsRequestsRejectRequest; res: EmptyResponse };
+	'expressions/requests/update': { req: ExpressionsRequestsUpdateRequest; res: EmptyResponse };
+	'expressions/requests/withdraw': { req: ExpressionsRequestsWithdrawRequest; res: EmptyResponse };
 	'federation/followers': { req: FederationFollowersRequest; res: FederationFollowersResponse };
 	'federation/following': { req: FederationFollowingRequest; res: FederationFollowingResponse };
 	'federation/instances': { req: FederationInstancesRequest; res: FederationInstancesResponse };
@@ -886,6 +991,7 @@ export type Endpoints = {
 	'federation/stats': { req: FederationStatsRequest; res: FederationStatsResponse };
 	'federation/update-remote-user': { req: FederationUpdateRemoteUserRequest; res: EmptyResponse };
 	'federation/users': { req: FederationUsersRequest; res: FederationUsersResponse };
+	'feed/updates': { req: FeedUpdatesRequest; res: FeedUpdatesResponse };
 	'fetch-external-resources': { req: FetchExternalResourcesRequest; res: FetchExternalResourcesResponse };
 	'fetch-rss': { req: FetchRssRequest; res: FetchRssResponse };
 	'flash/create': { req: FlashCreateRequest; res: FlashCreateResponse };
@@ -918,6 +1024,12 @@ export type Endpoints = {
 	'gallery/posts/show': { req: GalleryPostsShowRequest; res: GalleryPostsShowResponse };
 	'gallery/posts/unlike': { req: GalleryPostsUnlikeRequest; res: EmptyResponse };
 	'gallery/posts/update': { req: GalleryPostsUpdateRequest; res: GalleryPostsUpdateResponse };
+	'games/create': { req: GamesCreateRequest; res: GamesCreateResponse };
+	'games/invite': { req: GamesInviteRequest; res: EmptyResponse };
+	'games/join': { req: GamesJoinRequest; res: GamesJoinResponse };
+	'games/leave': { req: GamesLeaveRequest; res: EmptyResponse };
+	'games/refresh': { req: GamesRefreshRequest; res: EmptyResponse };
+	'games/rooms': { req: GamesRoomsRequest; res: GamesRoomsResponse };
 	'get-avatar-decorations': { req: EmptyRequest; res: GetAvatarDecorationsResponse };
 	'get-online-users-count': { req: EmptyRequest; res: GetOnlineUsersCountResponse };
 	'hashtags/list': { req: HashtagsListRequest; res: HashtagsListResponse };
@@ -955,6 +1067,7 @@ export type Endpoints = {
 	'i/import-following': { req: IImportFollowingRequest; res: EmptyResponse };
 	'i/import-muting': { req: IImportMutingRequest; res: EmptyResponse };
 	'i/import-user-lists': { req: IImportUserListsRequest; res: EmptyResponse };
+	'i/jobs': { req: EmptyRequest; res: IJobsResponse };
 	'i/move': { req: IMoveRequest; res: IMoveResponse };
 	'i/notifications': { req: INotificationsRequest; res: INotificationsResponse };
 	'i/notifications-grouped': { req: INotificationsGroupedRequest; res: INotificationsGroupedResponse };
@@ -1071,6 +1184,7 @@ export type Endpoints = {
 	'username/available': { req: UsernameAvailableRequest; res: UsernameAvailableResponse };
 	'users': { req: UsersRequest; res: UsersResponse };
 	'users/achievements': { req: UsersAchievementsRequest; res: UsersAchievementsResponse };
+	'users/avatars': { req: UsersAvatarsRequest; res: UsersAvatarsResponse };
 	'users/clips': { req: UsersClipsRequest; res: UsersClipsResponse };
 	'users/featured-notes': { req: UsersFeaturedNotesRequest; res: UsersFeaturedNotesResponse };
 	'users/flashs': { req: UsersFlashsRequest; res: UsersFlashsResponse };

@@ -11,6 +11,7 @@ import cluster from 'node:cluster';
 import { EventEmitter } from 'node:events';
 import { writeHeapSnapshot } from 'node:v8';
 import Xev from 'xev';
+import type { INestApplicationContext } from '@nestjs/common';
 import Logger from '@/logger.js';
 import { envOption } from '../env.js';
 import { installProcessErrorHandlers } from './process-error-handler.js';
@@ -62,22 +63,49 @@ process.on('exit', code => {
 
 //#endregion
 
+let server: INestApplicationContext | undefined;
+let jobQueue: INestApplicationContext | undefined;
 if (!envOption.disableClustering) {
 	if (cluster.isPrimary) {
 		const { masterMain } = await import('./master.js');
-		await masterMain();
+		const apps = await masterMain();
+		if (apps.server) {
+			server = apps.server;
+		}
+		if (apps.jobQueue) {
+			jobQueue = apps.jobQueue;
+		}
 		ev.mount();
 	} else if (cluster.isWorker) {
 		const { workerMain } = await import('./worker.js');
-		await workerMain();
+		const apps = await workerMain();
+		if (apps.server) {
+			server = apps.server;
+		}
+		if (apps.jobQueue) {
+			jobQueue = apps.jobQueue;
+		}
 	} else {
 		throw new Error('Unknown process type');
 	}
 } else {
 	// 非clusterの場合はMasterのみが起動するため、Workerの処理は行わない(cluster.isWorker === trueの状態でこのブロックに来ることはない)
 	const { masterMain } = await import('./master.js');
-	await masterMain();
+	const apps = await masterMain();
+	if (apps.server) {
+		server = apps.server;
+	}
+	if (apps.jobQueue) {
+		jobQueue = apps.jobQueue;
+	}
 	ev.mount();
+}
+
+readyRef.value = true;
+
+if (server) {
+	const { ServerService } = await import('@/server/ServerService.js');
+	await server.get(ServerService).ready();
 }
 
 process.on('message', msg => {
@@ -116,8 +144,6 @@ process.on('message', msg => {
 		}
 	}
 });
-
-readyRef.value = true;
 
 // ユニットテスト時にMisskeyが子プロセスで起動された時のため
 // それ以外のときは process.send は使えないので弾く

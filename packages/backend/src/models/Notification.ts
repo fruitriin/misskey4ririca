@@ -10,6 +10,15 @@ import { MiAccessToken } from './AccessToken.js';
 import { MiRole } from './Role.js';
 import { MiDriveFile } from './DriveFile.js';
 import { MiNoteDraft } from './NoteDraft.js';
+import type { GameName } from '@/games/names.js';
+import type { MiExpressionPack } from './ExpressionPack.js';
+import type { MiExpressionPackVersion, ExpressionPackVersionStatus } from './ExpressionPackVersion.js';
+
+export const expressionReviewNotificationEvents = ['hearted', 'issued', 'platinumHearted', 'disqualified', 'revertedByChecklist', 'approved', 'withdrawn', 'revoked', 'graveyarded', 'statusChanged'] as const;
+export type ExpressionReviewNotificationEvent = typeof expressionReviewNotificationEvents[number];
+
+export const expressionRequestNotificationEvents = ['created', 'hearted', 'issued', 'platinumHearted', 'rejected', 'approved'] as const;
+export type ExpressionRequestNotificationEvent = typeof expressionRequestNotificationEvents[number];
 
 // misskey-js の notificationTypes と同期すべし
 export type MiNotification = {
@@ -88,11 +97,35 @@ export type MiNotification = {
 	createdAt: string;
 	roleId: MiRole['id'];
 } | {
+	type: 'expressionReview';
+	id: string;
+	createdAt: string;
+	notifierId: MiUser['id'];
+	packId: MiExpressionPack['id'];
+	versionId: MiExpressionPackVersion['id'];
+	event: ExpressionReviewNotificationEvent;
+	status?: ExpressionPackVersionStatus;
+} | {
+	type: 'expressionRequest';
+	id: string;
+	createdAt: string;
+	notifierId: MiUser['id'];
+	packId: MiExpressionPack['id'];
+	requestId: string;
+	event: ExpressionRequestNotificationEvent;
+} | {
 	type: 'chatRoomInvitationReceived';
 	id: string;
 	createdAt: string;
 	notifierId: MiUser['id'];
 	invitationId: string;
+} | {
+	type: 'gameInvitationReceived';
+	id: string;
+	createdAt: string;
+	notifierId: MiUser['id'];
+	game: GameName;
+	roomId: string;
 } | {
 	type: 'achievementEarned';
 	id: string;

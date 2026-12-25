@@ -11,6 +11,12 @@ interface NoteLike {
 	renote?: NoteLike | null;
 	replyUserId?: MiUser['id'] | null;
 	renoteUserId?: MiUser['id'] | null;
+	anonymouslySendToUserId?: MiUser['id'] | null;
+	anonymousChannelUsername?: string | null;
+}
+
+function isNoteAuthorRelated(note: NoteLike, userIds: Set<string>): boolean {
+	return !note.anonymousChannelUsername && !note.anonymouslySendToUserId && userIds.has(note.userId);
 }
 
 export function isUserRelated(note: NoteLike | null | undefined, userIds: Set<string>, ignoreAuthor = false): boolean {
@@ -18,17 +24,17 @@ export function isUserRelated(note: NoteLike | null | undefined, userIds: Set<st
 		return false;
 	}
 
-	if (userIds.has(note.userId) && !ignoreAuthor) {
+	if (!ignoreAuthor && isNoteAuthorRelated(note, userIds)) {
 		return true;
 	}
 
 	const replyUserId = note.replyUserId ?? note.reply?.userId;
-	if (replyUserId != null && replyUserId !== note.userId && userIds.has(replyUserId)) {
+	if (replyUserId != null && replyUserId !== note.userId && note.reply && isNoteAuthorRelated(note.reply, userIds)) {
 		return true;
 	}
 
 	const renoteUserId = note.renoteUserId ?? note.renote?.userId;
-	if (renoteUserId != null && renoteUserId !== note.userId && userIds.has(renoteUserId)) {
+	if (renoteUserId != null && renoteUserId !== note.userId && note.renote && isNoteAuthorRelated(note.renote, userIds)) {
 		return true;
 	}
 

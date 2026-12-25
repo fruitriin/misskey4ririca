@@ -8,7 +8,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="$style.root">
 		<MkPagination v-slot="{items}" :paginator="paginator" withControl>
 			<div :class="$style.stream">
-				<MkNoteMediaGrid v-for="note in items" :note="note" square/>
+				<template v-for="note in items" :key="note.id">
+					<MkNoteMediaGrid v-for="file in note.files ?? []" :key="file.id" :note="note" :file="file" :to="notePage(note)" square/>
+				</template>
 			</div>
 		</MkPagination>
 	</div>
@@ -21,6 +23,7 @@ import * as Misskey from 'misskey-js';
 import MkNoteMediaGrid from '@/components/MkNoteMediaGrid.vue';
 import MkPagination from '@/components/MkPagination.vue';
 import { Paginator } from '@/utility/paginator.js';
+import { notePage } from '@@/js/note.js';
 
 const props = defineProps<{
 	user: Misskey.entities.UserDetailed;

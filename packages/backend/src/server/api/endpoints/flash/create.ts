@@ -10,6 +10,7 @@ import { IdService } from '@/core/IdService.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
 import { FlashEntityService } from '@/core/entities/FlashEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 export const meta = {
 	tags: ['flash'],
@@ -45,6 +46,7 @@ export const paramDef = {
 			type: 'string',
 		} },
 		visibility: { type: 'string', enum: ['public', 'private'], default: 'public' },
+		isShownInFeed: { type: 'boolean', default: false },
 	},
 	required: ['title', 'summary', 'script', 'permissions'],
 } as const;
@@ -57,6 +59,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 		private flashEntityService: FlashEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const flash = await this.flashsRepository.insertOne({
@@ -65,9 +68,11 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				updatedAt: new Date(),
 				title: ps.title,
 				summary: ps.summary,
+				emojiIds: await this.customEmojiService.resolveTextEmojiIds(me.id, [ps.title, ps.summary]),
 				script: ps.script,
 				permissions: ps.permissions,
 				visibility: ps.visibility,
+				isShownInFeed: ps.isShownInFeed,
 			});
 
 			return await this.flashEntityService.pack(flash);

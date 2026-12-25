@@ -179,6 +179,9 @@ export const PREF_DEF = definePreferences({
 	rememberNoteVisibility: {
 		default: false,
 	},
+	showNoteVisibilityDial: {
+		default: false,
+	},
 	reportError: {
 		default: false,
 	},
@@ -261,10 +264,19 @@ export const PREF_DEF = definePreferences({
 	showFixedPostFormInChannel: {
 		default: false,
 	},
+	postFormOnChannelShouldPostToChannel: {
+		default: false,
+	},
 	enableInfiniteScroll: {
 		default: true,
 	},
+	autoOpenCws: {
+		default: [] as string[],
+	},
 	useReactionPickerForContextMenu: {
+		default: false,
+	},
+	showTimelineReplies: {
 		default: false,
 	},
 	instanceTicker: {
@@ -303,8 +315,17 @@ export const PREF_DEF = definePreferences({
 	showClipButtonInNoteFooter: {
 		default: false,
 	},
+	showTranslateButtonInNoteFooter: {
+		default: false,
+	},
 	reactionsDisplaySize: {
 		default: 'medium' as 'small' | 'medium' | 'large',
+	},
+	adaptiveReactionsDisplaySize: {
+		default: false,
+	},
+	showReactedUserAvatars: {
+		default: false,
 	},
 	limitWidthOfReaction: {
 		default: true,
@@ -355,6 +376,12 @@ export const PREF_DEF = definePreferences({
 		default: hemisphere as 'N' | 'S',
 	},
 	enableSeasonalScreenEffect: {
+		default: false,
+	},
+	localNeighborNotes: {
+		default: true,
+	},
+	globalNeighborNotes: {
 		default: false,
 	},
 	enableHorizontalSwipe: {

@@ -50,6 +50,14 @@ SPDX-License-Identifier: AGPL-3.0-only
 					<span v-if="passwordRetypeState == 'not-match'" style="color: var(--MI_THEME-error)"><i class="ti ti-alert-triangle ti-fw"></i> {{ i18n.ts.passwordNotMatched }}</span>
 				</template>
 			</MkInput>
+			<MkInput v-if="!instance.emailRequiredForSignup && browserSupportsWebAuthn()" v-model="securityKeyName">
+				<template #label>{{ i18n.ts._2fa.securityKeyName }}</template>
+				<template #prefix><i class="ti ti-password-fingerprint"></i></template>
+				<template #caption>
+					{{ i18n.ts._2fa.securityKeyInfo }}
+					{{ i18n.ts.notUsePleaseLeaveBlank }}
+				</template>
+			</MkInput>
 			<MkCaptcha v-if="instance.enableHcaptcha" ref="hcaptcha" v-model="hCaptchaResponse" :class="$style.captcha" provider="hcaptcha" :sitekey="instance.hcaptchaSiteKey"/>
 			<MkCaptcha v-if="instance.enableMcaptcha" ref="mcaptcha" v-model="mCaptchaResponse" :class="$style.captcha" provider="mcaptcha" :sitekey="instance.mcaptchaSiteKey" :instanceUrl="instance.mcaptchaInstanceUrl"/>
 			<MkCaptcha v-if="instance.enableRecaptcha" ref="recaptcha" v-model="reCaptchaResponse" :class="$style.captcha" provider="recaptcha" :sitekey="instance.recaptchaSiteKey"/>
@@ -67,7 +75,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
-import { ref, computed } from 'vue';
+import { browserSupportsWebAuthn, startRegistration } from '@simplewebauthn/browser';
+import { ref, computed, onMounted } from 'vue';
 import { toUnicode } from 'punycode.js';
 import * as Misskey from 'misskey-js';
 import * as config from '@@/js/config.js';
@@ -80,6 +89,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { login } from '@/accounts.js';
+import { nameKey } from '@/utility/client-name.js';
 
 const props = withDefaults(defineProps<{
 	autoSet?: boolean;
@@ -103,6 +113,7 @@ const testcaptcha = ref<Captcha | undefined>();
 const username = ref<string>('');
 const password = ref<string>('');
 const retypedPassword = ref<string>('');
+const securityKeyName = ref<string>('');
 const invitationCode = ref<string>('');
 const email = ref('');
 const usernameState = ref<null | 'wait' | 'ok' | 'unavailable' | 'error' | 'invalid-format' | 'min-range' | 'max-range'>(null);
@@ -115,6 +126,14 @@ const reCaptchaResponse = ref<string | null>(null);
 const turnstileResponse = ref<string | null>(null);
 const testcaptchaResponse = ref<string | null>(null);
 let usernameAbortController: AbortController | null = null;
+
+onMounted(() => {
+	if (!instance.emailRequiredForSignup && browserSupportsWebAuthn()) {
+		nameKey().then(name => {
+			securityKeyName.value = name || 'My First Device';
+		});
+	}
+});
 
 const shouldDisableSubmitting = computed((): boolean => {
 	return submitting.value ||
@@ -253,6 +272,24 @@ async function onSubmit(): Promise<void> {
 			if (_DEV_) console.log(resJson);
 
 			emit('signup', resJson);
+
+			if (browserSupportsWebAuthn() && securityKeyName.value) {
+				try {
+					const publicKey = await misskeyApi('i/2fa/register-key', {
+						password: password.value,
+					}, resJson.token);
+
+					const registration = await startRegistration({ optionsJSON: publicKey });
+
+					await misskeyApi('i/2fa/key-done', {
+						password: password.value,
+						name: securityKeyName.value,
+						credential: registration,
+					}, resJson.token);
+				} catch (err) {
+					console.error(err);
+				}
+			}
 
 			if (props.autoSet) {
 				await login(resJson.token);

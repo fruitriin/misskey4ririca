@@ -15,6 +15,11 @@ export class MiFlash {
 	@PrimaryColumn(id())
 	public id: string;
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	@Index()
 	@Column('timestamp with time zone', {
 		comment: 'The updated date of the Flash.',
@@ -53,6 +58,11 @@ export class MiFlash {
 		length: 256, array: true, default: '{}',
 	})
 	public permissions: string[];
+
+	@Column('boolean', {
+		default: false,
+	})
+	public isShownInFeed: boolean;
 
 	@Column('integer', {
 		default: 0,

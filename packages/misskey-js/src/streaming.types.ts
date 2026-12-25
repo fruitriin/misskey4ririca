@@ -22,6 +22,7 @@ import {
 	ServerStats,
 	ServerStatsLog,
 	ReversiGameDetailed,
+	GamesRoomsResponse,
 } from './entities.js';
 import {
 	ReversiUpdateKey,
@@ -52,6 +53,7 @@ export type Channels = {
 			unreadAntenna: (payload: Antenna) => void;
 			newChatMessage: (payload: ChatMessage) => void;
 			readAllAnnouncements: () => void;
+			readAllExpressionPacks: () => void;
 			myTokenRegenerated: () => void;
 			signin: (payload: Signin) => void;
 			registryUpdated: (payload: {
@@ -82,9 +84,11 @@ export type Channels = {
 			withRenotes?: boolean;
 			withReplies?: boolean;
 			withFiles?: boolean;
+			withPromotes?: boolean;
 		};
 		events: {
 			note: (payload: Note) => void;
+			promote: (payload: Note) => void;
 		};
 		receives: null;
 	};
@@ -93,9 +97,11 @@ export type Channels = {
 			withRenotes?: boolean;
 			withReplies?: boolean;
 			withFiles?: boolean;
+			withPromotes?: boolean;
 		};
 		events: {
 			note: (payload: Note) => void;
+			promote: (payload: Note) => void;
 		};
 		receives: null;
 	};
@@ -216,6 +222,23 @@ export type Channels = {
 		};
 		receives: null;
 	};
+	games: {
+		params: {
+			timeline?: 'home' | 'local' | 'social' | 'global' | 'list';
+			listId?: string;
+		};
+		events: {
+			rooms: (payload: GamesRoomsResponse) => void;
+		};
+		receives: null;
+	};
+	gamesAudience: {
+		params: {
+			roomId: string;
+		};
+		events: Record<string, never>;
+		receives: null;
+	};
 	reversi: {
 		params: null;
 		events: {
@@ -300,6 +323,36 @@ export type Channels = {
 			};
 		};
 	};
+	job: {
+		params: null;
+		events: {
+			jobProgress: (payload: {
+				id: string;
+				name: string;
+				state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+				progress: number | null;
+				timestamp: number;
+				completedAt: number | null;
+			}) => void;
+			jobCompleted: (payload: {
+				id: string;
+				name: string;
+				state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+				progress: number | null;
+				timestamp: number;
+				completedAt: number | null;
+			}) => void;
+			jobFailed: (payload: {
+				id: string;
+				name: string;
+				state: 'completed' | 'failed' | 'delayed' | 'active' | 'waiting' | 'waiting-children' | 'prioritized' | 'unknown';
+				progress: number | null;
+				timestamp: number;
+				completedAt: number | null;
+			}) => void;
+		};
+		receives: null;
+	};
 };
 
 export type NoteUpdatedEvent = { id: Note['id'] } & ({
@@ -337,4 +390,5 @@ export type BroadcastEvents = {
 	emojiUpdated: (payload: EmojiUpdated) => void;
 	emojiDeleted: (payload: EmojiDeleted) => void;
 	announcementCreated: (payload: AnnouncementCreated) => void;
+	expressionPackPending: (payload: { packId: string; versionId: string; userId: string | null }) => void;
 };

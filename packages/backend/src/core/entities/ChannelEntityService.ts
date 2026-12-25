@@ -23,6 +23,7 @@ import { IdService } from '@/core/IdService.js';
 import { MAX_CHANNEL_PINNED_NOTES } from '@/const.js';
 import { DriveFileEntityService } from './DriveFileEntityService.js';
 import { NoteEntityService } from './NoteEntityService.js';
+import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 function getPinnedNoteIds(channel: MiChannel): string[] {
 	// 上限の導入前に保存されたチャンネルでは、ピン留めされたノートの件数が上限を超えている場合がある。
@@ -47,6 +48,7 @@ export class ChannelEntityService {
 		private noteEntityService: NoteEntityService,
 		private driveFileEntityService: DriveFileEntityService,
 		private idService: IdService,
+		private customEmojiService: CustomEmojiService,
 	) {
 	}
 
@@ -114,15 +116,19 @@ export class ChannelEntityService {
 			lastNotedAt: channel.lastNotedAt ? channel.lastNotedAt.toISOString() : null,
 			name: channel.name,
 			description: channel.description,
+			emojis: await this.customEmojiService.packEmojiIds(channel.emojiIds),
+			emojiIds: channel.emojiIds ?? undefined,
 			userId: channel.userId,
 			bannerUrl: bannerFile ? this.driveFileEntityService.getPublicUrl(bannerFile) : null,
 			bannerId: channel.bannerId,
 			pinnedNoteIds,
 			color: channel.color,
 			isArchived: channel.isArchived,
+			anonymousStrategy: channel.anonymousStrategy,
 			usersCount: channel.usersCount,
 			notesCount: channel.notesCount,
 			isSensitive: channel.isSensitive,
+			requirePublicWriteAccess: channel.requirePublicWriteAccess,
 			allowRenoteToExternal: channel.allowRenoteToExternal,
 
 			...(me ? {

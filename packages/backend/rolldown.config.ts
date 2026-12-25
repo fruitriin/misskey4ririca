@@ -32,11 +32,13 @@ export default defineConfig((args) => {
 	const isE2E = args.e2e != null && args.e2e !== 'false';
 
 	// 外部モジュールの判定に使う正規表現。`@/` で始まるものは内部モジュールとみなす
-	const allExternalModulesRegex = /^(?!@\/|\0)[^.\/](?!:[\/\\])/;
+	const allExternalModulesRegex = /^(?!@\/|@moq\/web-transport$|\0)[^.\/](?!:[\/\\])/;
 
 	// 通常のビルド時にexternalとするモジュール
 	const externalModules: ExternalOption = [
 		/^slacc-.*/,
+		/^@moq\/web-transport-.*/,
+		/\.node$/,
 		// CJSのreflect-metadataをバンドルすると、ESMの@nestjs/commonが行う`import 'reflect-metadata'`の評価が
 		// デコレーター適用より後ろへずれ、`Reflect.getOwnMetadata is not a function`で落ちる経路がある（cli.jsなど）
 		// externalにしてNode本来のESM評価順で読み込ませる
@@ -101,12 +103,14 @@ export default defineConfig((args) => {
 			input: [
 				'./src/boot/entry.ts',
 				'./src/boot/cli.ts',
+				'./src/boot/games.ts',
 				'./src/config.ts',
 				'./src/postgres.ts',
+				'./src/misc/partition-copies.ts',
 				openApiEntry,
 			],
 			platform: 'node',
-			tsconfig: true,
+			tsconfig: './tsconfig.build.json',
 			plugins: [
 				endpointRegistryPlugin(),
 				(isWatchMode ? undefined : prebuildOpenApiPlugin()),

@@ -22,7 +22,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</FormSection>
 		</SearchMarker>
 
-		<X2fa/>
+		<X2fa :action="action"/>
 
 		<SearchMarker :keywords="['signin', 'login', 'history', 'log']">
 			<FormSection>
@@ -72,6 +72,12 @@ import { store } from '@/store.js';
 import { definePage } from '@/page.js';
 import MkFeatureBanner from '@/components/MkFeatureBanner.vue';
 import { Paginator } from '@/utility/paginator.js';
+
+withDefaults(defineProps<{
+	action?: 'register-key';
+}>(), {
+	action: undefined,
+});
 
 const paginator = markRaw(new Paginator('i/signin-history', {
 	limit: 5,

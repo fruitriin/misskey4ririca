@@ -163,6 +163,21 @@ export const packedPageSchema = {
 			type: 'string',
 			optional: false, nullable: true,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		hideTitleWhenPinned: {
 			type: 'boolean',
 			optional: false, nullable: false,
@@ -197,6 +212,10 @@ export const packedPageSchema = {
 				optional: false, nullable: false,
 				ref: 'DriveFile',
 			},
+		},
+		isShownInFeed: {
+			type: 'boolean',
+			optional: false, nullable: false,
 		},
 		likedCount: {
 			type: 'number',

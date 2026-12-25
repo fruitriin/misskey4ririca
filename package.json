@@ -1,6 +1,6 @@
 {
 	"name": "misskey",
-	"version": "2026.12.1-rc.0",
+	"version": "2026.12.1-ltn.29309",
 	"codename": "nasubi",
 	"repository": {
 		"type": "git",
@@ -19,6 +19,7 @@
 		"packages/misskey-js",
 		"packages/misskey-js/generator",
 		"packages/misskey-reversi",
+		"packages/misskey-games",
 		"packages/misskey-bubble-game",
 		"packages-private/*"
 	],
@@ -50,6 +51,7 @@
 		"test-and-coverage": "pnpm -r test-and-coverage",
 		"clean": "node scripts/clean.mjs",
 		"clean-all": "node scripts/clean-all.mjs",
+		"clean-old-dist": "node scripts/clean-old-dist.mjs",
 		"cleanall": "pnpm clean-all"
 	},
 	"dependencies": {

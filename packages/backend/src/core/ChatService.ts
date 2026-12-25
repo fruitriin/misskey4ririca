@@ -190,6 +190,7 @@ export class ChatService {
 			fromUserId: fromUser.id,
 			toUserId: toUser.id,
 			text: params.text ? params.text.trim() : null,
+			emojiIds: fromUser.host == null ? await this.customEmojiService.resolveTextEmojiIds(fromUser.id, [params.text]) : {},
 			fileId: params.file ? params.file.id : null,
 			reads: [],
 			uri: params.uri ?? null,
@@ -266,6 +267,7 @@ export class ChatService {
 			fromUserId: fromUser.id,
 			toRoomId: toRoom.id,
 			text: params.text ? params.text.trim() : null,
+			emojiIds: fromUser.host == null ? await this.customEmojiService.resolveTextEmojiIds(fromUser.id, [params.text]) : {},
 			fileId: params.file ? params.file.id : null,
 			reads: [],
 			uri: params.uri ?? null,
@@ -876,12 +878,13 @@ export class ChatService {
 			reaction = normalizeEmojiString(reaction_);
 		} else {
 			const name = custom[1];
-			const emoji = (await this.customEmojiService.localEmojisCache.fetch()).get(name);
+			const emojiIds = await this.customEmojiService.resolveEmojiCodes(userId, [name]);
+			const emojiId = emojiIds[name] as string | undefined;
 
-			if (emoji == null) {
+			if (emojiId == null) {
 				throw new Error('no such emoji');
 			} else {
-				reaction = `:${name}:`;
+				reaction = `:_${emojiId}:`;
 			}
 		}
 

@@ -21,6 +21,7 @@ import type { MkABehavior } from '@/components/global/MkA.vue';
 import { $i } from '@/i.js';
 import { getStaticImageUrl } from '@/utility/media-proxy.js';
 import { prefer } from '@/preferences.js';
+import { avatarsMap, loadUsers, usernameAndHostToIdMap, usernameAndHostToKey } from '@/utility/avatars.js';
 
 const props = defineProps<{
 	username: string;
@@ -36,10 +37,22 @@ const isMe = computed(() => $i != null && (
 	`@${props.username}@${toUnicode(props.host)}`.toLowerCase() === `@${$i.username}@${toUnicode(localHost)}`.toLowerCase()
 ));
 
-const avatarUrl = computed(() => prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.avatar
-	? getStaticImageUrl(`/avatar/@${props.username}@${props.host}`)
-	: `/avatar/@${props.username}@${props.host}`,
-);
+const baseUrl = computed(() => {
+	const key = usernameAndHostToIdMap.value.get(usernameAndHostToKey(props.username, props.host));
+	if (key) {
+		const user = avatarsMap.value.get(key);
+		if (user) {
+			return user.avatarUrl;
+		}
+	} else {
+		loadUsers({ username: props.username, host: props.host });
+		return `/avatar/@${props.username}@${toUnicode(props.host)}`;
+	}
+	return '/static-assets/user-unknown.png';
+});
+
+const avatarUrl = computed(() => prefer.s.disableShowingAnimatedImages || prefer.s.dataSaver.avatar ? getStaticImageUrl(baseUrl.value) : baseUrl.value);
+
 </script>
 
 <style lang="scss" module>

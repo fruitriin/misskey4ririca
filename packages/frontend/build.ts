@@ -42,8 +42,26 @@ async function buildAllLocale() {
 	}
 }
 
+async function removeOldBuilds() {
+	const manifestJson = await fs.readFile(path.join(outputDir, 'manifest.json'), 'utf-8').catch(() => null);
+	if (!manifestJson) {
+		console.log('No manifest found, skipping old build cleanup.');
+		return;
+	}
+	const manifest = JSON.parse(manifestJson);
+	const files = new Set(Object.values(manifest).flatMap(entry => [
+		path.basename(entry.file),
+		...entry.css ? entry.css.map(cssFile => path.basename(cssFile)) : [],
+		...entry.assets ? entry.assets.map(assetFile => path.basename(assetFile)) : [],
+	]));
+	for await (const file of await fs.readdir(outputDir, { recursive: true, withFileTypes: true })) {
+		if (!file.isFile() || files.has(path.basename(file.name))) continue;
+		await fs.rm(path.join(file.parentPath, file.name));
+	}
+}
+
 async function build() {
-	await fs.rm(outputDir, { recursive: true, force: true });
+	await removeOldBuilds();
 	await viteBuild();
 	await buildAllLocale();
 }

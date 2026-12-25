@@ -15,6 +15,8 @@ export const MAX_USER_EMOJIS = 128;
 export const MAX_PAGE_BLOCKS = 1024; // 入れ子を含む
 export const MAX_PAGE_BLOCK_DEPTH = 6; // 最上位のセクションの見出しはh2のため、h6のセクションの中身まで
 
+export const UNREFERENCEABLE_NOTE_ID = '0000000000';
+
 //#region hard limits
 // If you change DB_* values, you must also change the DB schema.
 

@@ -35,11 +35,7 @@ export class MiNote {
 	})
 	public replyId: MiNote['id'] | null;
 
-	@ManyToOne(() => MiNote, {
-		createForeignKeyConstraints: false,
-	})
-	@JoinColumn()
-	public reply: MiNote | null;
+	public reply?: MiNote | null;
 
 	@Index()
 	@Column({
@@ -49,11 +45,7 @@ export class MiNote {
 	})
 	public renoteId: MiNote['id'] | null;
 
-	@ManyToOne(() => MiNote, {
-		createForeignKeyConstraints: false,
-	})
-	@JoinColumn()
-	public renote: MiNote | null;
+	public renote?: MiNote | null;
 
 	@Index()
 	@Column('varchar', {
@@ -84,7 +76,7 @@ export class MiNote {
 	public userId: MiUser['id'];
 
 	@ManyToOne(() => MiUser, {
-		onDelete: 'CASCADE',
+		createForeignKeyConstraints: false,
 	})
 	@JoinColumn()
 	public user: MiUser | null;
@@ -189,6 +181,11 @@ export class MiNote {
 	})
 	public emojis: string[];
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	@Index('IDX_NOTE_TAGS', { synchronize: false })
 	@Column('varchar', {
 		length: 128, array: true, default: '{}',
@@ -204,12 +201,31 @@ export class MiNote {
 	@Column({
 		...id(),
 		nullable: true,
+	})
+	public anonymouslySendToUserId: MiUser['id'] | null;
+
+	@ManyToOne(type => MiUser, {
+		createForeignKeyConstraints: false,
+	})
+	@JoinColumn()
+	public anonymouslySendToUser: MiUser | null;
+
+	@Column('varchar', {
+		length: 128,
+		nullable: true,
+	})
+	public anonymousChannelUsername: string | null;
+
+	@Index()
+	@Column({
+		...id(),
+		nullable: true,
 		comment: 'The ID of source channel.',
 	})
 	public channelId: MiChannel['id'] | null;
 
 	@ManyToOne(() => MiChannel, {
-		onDelete: 'CASCADE',
+		createForeignKeyConstraints: false,
 	})
 	@JoinColumn()
 	public channel: MiChannel | null;

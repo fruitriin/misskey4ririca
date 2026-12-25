@@ -13,6 +13,7 @@ import {
 	type NotesRepository,
 	type NoteFavoritesRepository,
 	type NoteReactionsRepository,
+	type NoteRelationsRepository,
 	type UserNotePiningsRepository,
 	type UsersRepository,
 	type UserProfilesRepository,
@@ -21,6 +22,7 @@ import {
 import { CleanRemoteNotesProcessorService } from '@/queue/processors/CleanRemoteNotesProcessorService.js';
 import { DI } from '@/di-symbols.js';
 import { IdService } from '@/core/IdService.js';
+import { PartitionMigrationStateService } from '@/core/PartitionMigrationStateService.js';
 import { QueueLoggerService } from '@/queue/QueueLoggerService.js';
 import { GlobalModule } from '@/GlobalModule.js';
 import { secureRndstr } from '@/misc/secure-rndstr.js';
@@ -30,6 +32,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 	let service: CleanRemoteNotesProcessorService;
 	let idService: IdService;
 	let notesRepository: NotesRepository;
+	let noteRelationsRepository: NoteRelationsRepository;
 	let noteFavoritesRepository: NoteFavoritesRepository;
 	let noteReactionsRepository: NoteReactionsRepository;
 	let userNotePiningsRepository: UserNotePiningsRepository;
@@ -85,6 +88,13 @@ describe('CleanRemoteNotesProcessorService', () => {
 				...data,
 			})
 			.then(x => notesRepository.findOneByOrFail(x.identifiers[0]));
+		if (note.replyId != null && note.id > note.replyId) {
+			await noteRelationsRepository.insert({ childId: note.id, parentId: note.replyId, kind: 0 });
+		}
+		if (note.renoteId != null && note.id > note.renoteId) {
+			const isQuote = note.text != null || note.cw != null || note.replyId != null || note.hasPoll || note.fileIds.length > 0;
+			await noteRelationsRepository.insert({ childId: note.id, parentId: note.renoteId, kind: isQuote ? 1 : 2 });
+		}
 		return note;
 	}
 
@@ -97,6 +107,10 @@ describe('CleanRemoteNotesProcessorService', () => {
 				providers: [
 					CleanRemoteNotesProcessorService,
 					IdService,
+					{
+						provide: PartitionMigrationStateService,
+						useValue: { isPhaseFinished: async () => true },
+					},
 					{
 						provide: QueueLoggerService,
 						useFactory: () => ({
@@ -117,6 +131,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 		service = app.get(CleanRemoteNotesProcessorService);
 		idService = app.get(IdService);
 		notesRepository = app.get(DI.notesRepository);
+		noteRelationsRepository = app.get(DI.noteRelationsRepository);
 		noteFavoritesRepository = app.get(DI.noteFavoritesRepository);
 		noteReactionsRepository = app.get(DI.noteReactionsRepository);
 		userNotePiningsRepository = app.get(DI.userNotePiningsRepository);
@@ -148,6 +163,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 		// Clean up test data
 		await Promise.all([
 			notesRepository.createQueryBuilder().delete().execute(),
+			noteRelationsRepository.createQueryBuilder().delete().execute(),
 			userNotePiningsRepository.createQueryBuilder().delete().execute(),
 			noteFavoritesRepository.createQueryBuilder().delete().execute(),
 			noteReactionsRepository.createQueryBuilder().delete().execute(),
@@ -321,13 +337,13 @@ describe('CleanRemoteNotesProcessorService', () => {
 			const job = createMockJob();
 
 			// Create old remote notes with reply/renote relationships
-			const originalNote = await createNote({}, bob, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 1000);
+			const originalNote = await createNote({}, bob, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 3000);
 			const replyNote = await createNote({
 				replyId: originalNote.id,
 			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 2000);
 			const renoteNote = await createNote({
 				renoteId: originalNote.id,
-			}, bob, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 3000);
+			}, bob, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 1000);
 
 			const result = await service.process(job as any);
 
@@ -351,7 +367,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 			// Create a reply note that is newer than the expiry period
 			const recentReplyNote = await createNote({
 				replyId: oldNote.id,
-			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) + 1000);
+			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) + 60000);
 
 			const result = await service.process(job as any);
 
@@ -373,12 +389,12 @@ describe('CleanRemoteNotesProcessorService', () => {
 			// Create a reply note that is newer than the expiry period
 			const recentReplyNote = await createNote({
 				replyId: oldNote.id,
-			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) + 1000);
+			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) + 60000);
 
 			// Create an old reply note that should be deleted
 			const oldReplyNote = await createNote({
 				replyId: oldNote.id,
-			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 2000);
+			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 500);
 
 			const result = await service.process(job as any);
 
@@ -401,7 +417,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 			// Create a reply note that is newer than the expiry period
 			const replyNote = await createNote({
 				replyId: olderRemoteNote.id,
-			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 2000);
+			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 500);
 
 			// Favorite the reply note
 			await noteFavoritesRepository.save({
@@ -430,7 +446,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 			// Create a reply note that is newer than the expiry period
 			const replyNote = await createNote({
 				replyId: olderRemoteNote.id,
-			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 2000);
+			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 500);
 
 			// Pin the reply note
 			await userNotePiningsRepository.save({
@@ -460,7 +476,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 			const replyNote = await createNote({
 				replyId: olderRemoteNote.id,
 				clippedCount: 1, // Clipped
-			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 2000);
+			}, carol, Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 500);
 
 			const result = await service.process(job as any);
 
@@ -727,7 +743,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 			const blockBReplies: MiNote[] = [];
 			for (let i = 0; i < 50; i++) {
 				const root = await createNote({}, bob, oldTime - 30000 - i * 2);
-				const reply = await createNote({ replyId: root.id, clippedCount: 1 }, carol, oldTime - 30000 - i * 2 - 1);
+				const reply = await createNote({ replyId: root.id, clippedCount: 1 }, carol, oldTime - 30000 - i * 2 + 1);
 				blockBRoots.push(root);
 				blockBReplies.push(reply);
 			}
@@ -860,12 +876,6 @@ describe('CleanRemoteNotesProcessorService', () => {
 		}, 30 * 1000);
 	});
 
-	// region note_reaction protection (NOT EXISTS subquery with INNER JOIN on user.host IS NULL)
-	// The removalCriteria condition is:
-	//   NOT EXISTS (SELECT 1 FROM note_reaction INNER JOIN "user"
-	//               ON note_reaction."userId" = "user".id
-	//               WHERE note_reaction."noteId" = note."id"
-	//               AND "user"."host" IS NULL)
 	// i.e. only reactions from local users (host IS NULL) prevent deletion.
 
 	// region cursor persistence
@@ -1026,7 +1036,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 			const oldTime = Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 1000;
 
 			const root = await createNote({}, bob, oldTime);
-			const reply = await createNote({ replyId: root.id }, carol, oldTime - 1000);
+			const reply = await createNote({ replyId: root.id }, carol, oldTime + 500);
 
 			// root にローカルユーザーがリアクション
 			await noteReactionsRepository.save({
@@ -1052,7 +1062,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 			const oldTime = Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 1000;
 
 			const root = await createNote({}, bob, oldTime);
-			const reply = await createNote({ replyId: root.id }, carol, oldTime - 1000);
+			const reply = await createNote({ replyId: root.id }, carol, oldTime + 500);
 
 			// reply にローカルユーザーがリアクション
 			await noteReactionsRepository.save({
@@ -1078,7 +1088,7 @@ describe('CleanRemoteNotesProcessorService', () => {
 			const oldTime = Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 1000;
 
 			const root = await createNote({}, bob, oldTime);
-			const reply = await createNote({ replyId: root.id }, carol, oldTime - 1000);
+			const reply = await createNote({ replyId: root.id }, carol, oldTime + 500);
 
 			// root と reply それぞれに リモートユーザーがリアクション
 			await noteReactionsRepository.save([
@@ -1112,9 +1122,9 @@ describe('CleanRemoteNotesProcessorService', () => {
 			const oldTime = Date.now() - ms(`${meta.remoteNotesCleaningExpiryDaysForEachNotes} days`) - 1000;
 
 			const root = await createNote({}, bob, oldTime);
-			const r1 = await createNote({ replyId: root.id }, carol, oldTime - 1000);
-			const r2 = await createNote({ replyId: r1.id }, bob, oldTime - 2000);
-			const r3 = await createNote({ replyId: r2.id }, carol, oldTime - 3000);
+			const r1 = await createNote({ replyId: root.id }, carol, oldTime + 100);
+			const r2 = await createNote({ replyId: r1.id }, bob, oldTime + 200);
+			const r3 = await createNote({ replyId: r2.id }, carol, oldTime + 300);
 
 			// 末端 r3 にローカルリアクション
 			await noteReactionsRepository.save({
@@ -1331,12 +1341,12 @@ describe('CleanRemoteNotesProcessorService', () => {
 			const newReplyOfOldRoot = await createNote({ replyId: oldRootWithNewReply.id }, bob);
 
 			// 11) 古い root に古い reply（両方削除対象） → ツリーごと削除
-			const oldTreeRoot = await createNote({}, bob, oldTime - 9);
-			const oldTreeReply = await createNote({ replyId: oldTreeRoot.id }, carol, oldTime - 10);
+			const oldTreeRoot = await createNote({}, bob, oldTime - 10);
+			const oldTreeReply = await createNote({ replyId: oldTreeRoot.id }, carol, oldTime - 9);
 
 			// 12) 古い root + 古い reply, reply にローカルリアクション → ツリー保護
-			const protectedTreeRoot = await createNote({}, bob, oldTime - 11);
-			const protectedTreeReply = await createNote({ replyId: protectedTreeRoot.id }, carol, oldTime - 12);
+			const protectedTreeRoot = await createNote({}, bob, oldTime - 12);
+			const protectedTreeReply = await createNote({ replyId: protectedTreeRoot.id }, carol, oldTime - 11);
 			await noteReactionsRepository.save({
 				id: idService.gen(),
 				userId: alice.id,

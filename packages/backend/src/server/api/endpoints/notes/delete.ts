@@ -11,6 +11,7 @@ import { NoteDeleteService } from '@/core/NoteDeleteService.js';
 import { DI } from '@/di-symbols.js';
 import { GetterService } from '@/server/api/GetterService.js';
 import { RoleService } from '@/core/RoleService.js';
+import { UserBlockingService } from '@/core/UserBlockingService.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -45,6 +46,7 @@ export const paramDef = {
 	type: 'object',
 	properties: {
 		noteId: { type: 'string', format: 'misskey:id' },
+		block: { type: 'boolean', default: false },
 	},
 	required: ['noteId'],
 } as const;
@@ -58,6 +60,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private getterService: GetterService,
 		private roleService: RoleService,
 		private noteDeleteService: NoteDeleteService,
+		private userBlockingService: UserBlockingService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const note = await this.getterService.getNote(ps.noteId).catch(err => {
@@ -65,12 +68,18 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				throw err;
 			});
 
-			if (!await this.roleService.isModerator(me) && (note.userId !== me.id)) {
+			if (!await this.roleService.isModerator(me) && (note.userId !== me.id) && (note.anonymouslySendToUserId !== me.id)) {
 				throw new ApiError(meta.errors.accessDenied);
 			}
 
+			const user = await this.usersRepository.findOneByOrFail({ id: note.userId });
+
+			if (ps.block && me.id !== user.id) {
+				await this.userBlockingService.block(me, user);
+			}
+
 			// この操作を行うのが投稿者とは限らない(例えばモデレーター)ため
-			await this.noteDeleteService.delete(await this.usersRepository.findOneByOrFail({ id: note.userId }), note, false, me);
+			await this.noteDeleteService.delete(user, note, false, me);
 		});
 	}
 }

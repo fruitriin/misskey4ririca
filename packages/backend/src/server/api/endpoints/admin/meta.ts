@@ -197,6 +197,14 @@ export const meta = {
 					optional: false, nullable: false,
 				},
 			},
+			bannedMediaDomains: {
+				type: 'array',
+				optional: true, nullable: false,
+				items: {
+					type: 'string',
+					optional: false, nullable: false,
+				},
+			},
 			preservedUsernames: {
 				type: 'array',
 				optional: false, nullable: false,
@@ -620,6 +628,18 @@ export const meta = {
 				type: 'boolean',
 				optional: false, nullable: false,
 			},
+			expressionRequiredHeartCount: {
+				type: 'number',
+				optional: false, nullable: false,
+			},
+			expressionQualifyPeriodHours: {
+				type: 'number',
+				optional: false, nullable: false,
+			},
+			expressionGraveyardPeriodDays: {
+				type: 'number',
+				optional: false, nullable: false,
+			},
 		},
 	},
 } as const;
@@ -750,6 +770,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				enableServerMachineStats: instance.enableServerMachineStats,
 				enableIdenticonGeneration: instance.enableIdenticonGeneration,
 				bannedEmailDomains: instance.bannedEmailDomains,
+				bannedMediaDomains: instance.bannedMediaDomains,
 				policies: { ...DEFAULT_POLICIES, ...instance.policies },
 				manifestJsonOverride: instance.manifestJsonOverride,
 				enableFanoutTimeline: instance.enableFanoutTimeline,
@@ -781,6 +802,9 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				remoteNotesCleaningExpiryDaysForEachNotes: instance.remoteNotesCleaningExpiryDaysForEachNotes,
 				remoteNotesCleaningMaxProcessingDurationInMinutes: instance.remoteNotesCleaningMaxProcessingDurationInMinutes,
 				showRoleBadgesOfRemoteUsers: instance.showRoleBadgesOfRemoteUsers,
+				expressionRequiredHeartCount: instance.expressionRequiredHeartCount,
+				expressionQualifyPeriodHours: instance.expressionQualifyPeriodHours,
+				expressionGraveyardPeriodDays: instance.expressionGraveyardPeriodDays,
 			};
 		});
 	}

@@ -38,6 +38,7 @@ export const ACHIEVEMENT_TYPES = [
 	'login800',
 	'login900',
 	'login1000',
+	'aFleetingDream',
 	'passedSinceAccountCreated1',
 	'passedSinceAccountCreated2',
 	'passedSinceAccountCreated3',
@@ -422,6 +423,11 @@ export const ACHIEVEMENT_BADGES = {
 		img: '/fluent-emoji/1f36e.png',
 		bg: 'linear-gradient(0deg, rgb(187 183 59), rgb(255 143 77))',
 		frame: 'bronze',
+	},
+	'aFleetingDream': {
+		img: '/fluent-emoji/1f944.png',
+		bg: null,
+		frame: 'gold',
 	},
 	'passedSinceAccountCreated1': {
 		img: '/fluent-emoji/31-20e3.png',

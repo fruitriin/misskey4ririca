@@ -12,6 +12,11 @@ export class MiClip {
 	@PrimaryColumn(id())
 	public id: string;
 
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
+
 	@Index()
 	@Column('timestamp with time zone', {
 		nullable: true,
@@ -41,6 +46,11 @@ export class MiClip {
 		default: false,
 	})
 	public isPublic: boolean;
+
+	@Column('boolean', {
+		default: false,
+	})
+	public isShownInFeed: boolean;
 
 	@Column('varchar', {
 		length: 2048, nullable: true,

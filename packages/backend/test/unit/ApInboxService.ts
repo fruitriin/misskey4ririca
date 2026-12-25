@@ -63,9 +63,9 @@ describe('Announce', () => {
 			relayService: { isRelayActor: vi.fn().mockResolvedValue(false) },
 			utilityService: { isFederationAllowedUri: () => true },
 			redisClient: { set: vi.fn().mockResolvedValue('OK'), get: vi.fn().mockResolvedValue(null), del: vi.fn() },
+			apDbResolverService: { getNoteReferenceFromApId: vi.fn().mockResolvedValue({ note: null, formerId: null }) },
 			apNoteService: {
-				fetchNote: vi.fn().mockResolvedValue(null),
-				resolveNote: vi.fn().mockResolvedValue({
+				resolveParent: vi.fn().mockResolvedValue({ type: 'note', note: {
 					id: 'renote',
 					userHost: 'remote.example',
 					localOnly: false,
@@ -75,11 +75,11 @@ describe('Announce', () => {
 					hasPoll: false,
 					fileIds: [],
 					...renote,
-				}),
+				} }),
 			},
 			noteEntityService: { isVisibleForMe: vi.fn().mockResolvedValue(true) },
 			apAudienceService: { parseAudience: vi.fn().mockResolvedValue({ visibility: 'public', visibleUsers: [] }) },
-			idService: { parse: () => ({ date: new Date(0) }) },
+			idService: { parse: () => ({ date: new Date(0) }), isSafeT: () => true },
 			noteCreateService: { create },
 		});
 		return { service, create };
@@ -104,7 +104,7 @@ describe('Announce', () => {
 
 	test('引用でないリノートはリノートできない', async () => {
 		const { service, create } = createService({ renoteId: 'renoted' });
-		await expect(announce(service)).resolves.toBe('skip: cannot renote pure renote');
+		await expect(announce(service)).resolves.toBe('skip: announce target is a pure renote');
 		expect(create).not.toHaveBeenCalled();
 	});
 });

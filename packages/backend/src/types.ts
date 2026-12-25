@@ -18,6 +18,7 @@
  * followRequestAccepted - 自分の送ったフォローリクエストが承認された
  * roleAssigned - ロールが付与された
  * chatRoomInvitationReceived - チャットルームに招待された
+ * gameInvitationReceived - ゲームに招待された
  * achievementEarned - 実績を獲得
  * exportCompleted - エクスポートが完了
  * login - ログイン
@@ -39,7 +40,10 @@ export const notificationTypes = [
 	'receiveFollowRequest',
 	'followRequestAccepted',
 	'roleAssigned',
+	'expressionReview',
+	'expressionRequest',
 	'chatRoomInvitationReceived',
+	'gameInvitationReceived',
 	'achievementEarned',
 	'exportCompleted',
 	'login',
@@ -416,7 +420,9 @@ export type Serialized<T> = {
 					? (Serialized<T[K]> | null)
 					: T[K] extends (Record<string, any> | undefined)
 						? (Serialized<T[K]> | undefined)
-						: T[K];
+						: T[K] extends (Record<string, any> | null | undefined)
+							? (Serialized<T[K]> | null | undefined)
+							: T[K];
 };
 
 export type FilterUnionByProperty<

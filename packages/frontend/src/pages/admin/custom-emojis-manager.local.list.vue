@@ -90,6 +90,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import MkPagingButtons from '@/components/MkPagingButtons.vue';
 import { selectFile } from '@/utility/drive.js';
 import { copyGridDataToClipboard, removeDataFromGrid } from '@/components/grid/grid-utils.js';
+import { expressionStatusLabelOf } from '@/utility/expression-status.js';
 import { useLoading } from '@/composables/use-loading.js';
 
 type GridItem = {
@@ -104,6 +105,7 @@ type GridItem = {
 	isSensitive: boolean;
 	localOnly: boolean;
 	roleIdsThatCanBeUsedThisEmojiAsReaction: { id: string, name: string }[];
+	userPack: string;
 	fileId?: string;
 	updatedAt: string | null;
 	publicUrl?: string | null;
@@ -188,6 +190,7 @@ function setupGrid(rowClass: { changedRow: string, violationRow: string }): Grid
 				validators: [required, regex, unique],
 			},
 			{ bindTo: 'category', title: 'category', type: 'text', editable: true, width: 140 },
+			{ bindTo: 'userPack', title: 'pack', type: 'text', editable: false, width: 140 },
 			{ bindTo: 'aliases', title: 'aliases', type: 'text', editable: true, width: 140 },
 			{ bindTo: 'license', title: 'license', type: 'text', editable: true, width: 140 },
 			{ bindTo: 'isSensitive', title: 'sensitive', type: 'boolean', editable: true, width: 90 },
@@ -493,6 +496,13 @@ async function refreshCustomEmojis() {
 	refreshGridItems();
 }
 
+function userPackLabelOf(emoji: Misskey.entities.EmojiDetailedAdmin): string {
+	if (emoji.userPack == null) return '';
+	const states = [expressionStatusLabelOf(emoji.userPack.versionStatus)];
+	if (emoji.userPack.isRevoked) states.push(i18n.ts._expressionPack.revoked);
+	return `${emoji.userPack.name} (${states.join(', ')})`;
+}
+
 function refreshGridItems() {
 	gridItems.value = customEmojis.value.map(it => ({
 		checked: false,
@@ -507,6 +517,7 @@ function refreshGridItems() {
 		isSensitive: it.isSensitive,
 		localOnly: it.localOnly,
 		roleIdsThatCanBeUsedThisEmojiAsReaction: it.roleIdsThatCanBeUsedThisEmojiAsReaction,
+		userPack: userPackLabelOf(it),
 		updatedAt: it.updatedAt,
 		publicUrl: it.publicUrl,
 		originalUrl: it.originalUrl,

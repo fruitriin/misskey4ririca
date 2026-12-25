@@ -79,6 +79,11 @@ import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { Paginator } from '@/utility/paginator.js';
 
+type UsersEndpointWithExcludePinned = {
+	req: Misskey.Endpoints['users']['req'] & { excludePinned?: boolean };
+	res: Misskey.Endpoints['users']['res'];
+};
+
 const props = defineProps<{
 	tag?: string;
 }>();
@@ -100,13 +105,14 @@ const pinnedUsersPaginator = markRaw(new Paginator('pinned-users', {
 	noPaging: true,
 }));
 
-const popularUsersPaginator = markRaw(new Paginator('users', {
+const popularUsersPaginator = markRaw(new Paginator<'users', UsersEndpointWithExcludePinned>('users', {
 	limit: 10,
 	noPaging: true,
 	params: {
 		state: 'alive',
 		origin: 'local',
 		sort: '+follower',
+		excludePinned: true,
 	},
 }));
 
@@ -129,13 +135,14 @@ const recentlyRegisteredUsersPaginator = markRaw(new Paginator('users', {
 	},
 }));
 
-const popularUsersFPaginator = markRaw(new Paginator('users', {
+const popularUsersFPaginator = markRaw(new Paginator<'users', UsersEndpointWithExcludePinned>('users', {
 	limit: 10,
 	noPaging: true,
 	params: {
 		state: 'alive',
 		origin: 'remote',
 		sort: '+follower',
+		excludePinned: true,
 	},
 }));
 

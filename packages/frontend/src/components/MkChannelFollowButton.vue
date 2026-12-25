@@ -29,6 +29,7 @@ import { ref } from 'vue';
 import * as Misskey from 'misskey-js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
+import { followedChannelsCache } from '@/cache.js';
 
 const props = withDefaults(defineProps<{
 	channel: Misskey.entities.Channel;
@@ -55,6 +56,7 @@ async function onClick() {
 			});
 			isFollowing.value = true;
 		}
+		followedChannelsCache.delete();
 	} catch (err) {
 		console.error(err);
 	} finally {

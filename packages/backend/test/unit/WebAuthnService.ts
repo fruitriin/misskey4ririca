@@ -58,7 +58,7 @@ describe('WebAuthnService', () => {
 		])('$label 応答は鍵を参照せずに拒否する', async ({ response }) => {
 			const { service, userSecurityKeysRepository } = createService(keys);
 
-			await expect(service.verifyAuthentication('user', response as unknown as AuthenticationResponseJSON)).rejects.toThrow(IdentifiableError);
+			await expect(service.verifyAuthentication(response as unknown as AuthenticationResponseJSON, 'user')).rejects.toThrow(IdentifiableError);
 			expect(userSecurityKeysRepository.findOneBy).not.toHaveBeenCalled();
 			expect(userSecurityKeysRepository.update).not.toHaveBeenCalled();
 		});
@@ -77,7 +77,7 @@ describe('WebAuthnService', () => {
 				},
 			} as AuthenticationResponseJSON;
 
-			await expect(service.verifyAuthentication('user', response)).rejects.toThrow(IdentifiableError);
+			await expect(service.verifyAuthentication(response, 'user')).rejects.toThrow(IdentifiableError);
 			expect(userSecurityKeysRepository.findOneBy).toHaveBeenCalledWith({ id: 'legacy-key', userId: 'user' });
 			expect(userSecurityKeysRepository.update).not.toHaveBeenCalled();
 		});

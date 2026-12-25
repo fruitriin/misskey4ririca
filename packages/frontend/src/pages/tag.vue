@@ -28,6 +28,7 @@ import { i18n } from '@/i18n.js';
 import { $i } from '@/i.js';
 import { store } from '@/store.js';
 import * as os from '@/os.js';
+import { mainRouter } from '@/router.js';
 import { genEmbedCode } from '@/utility/get-embed-code.js';
 import { Paginator } from '@/utility/paginator.js';
 
@@ -45,7 +46,7 @@ const paginator = markRaw(new Paginator('notes/search-by-tag', {
 async function post() {
 	store.set('postFormHashtags', props.tag);
 	store.set('postFormWithHashtags', true);
-	await os.post();
+	await os.postButtonTriggered(mainRouter.current);
 	store.set('postFormHashtags', '');
 	store.set('postFormWithHashtags', false);
 	paginator.reload();

@@ -49,6 +49,7 @@ export async function setup() {
 	});
 	serverService = app.get(ServerService);
 	await serverService.launch();
+	await serverService.ready();
 
 	try {
 		await assertEndpointHandlers(app);
@@ -129,6 +130,7 @@ async function startControllerEndpoints(port = config.port + 1000) {
 		});
 		serverService = app.get(ServerService);
 		await serverService.launch();
+		await serverService.ready();
 
 		res.code(200).send({ success: true });
 	});

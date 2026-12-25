@@ -40,6 +40,21 @@ export const packedFlashSchema = {
 			type: 'string',
 			optional: false, nullable: false,
 		},
+		emojis: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+			},
+		},
+		emojiIds: {
+			type: 'object',
+			optional: true, nullable: false,
+			additionalProperties: {
+				type: 'string',
+				format: 'id',
+			},
+		},
 		script: {
 			type: 'string',
 			optional: false, nullable: false,
@@ -48,6 +63,10 @@ export const packedFlashSchema = {
 			type: 'string',
 			optional: false, nullable: false,
 			enum: ['private', 'public'],
+		},
+		isShownInFeed: {
+			type: 'boolean',
+			optional: false, nullable: false,
 		},
 		likedCount: {
 			type: 'number',

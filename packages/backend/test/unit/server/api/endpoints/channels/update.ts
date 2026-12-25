@@ -6,10 +6,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import { mock } from 'vitest-mock-extended';
 import ChannelsUpdate from '@/server/api/endpoints/channels/update.js';
-import type { ChannelsRepository, DriveFilesRepository, MiChannel } from '@/models/_.js';
+import type { ChannelAnonymousSaltsRepository, ChannelsRepository, DriveFilesRepository, MiChannel } from '@/models/_.js';
 import type { MiLocalUser } from '@/models/User.js';
 import type { ChannelEntityService } from '@/core/entities/ChannelEntityService.js';
 import type { RoleService } from '@/core/RoleService.js';
+import type { IdService } from '@/core/IdService.js';
+import type { CustomEmojiService } from '@/core/CustomEmojiService.js';
 
 describe('channels/update pinned notes', () => {
 	const channelId = 'channel1';
@@ -24,7 +26,7 @@ describe('channels/update pinned notes', () => {
 		channels.findOneBy.mockResolvedValue(mock<MiChannel>({ id: channelId, userId: owner.id }));
 		const roles = mock<RoleService>();
 		roles.isModerator.mockResolvedValue(false);
-		endpoint = new ChannelsUpdate(channels, mock<DriveFilesRepository>(), mock<ChannelEntityService>(), roles);
+		endpoint = new ChannelsUpdate(channels, mock<ChannelAnonymousSaltsRepository>(), mock<DriveFilesRepository>(), mock<ChannelEntityService>(), mock<IdService>(), roles, mock<CustomEmojiService>());
 	});
 
 	test('accepts a list at the limit without changing its order', async () => {

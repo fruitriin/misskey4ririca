@@ -4,10 +4,12 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import type { UsersRepository } from '@/models/_.js';
+import { NotBrackets } from 'typeorm';
+import type { MiMeta, UsersRepository } from '@/models/_.js';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { QueryService } from '@/core/QueryService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
+import * as Acct from '@/misc/acct.js';
 import { DI } from '@/di-symbols.js';
 
 export const meta = {
@@ -40,6 +42,7 @@ export const paramDef = {
 			default: null,
 			description: 'The local host is represented with `null`.',
 		},
+		excludePinned: { type: 'boolean', default: false },
 	},
 	required: [],
 } as const;
@@ -47,6 +50,9 @@ export const paramDef = {
 @Injectable()
 export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-disable-line import/no-default-export
 	constructor(
+		@Inject(DI.meta)
+		private meta: MiMeta,
+
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
 
@@ -71,13 +77,33 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 				query.andWhere('user.host = :hostname', { hostname: ps.hostname.toLowerCase() });
 			}
 
+			if (ps.excludePinned) {
+				const pinnedAccts = new Map<string | null, string[]>();
+				for (const acct of this.meta.pinnedUsers) {
+					const { host, username } = Acct.parse(acct);
+					if (host && ps.origin === 'local') continue;
+					if (!host && ps.origin === 'remote') continue;
+					pinnedAccts.set(host, [...(pinnedAccts.get(host) ?? []), username]);
+				}
+				for (const [host, usernames] of pinnedAccts) {
+					query.andWhere(new NotBrackets(qb => {
+						qb.where('user.usernameLower IN (:...usernameLowers)', { usernameLowers: usernames.map(username => username.toLowerCase()) });
+						if (host) {
+							qb.andWhere('user.host = :host', { host });
+						} else if (ps.origin !== 'local') {
+							qb.andWhere('user.host IS NULL');
+						}
+					}));
+				}
+			}
+
 			switch (ps.sort) {
 				case '+follower': query.orderBy('user.followersCount', 'DESC'); break;
 				case '-follower': query.orderBy('user.followersCount', 'ASC'); break;
 				case '+createdAt': query.orderBy('user.id', 'DESC'); break;
 				case '-createdAt': query.orderBy('user.id', 'ASC'); break;
-				case '+updatedAt': query.andWhere('user.updatedAt IS NOT NULL').orderBy('user.updatedAt', 'DESC'); break;
-				case '-updatedAt': query.andWhere('user.updatedAt IS NOT NULL').orderBy('user.updatedAt', 'ASC'); break;
+				case '+updatedAt': query.orderBy('user.updatedAt', 'DESC', 'NULLS LAST').addOrderBy('user.id', 'DESC'); break;
+				case '-updatedAt': query.orderBy('user.updatedAt', 'ASC', 'NULLS FIRST').addOrderBy('user.id', 'ASC'); break;
 				default: query.orderBy('user.id', 'ASC'); break;
 			}
 

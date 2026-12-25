@@ -10,8 +10,11 @@ import { loadConfig } from '@/config.js';
 import type { Config } from '@/config.js';
 import { configureLogging, shutdownLogging } from '@/logging/logging-runtime.js';
 import { initTelemetry, shutdownTelemetry } from '@/core/telemetry/telemetry-registry.js';
+import { QueueModule } from '@/core/QueueModule.js';
+import { lowerThreadPriority } from '@/queue/queue-pace.js';
 import { initExtraThreadPool, jobQueue, server } from './common.js';
 import { installShutdownSignalHandlers } from './shutdown-handler.js';
+import type { INestApplicationContext } from '@nestjs/common';
 
 const logger = new Logger('core', 'cyan');
 const bootLogger = logger.createSubLogger('boot', 'magenta');
@@ -28,7 +31,6 @@ export async function workerMain() {
 	} catch (e) {
 		bootLogger.error(e instanceof Error ? e : new Error(String(e)), null, true);
 		process.exit(1);
-		return;
 	}
 
 	initExtraThreadPool(config);
@@ -44,16 +46,27 @@ export async function workerMain() {
 		onRegistered: message => bootLogger.info(message),
 	});
 
+	let serverApp: INestApplicationContext | undefined;
+	let jobQueueApp: INestApplicationContext | undefined;
 	if (envOption.onlyServer) {
-		await server();
+		serverApp = await server();
+		if (cluster.worker?.id === 1) {
+			serverApp.get(QueueModule).startQueueEventListeners();
+		}
 	} else if (envOption.onlyQueue) {
-		await jobQueue();
+		lowerThreadPriority();
+		jobQueueApp = await jobQueue();
 	} else {
-		await jobQueue();
+		lowerThreadPriority();
+		jobQueueApp = await jobQueue();
 	}
 
 	if (cluster.isWorker) {
 		// Send a 'ready' message to parent process
-		process.send!('ready');
+		if (process.send) process.send('ready');
 	}
+	return {
+		server: serverApp,
+		jobQueue: jobQueueApp,
+	};
 }

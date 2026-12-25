@@ -5,12 +5,14 @@
 
 import { createPublicKey, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { In } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import * as mfm from 'mfm-js';
 import { DI } from '@/di-symbols.js';
+import { UNREFERENCEABLE_NOTE_ID } from '@/const.js';
 import type { Config } from '@/config.js';
 import type { MiPartialLocalUser, MiLocalUser, MiPartialRemoteUser, MiRemoteUser, MiUser } from '@/models/User.js';
 import type { IMentionedRemoteUsers, MiNote } from '@/models/Note.js';
+import type { MiNoteUnlinkedRelation } from '@/models/NoteUnlinkedRelation.js';
 import type { MiBlocking } from '@/models/Blocking.js';
 import type { MiFollowRequest } from '@/models/FollowRequest.js';
 import type { MiRelay } from '@/models/Relay.js';
@@ -24,12 +26,14 @@ import { MfmService } from '@/core/MfmService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import type { MiUserKeypair } from '@/models/UserKeypair.js';
-import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, MiMeta } from '@/models/_.js';
+import type { UsersRepository, UserProfilesRepository, NotesRepository, NoteUrisRepository, DriveFilesRepository, PollsRepository, MiMeta } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
+import { rewriteEmojiCodes } from '@/misc/rewrite-emoji-codes.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { IdService } from '@/core/IdService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { escapeHtml } from '@/misc/escape-html.js';
+import { isDeletedNote } from '@/misc/note-dependents.js';
 import { JsonLdService } from './JsonLdService.js';
 import { ApMfmService } from './ApMfmService.js';
 import { CONTEXT } from './misc/contexts.js';
@@ -52,6 +56,12 @@ export class ApRendererService {
 
 		@Inject(DI.notesRepository)
 		private notesRepository: NotesRepository,
+
+		@Inject(DI.noteUrisRepository)
+		private noteUrisRepository: NoteUrisRepository,
+
+		@Inject(DI.db)
+		private db: DataSource,
 
 		@Inject(DI.driveFilesRepository)
 		private driveFilesRepository: DriveFilesRepository,
@@ -180,11 +190,12 @@ export class ApRendererService {
 	}
 
 	@bindThis
-	public renderEmoji(emoji: MiEmoji): IApEmoji {
+	public renderEmoji(emoji: MiEmoji, code = emoji.name): IApEmoji {
 		return {
-			id: `${this.config.url}/emojis/${emoji.name}`,
+			id: `${this.config.url}/emojis/_${emoji.id}`,
 			type: 'Emoji',
-			name: `:${emoji.name}:`,
+			name: `:_${emoji.id}:`,
+			_misskey_code: code,
 			updated: emoji.updatedAt != null ? emoji.updatedAt.toISOString() : new Date().toISOString(),
 			icon: {
 				type: 'Image',
@@ -318,7 +329,7 @@ export class ApRendererService {
 
 		const object: ILike = {
 			type: 'Like',
-			id: `${this.config.url}/likes/${noteReaction.id}`,
+			id: `${this.config.url}/likes/${noteReaction.noteId}/${noteReaction.id}`,
 			actor: `${this.config.url}/users/${noteReaction.userId}`,
 			object: note.uri ? note.uri : `${this.config.url}/notes/${noteReaction.noteId}`,
 			content: reaction,
@@ -327,9 +338,14 @@ export class ApRendererService {
 
 		if (reaction.startsWith(':')) {
 			const name = reaction.replaceAll(':', '');
-			const emoji = (await this.customEmojiService.localEmojisCache.fetch()).get(name);
+			const emoji = name.startsWith('_')
+				? (await this.customEmojiService.getEmojisByIds([name.slice(1)])).get(name.slice(1))
+				: (await this.customEmojiService.localEmojisCache.fetch()).get(name);
 
-			if (emoji && !emoji.localOnly) object.tag = [this.renderEmoji(emoji)];
+			if (emoji && !emoji.localOnly) {
+				object.content = object._misskey_reaction = `:_${emoji.id}:`;
+				object.tag = [this.renderEmoji(emoji)];
+			}
 		}
 
 		return object;
@@ -361,6 +377,41 @@ export class ApRendererService {
 	}
 
 	@bindThis
+	public async getOriginalParentIds(note: Pick<MiNote, 'id' | 'replyId' | 'renoteId'>): Promise<Omit<MiNoteUnlinkedRelation, 'noteId'>> {
+		if (note.replyId !== UNREFERENCEABLE_NOTE_ID && note.renoteId !== UNREFERENCEABLE_NOTE_ID) {
+			return { replyId: note.replyId, renoteId: note.renoteId, replyUri: null, renoteUri: null };
+		}
+
+		const originals: Omit<MiNoteUnlinkedRelation, 'noteId'>[] = await this.db.query('SELECT "replyId", "renoteId", "replyUri", "renoteUri" FROM "note_unlinked_relation" WHERE "noteId" = $1', [note.id]);
+		const original = originals.at(0);
+
+		return {
+			replyId: note.replyId === UNREFERENCEABLE_NOTE_ID ? original?.replyId ?? null : note.replyId,
+			renoteId: note.renoteId === UNREFERENCEABLE_NOTE_ID ? original?.renoteId ?? null : note.renoteId,
+			replyUri: note.replyId === UNREFERENCEABLE_NOTE_ID ? original?.replyUri ?? null : null,
+			renoteUri: note.renoteId === UNREFERENCEABLE_NOTE_ID ? original?.renoteUri ?? null : null,
+		};
+	}
+
+	@bindThis
+	private async renderMissingNoteUri(id: MiNote['id']): Promise<string | undefined> {
+		const uriRow = await this.noteUrisRepository.findOneBy({ noteId: id });
+		if (uriRow != null) return uriRow.uri;
+
+		return await isDeletedNote(this.db, id) ? `${this.config.url}/notes/${id}` : undefined;
+	}
+
+	@bindThis
+	public async renderNoteUri(id: MiNote['id'], recordedUri: string | null): Promise<string | undefined> {
+		if (recordedUri != null) return recordedUri;
+
+		const note = await this.notesRepository.findOneBy({ id });
+		if (note != null) return note.uri ? note.uri : `${this.config.url}/notes/${note.id}`;
+
+		return await this.renderMissingNoteUri(id);
+	}
+
+	@bindThis
 	public async renderNote(note: MiNote, dive = true): Promise<IPost> {
 		const getPromisedFiles = async (ids: string[]): Promise<MiDriveFile[]> => {
 			if (ids.length === 0) return [];
@@ -368,11 +419,13 @@ export class ApRendererService {
 			return ids.map(id => items.find(item => item.id === id)).filter(x => x != null);
 		};
 
+		const parentIds = await this.getOriginalParentIds(note);
+
 		let inReplyTo;
 		let inReplyToNote: MiNote | null;
 
 		if (note.replyId) {
-			inReplyToNote = await this.notesRepository.findOneBy({ id: note.replyId });
+			inReplyToNote = parentIds.replyId != null && parentIds.replyUri == null ? await this.notesRepository.findOneBy({ id: parentIds.replyId }) : null;
 
 			if (inReplyToNote != null) {
 				const inReplyToUserExist = await this.usersRepository.exists({ where: { id: inReplyToNote.userId } });
@@ -388,6 +441,10 @@ export class ApRendererService {
 						}
 					}
 				}
+			} else if (parentIds.replyUri != null) {
+				inReplyTo = parentIds.replyUri;
+			} else if (parentIds.replyId != null) {
+				inReplyTo = await this.renderMissingNoteUri(parentIds.replyId);
 			}
 		} else {
 			inReplyTo = null;
@@ -395,12 +452,8 @@ export class ApRendererService {
 
 		let quote: string | undefined;
 
-		if (note.renoteId) {
-			const renote = await this.notesRepository.findOneBy({ id: note.renoteId });
-
-			if (renote) {
-				quote = renote.uri ? renote.uri : `${this.config.url}/notes/${renote.id}`;
-			}
+		if (parentIds.renoteId) {
+			quote = await this.renderNoteUri(parentIds.renoteId, parentIds.renoteUri);
 		}
 
 		const attributedTo = this.userEntityService.genLocalUserUri(note.userId);
@@ -432,11 +485,16 @@ export class ApRendererService {
 
 		const files = await getPromisedFiles(note.fileIds);
 
-		const text = note.text ?? '';
+		const emojis = (await this.customEmojiService.getTextEmojis(note)).filter(([, emoji]) => !emoji.localOnly);
+		const outCodes = new Map(emojis.map(([code, emoji]) => [code, `_${emoji.id}`]));
+		const outNote = { ...note, text: rewriteEmojiCodes(note.text, outCodes), cw: rewriteEmojiCodes(note.cw, outCodes) };
+
+		const text = outNote.text ?? '';
 		let poll: MiPoll | null = null;
 
 		if (note.hasPoll) {
 			poll = await this.pollsRepository.findOneBy({ noteId: note.id });
+			if (poll != null) poll = { ...poll, choices: poll.choices.map(choice => rewriteEmojiCodes(choice, outCodes)) };
 		}
 
 		let extraHtml: string | null = null;
@@ -448,12 +506,11 @@ export class ApRendererService {
 			extraHtml = `<br><br><span class="quote-inline">RE: <a href="${escapeHtml(quote)}">${escapeHtml(quote)}</a></span>`;
 		}
 
-		const summary = note.cw === '' ? String.fromCharCode(0x200B) : note.cw;
+		const summary = outNote.cw === '' ? String.fromCharCode(0x200B) : outNote.cw;
 
-		const { content, noMisskeyContent } = this.apMfmService.getNoteHtml(note, extraHtml);
+		const { content, noMisskeyContent } = this.apMfmService.getNoteHtml(outNote, extraHtml);
 
-		const emojis = await this.getEmojis(note.emojis);
-		const apemojis = emojis.filter(emoji => !emoji.localOnly).map(emoji => this.renderEmoji(emoji));
+		const apemojis = emojis.map(([code, emoji]) => this.renderEmoji(emoji, code));
 
 		const tag = [
 			...hashtagTags,
@@ -528,16 +585,19 @@ export class ApRendererService {
 			}
 		};
 
+		const emojis = (await this.customEmojiService.getTextEmojis(user)).filter(([, emoji]) => !emoji.localOnly);
+		const outCodes = new Map(emojis.map(([code, emoji]) => [code, `_${emoji.id}`]));
+		const description = rewriteEmojiCodes(profile.description, outCodes);
+
 		const attachment = profile.fields.map(field => ({
 			type: 'PropertyValue',
-			name: field.name,
+			name: rewriteEmojiCodes(field.name, outCodes),
 			value: (field.value.startsWith('http://') || field.value.startsWith('https://'))
 				? tryRewriteUrl(field.value)
-				: field.value,
+				: rewriteEmojiCodes(field.value, outCodes),
 		}));
 
-		const emojis = await this.getEmojis(user.emojis);
-		const apemojis = emojis.filter(emoji => !emoji.localOnly).map(emoji => this.renderEmoji(emoji));
+		const apemojis = emojis.map(([code, emoji]) => this.renderEmoji(emoji, code));
 
 		const hashtagTags = user.tags.map(tag => this.renderHashtag(tag));
 
@@ -560,10 +620,10 @@ export class ApRendererService {
 			endpoints: { sharedInbox: `${this.config.url}/inbox` },
 			url: `${this.config.url}/@${user.username}`,
 			preferredUsername: user.username,
-			name: user.name,
-			summary: profile.description ? this.mfmService.toHtml(mfm.parse(profile.description)) : null,
-			_misskey_summary: profile.description,
-			_misskey_followedMessage: profile.followedMessage,
+			name: rewriteEmojiCodes(user.name, outCodes),
+			summary: description ? this.mfmService.toHtml(mfm.parse(description)) : null,
+			_misskey_summary: description,
+			_misskey_followedMessage: rewriteEmojiCodes(profile.followedMessage, outCodes),
 			_misskey_requireSigninToViewContents: user.requireSigninToViewContents,
 			_misskey_makeNotesFollowersOnlyBefore: user.makeNotesFollowersOnlyBefore,
 			_misskey_makeNotesHiddenBefore: user.makeNotesHiddenBefore,
@@ -634,10 +694,11 @@ export class ApRendererService {
 	}
 
 	@bindThis
-	public renderTombstone(id: string): ITombstone {
+	public renderTombstone(id: string, formerType?: string): ITombstone {
 		return {
 			id,
 			type: 'Tombstone',
+			...(formerType != null ? { formerType } : {}),
 		};
 	}
 
@@ -751,15 +812,5 @@ export class ApRendererService {
 		if (orderedItems) page.orderedItems = orderedItems;
 
 		return page;
-	}
-
-	@bindThis
-	private async getEmojis(names: string[]): Promise<MiEmoji[]> {
-		if (names.length === 0) return [];
-
-		const allEmojis = await this.customEmojiService.localEmojisCache.fetch();
-		const emojis = names.map(name => allEmojis.get(name)).filter(x => x != null);
-
-		return emojis;
 	}
 }

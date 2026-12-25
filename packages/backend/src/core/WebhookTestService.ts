@@ -33,6 +33,7 @@ function generateDummyUser(override?: Partial<MiUser>): MiUser {
 		movedAt: null,
 		alsoKnownAs: null,
 		notesCount: 30,
+		noteIdFloor: null,
 		avatarId: null,
 		avatar: null,
 		bannerId: null,
@@ -55,6 +56,7 @@ function generateDummyUser(override?: Partial<MiUser>): MiUser {
 		makeNotesHiddenBefore: null,
 		chatScope: 'mutual',
 		emojis: [],
+		emojiIds: {},
 		score: 0,
 		host: null,
 		inbox: null,
@@ -97,6 +99,7 @@ function generateDummyNote(override?: Partial<MiNote>): MiNote {
 		mentionedRemoteUsers: '[]',
 		reactionAndUserPairCache: [],
 		emojis: [],
+		emojiIds: {},
 		tags: [],
 		hasPoll: false,
 		channelId: null,
@@ -107,6 +110,9 @@ function generateDummyNote(override?: Partial<MiNote>): MiNote {
 		renoteUserId: null,
 		renoteUserHost: null,
 		renoteChannelId: null,
+		anonymouslySendToUserId: null,
+		anonymouslySendToUser: null,
+		anonymousChannelUsername: null,
 		...override,
 	};
 }
@@ -346,6 +352,7 @@ export class WebhookTestService {
 			resolved: false,
 			forwarded: false,
 			comment: 'This is a dummy report for testing purposes.',
+			emojiIds: null,
 			targetUserHost: null,
 			reporterHost: null,
 			resolvedAs: null,
@@ -381,7 +388,7 @@ export class WebhookTestService {
 			files: [],
 			tags: note.tags,
 			poll: null,
-			emojis: await this.customEmojiService.populateEmojis(note.emojis, note.userHost),
+			emojis: await this.customEmojiService.populateTextEmojis(note, note.userHost),
 			channelId: note.channelId,
 			channel: note.channel,
 			localOnly: note.localOnly,
@@ -423,10 +430,10 @@ export class WebhookTestService {
 			})),
 			isBot: user.isBot,
 			isCat: user.isCat,
-			emojis: await this.customEmojiService.populateEmojis(user.emojis, user.host),
+			emojis: await this.customEmojiService.populateTextEmojis(user, user.host) ?? {},
 			onlineStatus: 'active',
 			badgeRoles: [],
-			...override,
+			...override as any,
 		};
 	}
 
@@ -480,7 +487,7 @@ export class WebhookTestService {
 			isRenoteMuted: false,
 			notify: 'none',
 			withReplies: true,
-			...override,
+			...override as any,
 		};
 	}
 }

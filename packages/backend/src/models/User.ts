@@ -92,6 +92,13 @@ export class MiUser {
 	})
 	public notesCount: number;
 
+	@Index('IDX_USER_NOTE_ID_FLOOR', { synchronize: false })
+	@Column({
+		...id(),
+		nullable: true,
+	})
+	public noteIdFloor: string | null;
+
 	@Column({
 		...id(),
 		nullable: true,
@@ -228,6 +235,11 @@ export class MiUser {
 		length: 128, array: true, default: '{}',
 	})
 	public emojis: string[];
+
+	@Column('jsonb', {
+		nullable: true,
+	})
+	public emojiIds: Record<string, string> | null;
 
 	// チャットを許可する相手
 	// everyone: 誰からでも
