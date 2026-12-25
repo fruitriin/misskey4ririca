@@ -2702,6 +2702,14 @@ async function post() {
 	postData = await applyPostPlugins(postData, notePostInterruptors);
 
 	const token = await resolvePostAccountToken(postAccount);
+	// 選んだアカウントのトークンが無いときは、今のアカウントで投稿してしまわないよう止める
+	if (postAccount && token == null) {
+		await os.alert({
+			type: "error",
+			text: "cannot find the token of the selected account.",
+		});
+		return;
+	}
 	const postingAccountId = postAccount?.id ?? $i.id;
 	const postSignature = buildPostDeduplicationSignature(postData, postingAccountId);
 
