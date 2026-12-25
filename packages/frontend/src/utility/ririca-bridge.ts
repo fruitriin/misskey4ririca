@@ -23,7 +23,8 @@ type RiricaBridgeAccount = {
 };
 
 type RiricaBridge = {
-	openLauncher?: () => void;
+	/** view: 'signin' ならログインの画面で開く（旧シェルでは無視されてアカウントのタブが開く） */
+	openLauncher?: (options?: { view?: 'signin' }) => void;
 	listAccounts?: () => RiricaBridgeAccount[];
 	switchAccount?: (id: string) => boolean;
 	openNotificationSettings?: () => void;
@@ -42,12 +43,13 @@ export const isStandaloneServing = url !== window.location.origin && '__ririca' 
  * シェル（missRirica）が `window.__ririca.openLauncher` を公開していれば呼び出し、
  * 呼べた場合に true を返す。standalone 配信でないときやフックが未提供のときは false を返し、
  * 呼び出し側は従来のサインインダイアログにフォールバックすること。
+ * `{ view: 'signin' }` を渡すと、Riricaメニューのログインの画面（アカウントの追加）で開く。
  */
-export function openRiricaLauncher(): boolean {
+export function openRiricaLauncher(options?: { view?: 'signin' }): boolean {
 	if (!isStandaloneServing) return false;
 	const ririca = (window as Window & { __ririca?: RiricaBridge }).__ririca;
 	if (!ririca?.openLauncher) return false;
-	ririca.openLauncher();
+	ririca.openLauncher(options);
 	return true;
 }
 
@@ -131,4 +133,12 @@ export async function getRiricaAccountToken(id: string): Promise<string | null> 
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * シェルの台帳のうち、接続中のサーバーの、指定した Misskey のユーザー id のアカウントを返す。
+ * 見つからないとき・standalone 配信でないときは null。
+ */
+export function findRiricaAccountOnThisServer(userId: string): RiricaBridgeAccount | null {
+	return listRiricaAccountsOnThisServer()?.find(x => x.userId === userId) ?? null;
 }

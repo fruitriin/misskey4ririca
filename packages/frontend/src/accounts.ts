@@ -16,7 +16,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { $i } from '@/i.js';
 import { signout } from '@/signout.js';
-import { isStandaloneServing, listRiricaAccounts, listRiricaAccountsOnThisServer, getRiricaAccountToken, switchRiricaAccount, openRiricaLauncher } from '@/utility/ririca-bridge.js';
+import { isStandaloneServing, listRiricaAccounts, listRiricaAccountsOnThisServer, findRiricaAccountOnThisServer, getRiricaAccountToken, switchRiricaAccount, openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 type AccountWithToken = Misskey.entities.MeDetailed & { token: string };
 
@@ -40,11 +40,22 @@ export async function getAccounts(): Promise<{
 			if (userId == null) return null;
 			const token = await getRiricaAccountToken(shellAccount.id);
 			if (token == null) return null;
+			// この画面でまだ開いていないアカウントは store にユーザー情報が無いので、台帳の名前とアバターで出す
+			// （無いままだと設定のアカウントの一覧に出ない）
+			const ledgerUser = {
+				id: userId,
+				username: shellAccount.username,
+				host: null,
+				name: shellAccount.name,
+				avatarUrl: shellAccount.avatarUrl,
+				avatarDecorations: [],
+				avatarBlurhash: null,
+			} as unknown as Misskey.entities.MeDetailed;
 			return {
 				host,
 				id: userId,
 				username: shellAccount.username,
-				user: store.s.accountInfos[host + '/' + userId],
+				user: store.s.accountInfos[host + '/' + userId] ?? ledgerUser,
 				token,
 			};
 		}));
@@ -217,6 +228,15 @@ export async function login(token: AccountWithToken['token'], redirect?: string)
 }
 
 export async function switchAccount(host: string, id: string) {
+	// MissRirica standalone: 切り替えはシェルの台帳で行う（frontend の保存だけを書き換えると、
+	// 開き直したときにシェルが台帳の使用中のアカウントで開くため、切り替わらない）。台帳に無ければ Riricaメニューを開く
+	if (isStandaloneServing) {
+		const shellAccount = findRiricaAccountOnThisServer(id);
+		if (shellAccount == null) openRiricaLauncher();
+		else if (!shellAccount.active) switchRiricaAccount(shellAccount.id);
+		return;
+	}
+
 	const token = store.s.accountTokens[host + '/' + id];
 	if (token) {
 		login(token);
@@ -517,7 +537,7 @@ export async function getAccountMenu(opts: {
 export function getAccountWithSigninDialog(): Promise<{ id: string, token: string } | null> {
 	// MissRirica standalone: ここで足したアカウントはシェルの台帳に入らず、getAccounts() にも出ないため、
 	// アカウントの追加はシェルの Riricaメニュー（ログインの画面）で行う
-	if (openRiricaLauncher()) return Promise.resolve(null);
+	if (openRiricaLauncher({ view: 'signin' })) return Promise.resolve(null);
 
 	return new Promise((resolve) => {
 		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSigninDialog.vue')), {}, {
