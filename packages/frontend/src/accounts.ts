@@ -16,6 +16,7 @@ import { prefer } from '@/preferences.js';
 import { store } from '@/store.js';
 import { $i } from '@/i.js';
 import { signout } from '@/signout.js';
+import { isStandaloneServing, listRiricaAccounts, listRiricaAccountsOnThisServer, findRiricaAccountOnThisServer, getRiricaAccountToken, switchRiricaAccount, openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 type AccountWithToken = Misskey.entities.MeDetailed & { token: string };
 
@@ -29,6 +30,38 @@ export async function getAccounts(): Promise<{
 	const tokens = store.s.accountTokens;
 	const accountInfos = store.s.accountInfos;
 	const accounts = prefer.s.accounts;
+	// MissRirica standalone: アカウントの台帳はシェル側が持つ（ririca/token-signin）。
+	// prefer.s.accounts には設定のバックアップの復元などで台帳に無いアカウントが残り、
+	// トークンも store に無いため、接続中のサーバーの台帳のアカウントをシェルから受け取ったトークンで返す
+	if (isStandaloneServing) {
+		const shellAccounts = listRiricaAccountsOnThisServer() ?? [];
+		const results = await Promise.all(shellAccounts.map(async shellAccount => {
+			const userId = shellAccount.userId;
+			if (userId == null) return null;
+			const token = await getRiricaAccountToken(shellAccount.id);
+			if (token == null) return null;
+			// この画面でまだ開いていないアカウントは store にユーザー情報が無いので、台帳の名前とアバターで出す
+			// （無いままだと設定のアカウントの一覧に出ない）
+			const ledgerUser = {
+				id: userId,
+				username: shellAccount.username,
+				host: null,
+				name: shellAccount.name,
+				avatarUrl: shellAccount.avatarUrl,
+				avatarDecorations: [],
+				avatarBlurhash: null,
+			} as unknown as Misskey.entities.MeDetailed;
+			return {
+				host,
+				id: userId,
+				username: shellAccount.username,
+				user: store.s.accountInfos[host + '/' + userId] ?? ledgerUser,
+				token,
+			};
+		}));
+		return results.filter(x => x != null);
+	}
+
 	return accounts.map(([host, user]) => ({
 		host,
 		id: user.id,
@@ -201,6 +234,15 @@ export async function login(token: AccountWithToken['token'], redirect?: string)
 }
 
 export async function switchAccount(host: string, id: string) {
+	// MissRirica standalone: 切り替えはシェルの台帳で行う（frontend の保存だけを書き換えると、
+	// 開き直したときにシェルが台帳の使用中のアカウントで開くため、切り替わらない）。台帳に無ければ Riricaメニューを開く
+	if (isStandaloneServing) {
+		const shellAccount = findRiricaAccountOnThisServer(id);
+		if (shellAccount == null) openRiricaLauncher();
+		else if (!shellAccount.active) switchRiricaAccount(shellAccount.id);
+		return;
+	}
+
 	const token = store.s.accountTokens[host + '/' + id];
 	if (token) {
 		login(token);
@@ -288,6 +330,157 @@ export async function getAccountMenu(opts: {
 
 	const menuItems: MenuItem[] = [];
 
+	// MissRirica standalone: アカウントの台帳はシェル側が持つ（ririca/token-signin）。
+	// 切り替えはシェル台帳から行い、追加・管理はランチャへ委譲する。
+	// アカウント新規作成の導線はストア規約対応のため出さない
+	if (opts.withExtraOperation && isStandaloneServing) {
+		// アプリアイコン（シェルが配信する /ririca-icon.png）を MkAvatar で描くための最小限のユーザー形
+		const riricaIconUser = {
+			id: 'missririca',
+			username: 'missririca',
+			host: null,
+			name: 'MissRirica',
+			avatarUrl: '/ririca-icon.png',
+			avatarDecorations: [],
+			avatarBlurhash: null,
+		} as unknown as Misskey.entities.User;
+		menuItems.push({
+			type: 'link',
+			text: i18n.ts.profile,
+			to: `/@${$i.username}`,
+			avatar: $i,
+		}, {
+			type: 'button',
+			avatar: riricaIconUser,
+			// シェル（ランチャ）へ戻る明示導線。standalone 専用ブロックのため
+			// アプリの呼称（Riricaメニュー）を直書きしている
+			text: 'Riricaメニューへ戻る',
+			action: () => {
+				openRiricaLauncher();
+			},
+		}, {
+			type: 'divider',
+		});
+		const MkInstanceTicker = defineAsyncComponent(() => import('@/components/MkInstanceTicker.vue'));
+		const shellAccounts = listRiricaAccounts() ?? [];
+		const currentInstanceUrl = shellAccounts.find(x => x.active)?.instanceUrl ?? null;
+		// サーバーごとにグルーピングし、ノートのサーバー情報表示（MkInstanceTicker）を
+		// ヘッダーとして置く。並び順はシェルの台帳の順で固定する（接続中のサーバーで
+		// 入れ替えると、切り替えるたびに位置が変わって押し間違えるため。並べ替えは
+		// シェルのランチャで行う）
+		const byInstance = new Map<string, typeof shellAccounts>();
+		for (const shellAccount of shellAccounts) {
+			const group = byInstance.get(shellAccount.instanceUrl) ?? [];
+			group.push(shellAccount);
+			byInstance.set(shellAccount.instanceUrl, group);
+		}
+		const instanceUrls = [...byInstance.keys()];
+		for (const instanceUrl of instanceUrls) {
+			const instanceHost = new URL(instanceUrl).host;
+			const groupAccounts = byInstance.get(instanceUrl) ?? [];
+			// シェルが保存したサーバー情報（名前・アイコン・テーマ色）があればそれで描画する。
+			// 無い（そのサーバーでまだブートしていない・旧シェル）場合は favicon 推測に退避
+			const savedMeta = groupAccounts.find(x => x.instanceIconUrl != null || x.instanceName != null || x.instanceThemeColor != null);
+			// メニューの他項目と左端を揃える（端に密着しすぎるため 8px の余白を足す）
+			const tickerStyle = 'margin: 0 8px; border-radius: 4px;';
+			menuItems.push({
+				type: 'component',
+				component: MkInstanceTicker,
+				props: instanceUrl === currentInstanceUrl
+					// 接続中のサーバーはローカルインスタンスの情報（名前・テーマ色・アイコン）で描画される
+					? { host: null, style: tickerStyle }
+					: {
+						host: instanceHost,
+						instance: {
+							name: savedMeta?.instanceName ?? instanceHost,
+							faviconUrl: savedMeta?.instanceIconUrl ?? `${instanceUrl}/favicon.ico`,
+							themeColor: savedMeta?.instanceThemeColor ?? null,
+						},
+						style: tickerStyle,
+					},
+			});
+			for (const shellAccount of groupAccounts) {
+				// MkAvatar が要求する最小限のユーザー形（台帳が持つのはアバター URL まで）
+				const avatarUser = {
+					id: shellAccount.id,
+					username: shellAccount.username,
+					host: instanceHost,
+					name: shellAccount.name,
+					avatarUrl: shellAccount.avatarUrl,
+					avatarDecorations: [],
+					avatarBlurhash: null,
+				} as unknown as Misskey.entities.User;
+				menuItems.push({
+					type: 'button',
+					avatar: avatarUser,
+					// standalone 専用ブロックのため日本語直書き（「Riricaメニューへ戻る」と同じ扱い）
+					text: (shellAccount.name ? `${shellAccount.name} (@${shellAccount.username})` : `@${shellAccount.username}`)
+						+ (shellAccount.active ? '（使用中）' : ''),
+					action: () => {
+						if (!shellAccount.active) switchRiricaAccount(shellAccount.id);
+					},
+				});
+			}
+		}
+		menuItems.push({
+			type: 'divider',
+		}, {
+			type: 'button',
+			icon: 'ti ti-plus',
+			text: i18n.ts.addAccount,
+			action: () => {
+				openRiricaLauncher();
+			},
+		});
+		return menuItems;
+	}
+
+	// MissRirica standalone: 投稿フォームなどのアカウントの選択も、接続中のサーバーの台帳のアカウントから組む。
+	// トークンは選んだときにシェルから受け取る
+	if (!opts.withExtraOperation && isStandaloneServing) {
+		if (opts.includeCurrentAccount) {
+			menuItems.push(createItem(host, $i.id, $i.username, $i, $i.token));
+		}
+		for (const shellAccount of listRiricaAccountsOnThisServer() ?? []) {
+			const userId = shellAccount.userId;
+			if (userId == null || userId === me.id) continue;
+			// MkAvatar が要求する最小限のユーザー形（台帳が持つのはアバター URL まで）
+			const avatarUser = {
+				id: userId,
+				username: shellAccount.username,
+				host: null,
+				name: shellAccount.name,
+				avatarUrl: shellAccount.avatarUrl,
+				avatarDecorations: [],
+				avatarBlurhash: null,
+			} as unknown as Misskey.entities.User;
+			menuItems.push({
+				type: 'button',
+				avatar: avatarUser,
+				text: shellAccount.name ? `${shellAccount.name} (@${shellAccount.username})` : `@${shellAccount.username}`,
+				active: opts.active != null ? opts.active === userId : false,
+				action: async () => {
+					if (callback == null) {
+						switchRiricaAccount(shellAccount.id);
+						return;
+					}
+					const token = await getRiricaAccountToken(shellAccount.id);
+					if (token == null) {
+						await alert({
+							type: 'error',
+							text: 'cannot find the token of the selected account.',
+						});
+						return;
+					}
+					fetchAccount(token, userId).then(account => {
+						callback(account);
+					});
+				},
+			});
+		}
+		return menuItems;
+	}
+
 	// TODO: $iのホストも比較したいけど通常null
 	const accountItems = (await getAccounts().then(accounts => accounts.filter(x => x.id !== me.id))).map(a => createItem(a.host, a.id, a.username, a.user, a.token));
 
@@ -348,6 +541,10 @@ export async function getAccountMenu(opts: {
 }
 
 export function getAccountWithSigninDialog(): Promise<{ id: string, token: string } | null> {
+	// MissRirica standalone: ここで足したアカウントはシェルの台帳に入らず、getAccounts() にも出ないため、
+	// アカウントの追加はシェルの Riricaメニュー（ログインの画面）で行う
+	if (openRiricaLauncher({ view: 'signin' })) return Promise.resolve(null);
+
 	return new Promise((resolve) => {
 		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSigninDialog.vue')), {}, {
 			done: async (res: Misskey.entities.SigninFlowResponse & { finished: true }) => {
