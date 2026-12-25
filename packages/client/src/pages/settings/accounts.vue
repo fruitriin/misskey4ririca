@@ -59,7 +59,8 @@
  *
  * @remarks
  * - 一覧の元は端末に保存したアカウント（{@link getAccounts}）で、表示用の
- *   ユーザー情報は `users/show` でまとめて取る。
+ *   ユーザー情報は `users/show` でまとめて取る。MissRirica のシェルから読み込まれたときは、
+ *   接続中のサーバーの台帳のアカウントを元にする。
  * - NB: 削除・凍結されたアカウントは `users/show` が返さない。その場合も
  *   一覧から消さずに「ユーザーが見つかりません」として表示し、端末から
  *   削除できるようにする（以前は表示されず、消す手段が無かった）。
@@ -79,6 +80,12 @@ import {
 } from "@/account";
 import { i18n } from "@/i18n";
 import { definePageMetadata } from "@/scripts/page-metadata";
+import {
+	isStandaloneServing,
+	listRiricaAccountsOnThisServer,
+	openRiricaLauncher,
+	switchRiricaAccount,
+} from "@/scripts/ririca-bridge";
 
 /**
  * 一覧の 1 行分。
@@ -89,8 +96,10 @@ import { definePageMetadata } from "@/scripts/page-metadata";
  * @internal
  */
 type AccountEntry = {
-	/** 端末に保存してあるアカウントの ID */
+	/** アカウント（Misskey のユーザー）の ID */
 	id: string;
+	/** MissRirica のシェルから読み込まれたときの、シェルの台帳の entry の id */
+	ledgerId?: string;
 	/** 表示用のユーザー情報。取れなかった場合は null */
 	user: any | null;
 };
@@ -111,9 +120,15 @@ const fetchFailed = ref(false);
  * @internal
  */
 const init = async () => {
-	const storedAccounts = (await getAccounts()).filter(
-		(x) => x.id !== $i!.id,
-	);
+	// MissRirica のシェルから読み込まれたときは、この画面の IndexedDB のアカウント一覧ではなく
+	// 接続中のサーバーの台帳のアカウントを出す（台帳に無いアカウントを出さず、台帳のアカウントを漏らさない）
+	const storedAccounts: { id: string; ledgerId?: string }[] = (
+		isStandaloneServing
+			? (listRiricaAccountsOnThisServer() ?? []).flatMap((a) =>
+					a.userId == null ? [] : [{ id: a.userId, ledgerId: a.id }],
+			  )
+			: await getAccounts()
+	).filter((x) => x.id !== $i!.id);
 
 	let users: any[] = [];
 	fetchFailed.value = false;
@@ -132,11 +147,39 @@ const init = async () => {
 
 	entries.value = storedAccounts.map((x) => ({
 		id: x.id,
+		ledgerId: x.ledgerId,
 		user: users.find((u) => u.id === x.id) ?? null,
 	}));
 };
 
 function menu(entry: AccountEntry, ev) {
+	// MissRirica のシェルから読み込まれたときは、切り替えをシェルの台帳で行い、削除は Riricaメニューのアカウントのタブで行う
+	if (isStandaloneServing) {
+		os.popupMenu(
+			[
+				// ユーザー情報が取れないアカウントには切り替えても使えないため、削除だけ出す
+				...(entry.user && entry.ledgerId != null
+					? [
+							{
+								text: i18n.ts.switch,
+								icon: "ph-swap ph-bold ph-lg",
+								action: () => switchRiricaAccount(entry.ledgerId!),
+							},
+					  ]
+					: []),
+				{
+					// MissRirica 専用の項目なので翻訳ファイルに足さず直接書く
+					text: "Riricaメニューで削除",
+					icon: "ph-trash ph-bold ph-lg",
+					action: () => {
+						openRiricaLauncher();
+					},
+				},
+			],
+			ev.currentTarget ?? ev.target,
+		);
+		return;
+	}
 	os.popupMenu(
 		[
 			// ユーザー情報が取れないアカウントには切り替えても使えないため、削除だけ出す
@@ -161,6 +204,8 @@ function menu(entry: AccountEntry, ev) {
 }
 
 function addAccount(ev) {
+	// MissRirica のシェルから読み込まれたときは、Riricaメニューのログインの画面で追加する（台帳に入れるため）
+	if (openRiricaLauncher({ view: "signin" })) return;
 	os.popupMenu(
 		[
 			{
