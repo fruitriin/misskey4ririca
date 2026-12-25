@@ -5,6 +5,7 @@
 
 import * as Misskey from 'cherrypick-js';
 import type { AnalyticsInstance, AnalyticsPlugin } from 'analytics';
+import { url } from '@@/js/config.js';
 
 /**
  * analytics moduleを読み込まなくても動作するようにするためのラッパー
@@ -84,6 +85,11 @@ export async function initAnalytics(instance: Misskey.entities.MetaDetailed) {
 	if (!instance.googleAnalyticsMeasurementId) {
 		return;
 	}
+
+	// When served standalone (instance_url meta points to another origin, as in
+	// the MissRirica shell), the page is a third-party client, not the server's
+	// own web UI. Do not load the server-configured analytics in that case.
+	if (url !== window.location.origin) return;
 
 	const { default: Analytics } = await import('analytics');
 	const plugins: AnalyticsPlugin[] = [];
