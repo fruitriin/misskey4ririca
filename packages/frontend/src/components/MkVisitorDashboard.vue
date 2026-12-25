@@ -75,6 +75,7 @@ import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import MkNumber from '@/components/MkNumber.vue';
 import { openInstanceMenu } from '@/ui/_common_/common.js';
+import { openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 const props = defineProps<{
 	// JUICE: JUICEのエントランス(welcome.entrance.juice.vue)用。サーバーの紹介と登録・ログインだけを出す(統計やTLはエントランス側で並べる)
@@ -134,6 +135,7 @@ misskeyApi('juice/public-settings').then(res => {
 });
 
 async function signin() {
+	if (openRiricaLauncher()) return;
 	const { dispose } = await os.popupAsyncWithDialog(import('@/components/MkSigninDialog.vue').then((x) => x.default), {
 		autoSet: true,
 	}, {
