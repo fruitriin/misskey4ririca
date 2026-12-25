@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div class="_buttons">
 			<MkButton primary @click="addAccount"><i class="ti ti-plus"></i> {{ i18n.ts.addAccount }}</MkButton>
 			<MkButton @click="refreshAllAccounts"><i class="ti ti-refresh"></i> {{ i18n.ts.reloadAccountsList }}</MkButton>
-			<MkButton danger @click="logoutFromAll"><i class="ti ti-power"></i> {{ i18n.ts.logoutFromAll }}</MkButton>
+			<MkButton v-if="!isStandaloneServing" danger @click="logoutFromAll"><i class="ti ti-power"></i> {{ i18n.ts.logoutFromAll }}</MkButton>
 		</div>
 
 		<template v-for="x in accounts" :key="x.host + x.id">
@@ -43,6 +43,7 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
 import { signout } from '@/signout.js';
+import { isStandaloneServing, openRiricaLauncher, findRiricaAccountOnThisServer } from '@/utility/ririca-bridge.js';
 
 const accounts = ref<AccountData[]>([]);
 
@@ -100,10 +101,29 @@ function showMenu(a: AccountData, ev: PointerEvent) {
 		});
 	}
 
+	// MissRirica standalone: アカウントの台帳はシェル側が持つ（ririca/token-signin）。
+	// ログアウト（frontend の保存を消すだけで台帳に残る。使用中のアカウントでは台帳ごと消える）の代わりに、
+	// Riricaメニューのアカウントのタブで削除する。使用中のアカウントには切り替えを出さない
+	if (isStandaloneServing) {
+		menu.splice(0, menu.length, ...(findRiricaAccountOnThisServer(a.id)?.active === true ? [] : [{
+			text: i18n.ts.switch,
+			icon: 'ti ti-switch-horizontal',
+			action: () => switchAccount(a.host, a.id),
+		}]), {
+			// standalone 専用のため日本語直書き（アカウントメニューの「Riricaメニューへ戻る」と同じ扱い）
+			text: 'Riricaメニューで削除',
+			icon: 'ti ti-trash',
+			action: () => { openRiricaLauncher(); },
+		});
+	}
+
 	os.popupMenu(menu, ev.currentTarget ?? ev.target);
 }
 
 function addAccount(ev: PointerEvent) {
+	// MissRirica standalone: アカウントの追加は Riricaメニューのログインの画面で行う（台帳に入れるため）
+	if (openRiricaLauncher({ view: 'signin' })) return;
+
 	os.popupMenu([{
 		text: i18n.ts.existingAccount,
 		action: () => { addExistingAccount(); },
