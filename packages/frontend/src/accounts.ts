@@ -212,7 +212,9 @@ export async function refreshAccounts() {
 				const user = await fetchAccount(account.token, account.id);
 				store.set('accountInfos', { ...store.s.accountInfos, [account.host + '/' + account.id]: user });
 			} catch (e) {
-				if (e === isAccountDeleted) {
+				// MissRirica standalone: アカウントの台帳はシェル側が持つ（ririca/token-signin）。ここで消しても台帳に残って一覧に出続け、
+				// そのアカウントの設定だけが消えるので、失効したアカウントの扱いは Riricaメニューに任せる
+				if (e === isAccountDeleted && !isStandaloneServing) {
 					await removeAccount(account.host, account.id);
 					await removeAccountAssociatedData(account.host, account.id);
 				}
