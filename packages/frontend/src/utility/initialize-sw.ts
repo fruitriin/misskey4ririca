@@ -3,12 +3,15 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { lang } from '@@/js/config.js';
+import { lang, url } from '@@/js/config.js';
 
 const SW_UPDATE_CHECK_INTERVAL_MS = 60_000;
 
 export async function initializeSw() {
 	if (!('serviceWorker' in navigator)) return;
+	// When served standalone (instance_url meta points to another origin),
+	// /sw.js does not exist on the serving origin.
+	if (url !== window.location.origin) return;
 
 	// SW更新時に即時リロード(初回登録時は除く)
 	const hadController = navigator.serviceWorker.controller != null;
