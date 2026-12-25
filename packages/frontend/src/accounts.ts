@@ -515,6 +515,10 @@ export async function getAccountMenu(opts: {
 }
 
 export function getAccountWithSigninDialog(): Promise<{ id: string, token: string } | null> {
+	// MissRirica standalone: ここで足したアカウントはシェルの台帳に入らず、getAccounts() にも出ないため、
+	// アカウントの追加はシェルの Riricaメニュー（ログインの画面）で行う
+	if (openRiricaLauncher()) return Promise.resolve(null);
+
 	return new Promise((resolve) => {
 		const { dispose } = popup(defineAsyncComponent(() => import('@/components/MkSigninDialog.vue')), {}, {
 			done: async (res: Misskey.entities.SigninFlowResponse & { finished: true }) => {

@@ -119,7 +119,7 @@ export function listRiricaAccountsOnThisServer(): RiricaBridgeAccount[] | null {
 /**
  * シェルの台帳のアカウントのトークンを受け取る（投稿フォームで別のアカウントとして投稿するときなど）。
  * シェルは接続中のサーバーのアカウントのトークンだけを返す。
- * standalone 配信でないとき・シェルが古く口を持たないとき・受け取れないときは null。
+ * standalone 配信でないとき・シェルが古く getAccountToken を持たないとき・受け取れないときは null。
  */
 export async function getRiricaAccountToken(id: string): Promise<string | null> {
 	if (!isStandaloneServing) return null;
