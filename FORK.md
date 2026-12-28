@@ -182,6 +182,7 @@ git push --force-with-lease origin fork
 
 | タグ | 土台 | 有効フラグ | 備考 |
 |---|---|---|---|
+| `2026.12.1-narikiri.2` | 2026.12.1 | なし（全フラグ既定 OFF） | `avatar-decoration-federation` に表示時オンデマンド同期（専用キュー・ユーザー/ホスト単位レート制限・Redis 共有キャッシュ）を追加 |
 | `2026.12.1-narikiri.1` | 2026.12.1 | なし（全フラグ既定 OFF） | 初回リリース。`avatar-decoration-federation`（experimental）と DB 土台バージョンガードを含む |
 
 ## 公開・AGPL
