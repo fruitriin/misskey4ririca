@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { basename } from 'node:path';
-import { MIGRATION_PREFIX } from './config.mjs';
+import { readFileSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
+import { INFRA_UPSTREAM_FILES, MIGRATION_PREFIX } from './config.mjs';
 import {
 	classifyPath,
 	collectCommits,
@@ -15,6 +16,7 @@ import {
 	readBlock,
 	readForkMd,
 	renderBlocks,
+	ROOT,
 } from './ledger.mjs';
 
 const ID_RE = /^[a-z][a-z0-9-]*$/;
@@ -91,9 +93,36 @@ function validateFeatureMetadata(features, flags) {
 	return { errors, featureIds };
 }
 
+function validateForkBaseTag(baseTag) {
+	const source = readFileSync(resolve(ROOT, 'packages/backend/src/fork/base-version.ts'), 'utf8');
+	const matches = [...source.matchAll(/^export const FORK_BASE_TAG = '([^']+)';[ \t]*$/gm)];
+	if (matches.length !== 1) {
+		return ['packages/backend/src/fork/base-version.ts に `export const FORK_BASE_TAG = \'...\';` が1つありません'];
+	}
+	if (matches[0][1] !== baseTag) {
+		return [`FORK_BASE_TAG (${matches[0][1]}) が FORK.md の土台タグ (${baseTag}) と一致しません`];
+	}
+	return [];
+}
+
 function validateCommits(commits, featureIds, maxMigrationTs) {
 	const errors = [];
 	const featureCommits = new Map();
+
+	const checkMigration = (short, path, status) => {
+		if (status !== 'A') {
+			errors.push(`${short}: migration は新規追加のみです: \`${path}\`（${status}）`);
+			return;
+		}
+		const m = MIGRATION_FILE_RE.exec(basename(path));
+		if (m == null) {
+			errors.push(`${short}: migration のファイル名が不正です（<13桁タイムスタンプ>-<英数>.js）: \`${path}\``);
+			return;
+		}
+		if (Number(m[1]) <= maxMigrationTs) {
+			errors.push(`${short}: migration のタイムスタンプが土台の最新（${maxMigrationTs}）より新しくありません: \`${path}\``);
+		}
+	};
 
 	for (const commit of commits) {
 		const short = commit.sha.slice(0, 10);
@@ -130,21 +159,14 @@ function validateCommits(commits, featureIds, maxMigrationTs) {
 					continue;
 				}
 				if (cls === 'migration') {
-					if (status !== 'A') {
-						errors.push(`${short}: migration は新規追加のみです: \`${path}\`（${status}）`);
-						continue;
-					}
-					const m = MIGRATION_FILE_RE.exec(basename(path));
-					if (m == null) {
-						errors.push(`${short}: migration のファイル名が不正です（<13桁タイムスタンプ>-<英数>.js）: \`${path}\``);
-						continue;
-					}
-					if (Number(m[1]) <= maxMigrationTs) {
-						errors.push(`${short}: migration のタイムスタンプが土台の最新（${maxMigrationTs}）より新しくありません: \`${path}\``);
-					}
+					checkMigration(short, path, status);
 				}
 			} else if (kind === 'infra') {
-				if (!['fork-area', 'infra', 'ledger'].includes(cls)) {
+				if (cls === 'migration') {
+					checkMigration(short, path, status);
+				} else if (cls === 'feature-upstream' && INFRA_UPSTREAM_FILES.has(path)) {
+					// 基盤許可リストの本家起動フック
+				} else if (!['fork-area', 'infra', 'ledger'].includes(cls)) {
 					errors.push(`${short}: 基盤コミットで \`${path}\` は変更できません（区分: ${cls}）`);
 				}
 			} else {
@@ -215,6 +237,7 @@ function main() {
 
 	const metadata = validateFeatureMetadata(features, flags);
 	errors.push(...metadata.errors);
+	errors.push(...validateForkBaseTag(base.tag));
 	errors.push(...validateCommits(commits, metadata.featureIds, maxMigrationTimestamp(base.sha)));
 
 	try {

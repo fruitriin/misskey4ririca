@@ -8,6 +8,7 @@ import pg from 'pg';
 import { DataSource, Logger, type QueryRunner } from 'typeorm';
 import { entities as charts } from '@/core/chart/entities.js';
 import { forkEntities } from '@/fork/entities.js';
+import { guardForkDataSource } from '@/fork/base-version.js';
 import { Config } from '@/config.js';
 import MisskeyLogger from '@/logger.js';
 import { bindThis } from '@/decorators.js';
@@ -262,7 +263,7 @@ export const entities = [
 const log = process.env.NODE_ENV !== 'production';
 
 export function createPostgresDataSource(config: Config) {
-	return new DataSource({
+	const dataSource = new DataSource({
 		type: 'postgres',
 		host: config.db.host,
 		port: config.db.port,
@@ -316,4 +317,5 @@ export function createPostgresDataSource(config: Config) {
 		entities: entities,
 		migrations: ['../../migration/*.js'],
 	});
+	return guardForkDataSource(dataSource);
 }

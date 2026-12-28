@@ -44,6 +44,12 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/core/entities/UserEntityService.ts',
 ]);
 
+/** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
+export const INFRA_UPSTREAM_FILES = new Set([
+	// 起動時の DB 土台バージョンガード（packages/backend/src/fork/base-version.ts）を呼ぶ
+	'packages/backend/src/postgres.ts',
+]);
+
 /** migration は新規追加のみ */
 export const MIGRATION_PREFIX = 'packages/backend/migration/';
 

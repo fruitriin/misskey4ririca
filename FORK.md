@@ -75,6 +75,7 @@
 | 機能許可リスト | `packages/backend/src/server/api/endpoint-list.ts`、`packages/backend/src/postgres.ts`、`packages/backend/src/server/api/endpoints/meta.ts`、`packages/backend/src/core/activitypub/models/ApPersonService.ts`、`packages/backend/src/core/entities/UserEntityService.ts`、`packages/backend/migration/`（新規追加のみ） | `Fork-Feature` で変更可。変更は台帳に自動で載る |
 | 台帳 | `FORK.md`、`docs/fork/features.json` | `Fork-Feature` / `Fork-Infra` / `Fork-Release` で変更可 |
 | 基盤 | `docs/fork/**`（features.json 以外）、`scripts/fork/**`、`.github/workflows/fork*`、`README.md` | `Fork-Infra` のみ |
+| 基盤許可リスト | `packages/backend/src/postgres.ts`（起動ガードのフック）、`packages/backend/migration/`（新規追加のみ、フォーク基盤用） | `Fork-Infra` で変更可 |
 | version | `package.json`、`packages/misskey-js/package.json` の `version` | `Fork-Release` のみ。version 以外の変更は不可 |
 | 生成物 | `packages/misskey-js/src/autogen/**`、`packages/misskey-js/etc/**` | **どのコミットでも変更禁止**。全 OFF で再生成して本家と同一に保つ（比較ではバージョン表記のみ除外） |
 | その他 | 上記以外の本家ファイル | 変更禁止 |
@@ -105,12 +106,12 @@
 
 ## DB
 
-- fork の migration は**新規のフォーク用テーブル作成のみ**。既存テーブルへのカラム追加・変更はしない
+- fork の migration は**フォーク用テーブルの作成・変更と、フォーク用テーブル内の管理行の更新のみ**。本家テーブルへのカラム追加・変更・データ更新はしない
 - 既存テーブルへの外部キーには `ON DELETE CASCADE` か `SET NULL` を付ける（本家コードでのユーザー・ノート削除を失敗させない）
 - 適用済み migration の名前・タイムスタンプは変えない。migration は追加のみで、変更・削除は CI が拒否する
 - フォーク用テーブルへの後からのカラム追加も nullable か default 付きにし、1つ前のフォークタグが読める形を保つ
 - フォーク独自の Redis データは本家コードが読めるか確認する
-- 土台バージョンは DB の管理テーブル（または状態ファイル）に記録し、起動時のガードに使う（未実装。最初の機能までに用意する）
+- 土台バージョンは `fork_meta` テーブル（`key = 'base_version'`）に記録する。起動時に DB の値とビルドの `FORK_BASE_TAG`（`packages/backend/src/fork/base-version.ts`）を比較し、不一致・未記録なら起動を中止する（`NODE_ENV=test` を除く）。土台を更新するときは `FORK_BASE_TAG` を書き換え、`fork_meta.base_version` を更新する migration を新規追加する（適用済み migration は編集しない）
 
 ## やらないこと
 
@@ -130,6 +131,8 @@ git tag "pre-rebase-$(date +%Y%m%d)"   # 万一のため先端にタグを打つ
 git rebase --onto <新しい土台タグ> <古い土台SHA> fork
 git range-diff <古い土台SHA>..pre-rebase-... <新しい土台タグ>..fork  # 意図しない差分がないか確認
 # FORK.md の土台タグ・土台SHA・更新日を書き換え、ledger --write して Fork-Infra でコミット
+# - packages/backend/src/fork/base-version.ts の FORK_BASE_TAG も新しい土台タグへ
+# - fork_meta.base_version を新しい土台タグへ更新する migration を新規追加する
 node scripts/fork/ledger.mjs --write
 node scripts/fork/check.mjs
 git push --force-with-lease origin fork
@@ -142,7 +145,7 @@ git push --force-with-lease origin fork
 
 1. 書き込みを止める（メンテナンスモード。DB への書き込みが止まった状態にする）
 2. その状態で DB バックアップと Redis スナップショットを取得し、時刻を記録する
-3. デプロイ、migration、起動確認
+3. デプロイ、新しいビルドで migration、起動確認
 4. 書き込みを再開
 
 先にバックアップを取ると、停止までの投稿が復元時に消える。順番を守ること。
@@ -157,8 +160,8 @@ git push --force-with-lease origin fork
 
 - 土台をまたぐ切り戻しは原則せず、可能なら同じ土台のまま前進修正する
 - 各段階のフラグ設定は、リリース履歴に記録したそのリリースの設定を使う（未知のフラグで起動エラーになるため）
-- **NixOS の generation 切り替えで戻してよいのは同じ土台の中だけ**。土台が違う generation を選ぶと旧コードが新しい DB で動く
-- 配備側で「DB に記録した土台バージョン」と「起動するビルドの土台」が一致しなければ起動しないガードを入れる（段階3でフォーク用テーブルを消さないこと）
+- **NixOS の generation 切り替えで戻してよいのは同じ土台の中だけ**。土台が違う generation を選ぶと旧コードが新しい DB で動く（フォークの起動ガードが不一致を検出して起動を止める）
+- 起動ガードは `packages/backend/src/fork/base-version.ts` にあり、`fork_meta.base_version` と `FORK_BASE_TAG` を比較する。段階3（土台SHA）はガードを持たない本家コードなので、フォーク用テーブルを消さずに起動できる
 
 ## リリース履歴
 

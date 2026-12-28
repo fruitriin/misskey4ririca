@@ -8,6 +8,7 @@
 - 機能許可リスト（`Fork-Feature` のみ）: `packages/backend/src/server/api/endpoint-list.ts`、`packages/backend/src/postgres.ts`、`packages/backend/src/server/api/endpoints/meta.ts`、`packages/backend/src/core/activitypub/models/ApPersonService.ts`、`packages/backend/src/core/entities/UserEntityService.ts`、`packages/backend/migration/`（新規追加のみ）
 - 台帳（機能コミットでも可）: `FORK.md`、`docs/fork/features.json`
 - 基盤（`Fork-Infra` のみ）: `docs/fork/**`（features.json 以外）、`scripts/fork/**`、`.github/workflows/fork*`、`README.md`
+- 基盤許可リスト（`Fork-Infra` のみ）: `packages/backend/src/postgres.ts`（起動ガードのフック）、`packages/backend/migration/`（新規追加のみ、フォーク基盤用）
 - version（`Fork-Release` のみ）: `package.json` と `packages/misskey-js/package.json` の `version` だけ
 - それ以外の本家ファイル、`packages/misskey-js/src/autogen/**`、`packages/misskey-js/etc/**` は**触らない**
 
@@ -29,11 +30,12 @@
 
 ## DB
 
-- migration は新規のフォーク用テーブル作成のみ。既存テーブルは変更しない
+- migration はフォーク用テーブルの作成・変更と、フォーク用テーブル内の管理行の更新のみ。本家テーブルは変更しない
 - 既存テーブルへの FK は `ON DELETE CASCADE` か `SET NULL`
 - ファイル名は `packages/backend/migration/<13桁タイムスタンプ>-<英数>.js`、タイムスタンプは土台の最新より新しく
 - 適用済み migration の変更・削除・改名は禁止
 - フォーク用テーブルのカラム追加は nullable か default 付き
+- 土台バージョンは `fork_meta`（`key = 'base_version'`）に記録し、起動時に `FORK_BASE_TAG` と比較するガードがある（`NODE_ENV=test` を除く）。土台更新時は `packages/backend/src/fork/base-version.ts` の `FORK_BASE_TAG` と `fork_meta` 更新 migration を揃える
 
 ## 連合
 
