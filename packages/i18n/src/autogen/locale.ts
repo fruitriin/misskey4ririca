@@ -5649,6 +5649,10 @@ export interface Locale extends ILocale {
      */
     "widgets": string;
     /**
+     * エントランスページをプレビュー
+     */
+    "previewEntrancePage": string;
+    /**
      * デバイス情報
      */
     "deviceInfo": string;

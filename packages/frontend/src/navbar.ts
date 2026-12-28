@@ -6,7 +6,7 @@
 import { computed, reactive } from 'vue';
 import { clearCache } from './utility/clear-cache.js';
 import type { ComputedRef } from 'vue';
-import { $i } from '@/i.js';
+import { $i, iAmAdmin } from '@/i.js';
 import { openInstanceMenu, openToolsMenu } from '@/ui/_common_/common.js';
 import { lookup } from '@/utility/lookup.js';
 import { i18n } from '@/i18n.js';
@@ -82,6 +82,14 @@ export const navbarItemDef = reactive<{
 			openToolsMenu(ev);
 		},
 	},
+	// 管理者以外にはナビゲーションバーの設定画面の候補にも出さないよう、show ではなく定義ごと除外する
+	...(iAmAdmin ? {
+		previewEntrancePage: {
+			title: i18n.ts.previewEntrancePage,
+			icon: 'ti ti-door-enter',
+			to: '/top',
+		},
+	} : {}),
 	reload: {
 		title: i18n.ts.reload,
 		icon: 'ti ti-refresh',
