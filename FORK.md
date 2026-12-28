@@ -196,14 +196,35 @@ scripts/fork/test-env.sh run pnpm --filter backend test   # 起動して実行�
 
 ## 連合の再現（2インスタンス）
 
-本家の `packages/backend/test-federation`（`a.test` / `b.test` の2インスタンス、自前 CA、nginx）を rootless podman + nix shell の docker-compose で動かせる。
+本家の `packages/backend/test-federation`（`a.test` / `b.test` の2インスタンス、自前 CA、nginx）を rootless podman で動かす。ブラウザからも連合時と同じ正準 URL（`https://a.test` / `https://b.test`）でアクセスする。
 
-1. `scripts/fork/test-env.sh run pnpm --filter backend... build` でバックエンドをビルド
-2. `cd packages/backend/test-federation && nix shell nixpkgs#openssl -c bash ./setup.sh && chmod 644 certificates/*.test.key`
-3. `podman system service --time=0 unix:///tmp/podman.sock &`
-4. `DOCKER_HOST=unix:///tmp/podman.sock NODE_VERSION=26.13.1 nix shell nixpkgs#docker-compose -c docker-compose up -d --scale tester=0`
-5. フラグを有効にする場合は `.config/docker.env` に `MISSKEY_FORK_AVATAR_DECORATION_FEDERATION=true` を足して misskey を再作成する。nginx は起動時に上流の IP を解決するので、misskey を作り直したら `a.test` / `b.test` も作り直す
-6. テストは tester コンテナで実行する（例: `docker-compose run --rm --no-deps --entrypoint node tester <script>`）。`NODE_EXTRA_CA_CERTS` は tester に設定済み
+### ホスト側の前提（OS 設定・1回だけ）
+
+- `/etc/hosts`（NixOS なら `networking.extraHosts`）で `a.test` / `b.test` を `127.0.0.1` に向ける
+- root 権限で `127.0.0.1:443` の SNI パススループロキシを動かし、TLS はコンテナ nginx に終端させる
+  - `a.test` → `127.0.0.2:18443`、`b.test` → `127.0.0.3:18443`
+  - NixOS なら `services.nginx.streamConfig` の `ssl_preread on` で 3行。低ポート許可の sysctl は不要
+  - TLS 証明書は `a.test` / `b.test` 用のままで、ホスト側プロキシは暗号化を素通しする
+- ブラウザで `certificates/rootCA.crt` を信頼させる（任意で OS の CA ストアにも追加）
+
+### 手順
+
+```sh
+# バックエンド（と必要ならフロント）をビルド
+scripts/fork/test-env.sh run pnpm --filter backend... build
+scripts/fork/test-env.sh run pnpm --filter frontend... build   # ブラウザで UI も見る場合（frontend-embed も必要）
+
+scripts/fork/fed-env.sh up      # 証明書・設定・compose override を生成し、podman と 2 インスタンスを起動
+scripts/fork/fed-env.sh status
+scripts/fork/fed-env.sh logs misskey.a.test
+scripts/fork/fed-env.sh down
+scripts/fork/fed-env.sh destroy # 生成物も削除
+```
+
+- フラグを有効にする場合は `scripts/fork/fed-env.sh flag on` のあと `up`（`.config/docker.env` の `MISSKEY_FORK_*` を切り替える）。`up` は misskey 再作成後に nginx も再起動して上流の名前解決を更新する
+- 連合テスト: `scripts/fork/fed-env.sh test`（`docker compose run --rm --no-deps tester` 相当）。`NODE_EXTRA_CA_CERTS` は tester に設定済み
+- アクセス先: `https://a.test` / `https://b.test`。テストが作る管理ユーザーは `admin` / `admin`
+- `scripts/fork/dev-env` の flake が Node・pnpm・PostgreSQL・Redis・OpenSSL・podman・docker-compose を供給する。コンテナ状態は `.fork-test/fed/` に置く
 
 `.config/*.test.*`・`certificates/`・`volumes/`・`docker.env` は test-federation の `.gitignore` で無視される。コンテナイメージは rootless podman のユーザー領域に残る。
 

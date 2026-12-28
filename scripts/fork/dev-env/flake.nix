@@ -20,6 +20,9 @@
               pkgs.pnpm
               pkgs.postgresql_18
               pkgs.redis
+              pkgs.openssl
+              pkgs.podman
+              pkgs.docker-compose
             ];
 
             shellHook = ''
