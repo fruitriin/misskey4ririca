@@ -23,6 +23,17 @@ const ID_RE = /^[a-z][a-z0-9-]*$/;
 const STATUSES = new Set(['experimental', 'stable', 'deprecated']);
 const FEDERATIONS = new Set(['none', 'receive', 'send']);
 const MIGRATION_FILE_RE = /^(\d{13})-[A-Za-z0-9_]+\.js$/;
+const RELEASE_TAG_RE = /^(\d{4}\.\d+\.\d+)-narikiri\.([1-9]\d*)$/;
+const VERSION_FILES = ['package.json', 'packages/misskey-js/package.json'];
+
+function readPackageVersion(sha, path) {
+	try {
+		const json = JSON.parse(git(['show', `${sha}:${path}`]));
+		return typeof json.version === 'string' ? json.version : null;
+	} catch {
+		return null;
+	}
+}
 
 /** リリースコミットで package.json の version だけが変わっているか（他の差分は不可） */
 function isVersionOnlyChange(sha, path) {
@@ -105,7 +116,7 @@ function validateForkBaseTag(baseTag) {
 	return [];
 }
 
-function validateCommits(commits, featureIds, maxMigrationTs) {
+function validateCommits(commits, featureIds, maxMigrationTs, baseTag) {
 	const errors = [];
 	const featureCommits = new Map();
 
@@ -193,8 +204,31 @@ function validateCommits(commits, featureIds, maxMigrationTs) {
 				}
 			}
 		}
-		if (kind === 'release' && versionFiles === 0) {
-			errors.push(`${short}: リリースコミットに package.json の version 変更がありません`);
+		if (kind === 'release') {
+			if (versionFiles === 0) {
+				errors.push(`${short}: リリースコミットに package.json の version 変更がありません`);
+			}
+			const changedPaths = new Set(commit.changed.map(({ path }) => path));
+			for (const path of VERSION_FILES) {
+				if (!changedPaths.has(path)) errors.push(`${short}: リリースコミットで \`${path}\` の version が変更されていません`);
+			}
+			if (releaseTrailers.length !== 1) {
+				errors.push(`${short}: Fork-Release trailer は1つだけにしてください`);
+			} else {
+				const tag = releaseTrailers[0].value;
+				const match = RELEASE_TAG_RE.exec(tag);
+				if (match == null) {
+					errors.push(`${short}: Fork-Release のタグが \`<土台タグ>-narikiri.<連番>\` 形式ではありません: \`${tag}\``);
+				} else if (match[1] !== baseTag) {
+					errors.push(`${short}: Fork-Release のタグ \`${tag}\` の土台部分が FORK.md の土台タグ \`${baseTag}\` と一致しません`);
+				}
+				for (const path of VERSION_FILES) {
+					const version = readPackageVersion(commit.sha, path);
+					if (version !== tag) {
+						errors.push(`${short}: \`${path}\` の version (${version ?? 'なし'}) が Fork-Release のタグ \`${tag}\` と一致しません`);
+					}
+				}
+			}
 		}
 	}
 
@@ -238,7 +272,7 @@ function main() {
 	const metadata = validateFeatureMetadata(features, flags);
 	errors.push(...metadata.errors);
 	errors.push(...validateForkBaseTag(base.tag));
-	errors.push(...validateCommits(commits, metadata.featureIds, maxMigrationTimestamp(base.sha)));
+	errors.push(...validateCommits(commits, metadata.featureIds, maxMigrationTimestamp(base.sha), base.tag));
 
 	try {
 		const blocks = renderBlocks({ features, flags, commits });

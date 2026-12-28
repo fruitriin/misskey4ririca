@@ -9,7 +9,7 @@
 - 台帳（機能コミットでも可）: `FORK.md`、`docs/fork/features.json`
 - 基盤（`Fork-Infra` のみ）: `docs/fork/**`（features.json 以外）、`scripts/fork/**`、`.github/workflows/fork*`、`README.md`
 - 基盤許可リスト（`Fork-Infra` のみ）: `packages/backend/src/postgres.ts`（起動ガードのフック）、`packages/backend/migration/`（新規追加のみ、フォーク基盤用）
-- version（`Fork-Release` のみ）: `package.json` と `packages/misskey-js/package.json` の `version` だけ
+- version（`Fork-Release` のみ）: `package.json` と `packages/misskey-js/package.json` の `version` だけ。値は `<土台タグ>-narikiri.<連番>`（例: `2026.12.1-narikiri.1`）
 - それ以外の本家ファイル、`packages/misskey-js/src/autogen/**`、`packages/misskey-js/etc/**` は**触らない**
 
 ## コミット
