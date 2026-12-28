@@ -185,12 +185,14 @@ export const PREF_DEF = definePreferences({
 	},
 	menu: {
 		default: [
-			'notifications',
-			'clips',
-			'drive',
-			'followRequests',
-			'-',
 			'search',
+			'notifications',
+			'profile',
+			'-',
+			'drive',
+			'clips',
+			'tools',
+			'about',
 		],
 	},
 	statusbars: {
