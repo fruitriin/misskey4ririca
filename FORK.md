@@ -32,7 +32,7 @@
 <!-- fork:features:start -->
 | ID | 名前 | フラグ | スコープ | 状態 | 連合への露出 | 変更した本家ファイル | migration | 削除・還元条件 |
 |---|---|---|---|---|---|---|---|---|
-| `avatar-decoration-federation` | アバターデコレーションの連合（API ポーリングで受信） | `avatar_decoration_federation` | backend | experimental | 受信のみ | `packages/backend/src/core/activitypub/models/ApPersonService.ts`<br>`packages/backend/src/core/entities/UserEntityService.ts`<br>`packages/backend/src/postgres.ts` | `1798181966785-ForkRemoteAvatarDecoration.js` | 本家に同等の連合機能が入ったら削除 |
+| `avatar-decoration-federation` | アバターデコレーションの連合（API ポーリング・非同期オンデマンド同期） | `avatar_decoration_federation` | backend | experimental | 受信のみ | `packages/backend/src/core/QueueModule.ts`<br>`packages/backend/src/core/activitypub/models/ApPersonService.ts`<br>`packages/backend/src/core/entities/UserEntityService.ts`<br>`packages/backend/src/postgres.ts`<br>`packages/backend/src/queue/QueueProcessorModule.ts`<br>`packages/backend/src/queue/QueueProcessorService.ts`<br>`packages/backend/src/queue/const.ts` | `1798181966785-ForkRemoteAvatarDecoration.js`<br>`1798459869921-ForkAvatarDecorationSync.js` | 本家に同等の連合機能が入ったら削除 |
 <!-- fork:features:end -->
 
 ## フラグ一覧
@@ -47,9 +47,14 @@
 
 <!-- fork:upstream-files:start -->
 - `packages/backend/migration/1798181966785-ForkRemoteAvatarDecoration.js`（機能: `avatar-decoration-federation`）
+- `packages/backend/migration/1798459869921-ForkAvatarDecorationSync.js`（機能: `avatar-decoration-federation`）
+- `packages/backend/src/core/QueueModule.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/core/activitypub/models/ApPersonService.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/core/entities/UserEntityService.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/postgres.ts`（機能: `avatar-decoration-federation`）
+- `packages/backend/src/queue/QueueProcessorModule.ts`（機能: `avatar-decoration-federation`）
+- `packages/backend/src/queue/QueueProcessorService.ts`（機能: `avatar-decoration-federation`）
+- `packages/backend/src/queue/const.ts`（機能: `avatar-decoration-federation`）
 <!-- fork:upstream-files:end -->
 
 ---
