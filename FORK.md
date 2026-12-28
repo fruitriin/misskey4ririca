@@ -177,7 +177,7 @@ git push --force-with-lease origin fork
 
 | タグ | 土台 | 有効フラグ | 備考 |
 |---|---|---|---|
-| （未リリース） | 2026.12.1 | なし | 基盤のみ |
+| `2026.12.1-narikiri.1` | 2026.12.1 | なし（全フラグ既定 OFF） | 初回リリース。`avatar-decoration-federation`（experimental）と DB 土台バージョンガードを含む |
 
 ## 公開・AGPL
 
