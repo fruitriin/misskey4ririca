@@ -82,7 +82,7 @@
 | 区分 | パス | ルール |
 |---|---|---|
 | フォーク領域 | `packages/backend/src/fork/**`、`packages/frontend/src/fork/**`、`packages/frontend-shared/src/fork/**` | 自由に変更可 |
-| 機能許可リスト | `packages/backend/src/server/api/endpoint-list.ts`、`packages/backend/src/postgres.ts`、`packages/backend/src/server/api/endpoints/meta.ts`、`packages/backend/src/core/activitypub/models/ApPersonService.ts`、`packages/backend/src/core/entities/UserEntityService.ts`、`packages/backend/migration/`（新規追加のみ） | `Fork-Feature` で変更可。変更は台帳に自動で載る |
+| 機能許可リスト | `packages/backend/src/server/api/endpoint-list.ts`、`packages/backend/src/postgres.ts`、`packages/backend/src/server/api/endpoints/meta.ts`、`packages/backend/src/core/activitypub/models/ApPersonService.ts`、`packages/backend/src/core/entities/UserEntityService.ts`、`packages/backend/src/queue/const.ts`、`packages/backend/src/core/QueueModule.ts`、`packages/backend/src/queue/QueueProcessorModule.ts`、`packages/backend/src/queue/QueueProcessorService.ts`、`packages/backend/migration/`（新規追加のみ） | `Fork-Feature` で変更可。変更は台帳に自動で載る |
 | 台帳 | `FORK.md`、`docs/fork/features.json` | `Fork-Feature` / `Fork-Infra` / `Fork-Release` で変更可 |
 | 基盤 | `docs/fork/**`（features.json 以外）、`scripts/fork/**`、`.github/workflows/fork*`、`README.md` | `Fork-Infra` のみ |
 | 基盤許可リスト | `packages/backend/src/postgres.ts`（起動ガードのフック）、`packages/backend/migration/`（新規追加のみ、フォーク基盤用） | `Fork-Infra` で変更可 |

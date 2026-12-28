@@ -42,6 +42,11 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/core/activitypub/models/ApPersonService.ts',
 	// ユーザーをパックするときのフック（avatar-decoration-federation で追加）
 	'packages/backend/src/core/entities/UserEntityService.ts',
+	// 専用非同期キュー（avatar-decoration-federation で追加）
+	'packages/backend/src/queue/const.ts',
+	'packages/backend/src/core/QueueModule.ts',
+	'packages/backend/src/queue/QueueProcessorModule.ts',
+	'packages/backend/src/queue/QueueProcessorService.ts',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
