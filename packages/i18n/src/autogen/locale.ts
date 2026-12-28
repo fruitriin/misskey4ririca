@@ -5649,7 +5649,7 @@ export interface Locale extends ILocale {
      */
     "widgets": string;
     /**
-     * エントランスページをプレビュー
+     * エントランス
      */
     "previewEntrancePage": string;
     /**
