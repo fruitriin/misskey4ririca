@@ -5,7 +5,7 @@
 ## 変更してよい場所
 
 - `packages/backend/src/fork/**`、`packages/frontend/src/fork/**`、`packages/frontend-shared/src/fork/**` — 自由
-- 機能許可リスト（`Fork-Feature` のみ）: `packages/backend/src/server/api/EndpointsModule.ts`、`packages/backend/src/postgres.ts`、`packages/backend/src/server/api/endpoints/meta.ts`、`packages/backend/src/core/activitypub/models/ApPersonService.ts`、`packages/backend/src/core/entities/UserEntityService.ts`、`packages/backend/migration/`（新規追加のみ）
+- 機能許可リスト（`Fork-Feature` のみ）: `packages/backend/src/server/api/endpoint-list.ts`、`packages/backend/src/postgres.ts`、`packages/backend/src/server/api/endpoints/meta.ts`、`packages/backend/src/core/activitypub/models/ApPersonService.ts`、`packages/backend/src/core/entities/UserEntityService.ts`、`packages/backend/migration/`（新規追加のみ）
 - 台帳（機能コミットでも可）: `FORK.md`、`docs/fork/features.json`
 - 基盤（`Fork-Infra` のみ）: `docs/fork/**`（features.json 以外）、`scripts/fork/**`、`.github/workflows/fork*`、`README.md`
 - version（`Fork-Release` のみ）: `package.json` と `packages/misskey-js/package.json` の `version` だけ

@@ -16,7 +16,7 @@
         {
           default = pkgs.mkShell {
             packages = [
-              pkgs.nodejs_24
+              pkgs.nodejs_26
               pkgs.pnpm
               pkgs.postgresql_18
               pkgs.redis

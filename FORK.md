@@ -10,9 +10,9 @@
 
 ## ベース
 
-- 土台タグ: `2026.12.0`
-- 土台SHA: `94c43586fb2e84f3ff5561a4e0f8e6cda4beac5b`
-- 更新日: 2026-12-25
+- 土台タグ: `2026.12.1`
+- 土台SHA: `b2288ac86dc302c38b4833433da99384fcdc846e`
+- 更新日: 2026-12-28
 
 土台は **最新安定版リリースタグのコミット**。`upstream/master` の先端はタグより先行する（未リリースの変更を含み得る）ので土台にしない。
 `main` は `upstream/master` のミラー（fast-forward のみ、コミット禁止）。
@@ -72,7 +72,7 @@
 | 区分 | パス | ルール |
 |---|---|---|
 | フォーク領域 | `packages/backend/src/fork/**`、`packages/frontend/src/fork/**`、`packages/frontend-shared/src/fork/**` | 自由に変更可 |
-| 機能許可リスト | `packages/backend/src/server/api/EndpointsModule.ts`、`packages/backend/src/postgres.ts`、`packages/backend/src/server/api/endpoints/meta.ts`、`packages/backend/src/core/activitypub/models/ApPersonService.ts`、`packages/backend/src/core/entities/UserEntityService.ts`、`packages/backend/migration/`（新規追加のみ） | `Fork-Feature` で変更可。変更は台帳に自動で載る |
+| 機能許可リスト | `packages/backend/src/server/api/endpoint-list.ts`、`packages/backend/src/postgres.ts`、`packages/backend/src/server/api/endpoints/meta.ts`、`packages/backend/src/core/activitypub/models/ApPersonService.ts`、`packages/backend/src/core/entities/UserEntityService.ts`、`packages/backend/migration/`（新規追加のみ） | `Fork-Feature` で変更可。変更は台帳に自動で載る |
 | 台帳 | `FORK.md`、`docs/fork/features.json` | `Fork-Feature` / `Fork-Infra` / `Fork-Release` で変更可 |
 | 基盤 | `docs/fork/**`（features.json 以外）、`scripts/fork/**`、`.github/workflows/fork*`、`README.md` | `Fork-Infra` のみ |
 | version | `package.json`、`packages/misskey-js/package.json` の `version` | `Fork-Release` のみ。version 以外の変更は不可 |
@@ -80,7 +80,7 @@
 | その他 | 上記以外の本家ファイル | 変更禁止 |
 
 - 許可リストの変更は `scripts/fork/config.mjs` を `Fork-Infra` で編集する
-- エンドポイント登録は「fork 側でまとめた配列を本家が1回読む」形にし、機能ごとに `endpoint-list.ts` を触らない
+- エンドポイント登録は `endpoint-list.ts` に fork 側モジュールを re-export する1行を足すだけにし、登録処理やスキーマは fork 側でまとめる（本家の Rolldown プラグインは `export * as ... from` 形式のみ受け付ける）
 - 独自エンドポイントの型・ドキュメントは `packages/frontend/src/fork/` などに手書きする
 - migration のファイル名は `packages/backend/migration/<13桁タイムスタンプ>-<英数>.js`。タイムスタンプは土台の最新より新しくする
 
@@ -164,7 +164,7 @@ git push --force-with-lease origin fork
 
 | タグ | 土台 | 有効フラグ | 備考 |
 |---|---|---|---|
-| （未リリース） | 2026.12.0 | なし | 基盤のみ |
+| （未リリース） | 2026.12.1 | なし | 基盤のみ |
 
 ## 公開・AGPL
 

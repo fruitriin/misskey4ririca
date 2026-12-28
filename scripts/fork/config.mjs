@@ -35,7 +35,7 @@ export const INFRA_FILES = new Set([
 /** 機能許可リスト: 本家ファイルのうち機能コミットが変更できるもの */
 export const FEATURE_UPSTREAM_FILES = new Set([
 	// 本家への登録フック
-	'packages/backend/src/server/api/EndpointsModule.ts',
+	'packages/backend/src/server/api/endpoint-list.ts',
 	'packages/backend/src/postgres.ts',
 	'packages/backend/src/server/api/endpoints/meta.ts',
 	// リモートユーザー更新時のフック（avatar-decoration-federation で追加）
