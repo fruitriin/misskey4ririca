@@ -24,14 +24,29 @@ import { prefer } from '@/preferences.js';
 import { updateCurrentAccount } from '@/accounts.js';
 import { unisonReload } from '@/utility/unison-reload.js';
 
+function isVisitorTopPath(fullPath: string): boolean {
+	return mainRouter.resolve(fullPath)?.route.path === '/top';
+}
+
 export async function mainBoot() {
+	const isVisitorTop = isVisitorTopPath(mainRouter.getCurrentFullPath());
+
 	const { isClientUpdated, lastVersion } = await common(async () => {
-		const rootComponent = $i
+		const rootComponent = $i && !isVisitorTop
 			? await import('@/ui/universal.vue').then(x => x.default)
 			: await import('@/ui/visitor.vue').then(x => x.default);
 
 		return createApp(rootComponent);
 	});
+
+	if ($i) {
+		// /top とそれ以外ではルートのUIが異なるため、跨ぐ遷移ではページごと読み込み直す
+		mainRouter.navHook = (fullPath) => {
+			if (isVisitorTopPath(fullPath) === isVisitorTop) return false;
+			window.location.href = fullPath;
+			return true;
+		};
+	}
 
 	reactionPicker.init();
 	emojiPicker.init();

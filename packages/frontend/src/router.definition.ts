@@ -22,6 +22,11 @@ export const ROUTE_DEF = [{
 	path: '/',
 	component: $i ? PageTimeline : page(() => import('@/pages/welcome.vue')),
 }, {
+	// ログイン済みでも未ログイン時のトップページを確認するためのルート。UIの切り替えは main-boot.ts で行う
+	name: 'index',
+	path: '/top',
+	component: page(() => import('@/pages/welcome.vue')),
+}, {
 	path: '/login',
 	...($i ? { redirect: () => '/' } : { component: page(() => import('@/pages/login.vue')) }),
 }, {
