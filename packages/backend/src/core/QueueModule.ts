@@ -19,6 +19,7 @@ import {
 	SystemWebhookDeliverJobData,
 	PostScheduledNoteJobData,
 } from '../queue/types.js';
+import type { ForkAvatarDecorationSyncJobData } from '@/fork/avatar-decoration/types.js';
 import type { Provider } from '@nestjs/common';
 
 export type SystemQueue = Bull.Queue<Record<string, unknown>>;
@@ -31,6 +32,7 @@ export type RelationshipQueue = Bull.Queue<RelationshipJobData>;
 export type ObjectStorageQueue = Bull.Queue;
 export type UserWebhookDeliverQueue = Bull.Queue<UserWebhookDeliverJobData>;
 export type SystemWebhookDeliverQueue = Bull.Queue<SystemWebhookDeliverJobData>;
+export type ForkAvatarDecorationSyncQueue = Bull.Queue<ForkAvatarDecorationSyncJobData>;
 
 const $redisForQueueProducers: Provider = {
 	provide: DI.redisForQueueProducers,
@@ -75,6 +77,7 @@ export class QueueModule implements OnApplicationShutdown {
 		@Inject('queue:objectStorage') public objectStorageQueue: ObjectStorageQueue,
 		@Inject('queue:userWebhookDeliver') public userWebhookDeliverQueue: UserWebhookDeliverQueue,
 		@Inject('queue:systemWebhookDeliver') public systemWebhookDeliverQueue: SystemWebhookDeliverQueue,
+		@Inject('queue:forkAvatarDecorationSync') public forkAvatarDecorationSyncQueue: ForkAvatarDecorationSyncQueue,
 	) {}
 
 	public dispose(): Promise<void> {
@@ -96,6 +99,7 @@ export class QueueModule implements OnApplicationShutdown {
 			this.objectStorageQueue.close(),
 			this.userWebhookDeliverQueue.close(),
 			this.systemWebhookDeliverQueue.close(),
+			this.forkAvatarDecorationSyncQueue.close(),
 		]);
 
 		// BullMQ は外部から渡された接続を閉じない。再接続中は QUIT を待たずに切断

@@ -39,3 +39,44 @@ export class MiForkRemoteAvatarDecoration {
 	@Column('timestamp with time zone', { default: () => 'CURRENT_TIMESTAMP' })
 	public updatedAt: Date;
 }
+
+/**
+ * リモートユーザーごとのオンデマンド同期の試行状態。
+ * 同じユーザーへの再試行間隔と失敗バックオフを管理する。
+ */
+@Entity('fork_remote_avatar_decoration_sync')
+export class MiForkRemoteAvatarDecorationSync {
+	@PrimaryColumn(id())
+	public userId: string;
+
+	@Column('timestamp with time zone', { nullable: true })
+	public lastAttemptAt: Date | null;
+
+	@Column('timestamp with time zone', { default: () => 'CURRENT_TIMESTAMP' })
+	public nextAttemptAt: Date;
+
+	@Column('timestamp with time zone', { nullable: true })
+	public lastSuccessAt: Date | null;
+
+	@Column('integer', { default: 0 })
+	public consecutiveFailures: number;
+
+	@Column('varchar', { length: 32, nullable: true })
+	public lastResult: string | null;
+}
+
+/**
+ * ホストごとの同期リクエスト間隔を管理する。
+ * 同じホストの複数ユーザーが同時に開かれても連続リクエストしない。
+ */
+@Entity('fork_remote_avatar_decoration_host_sync')
+export class MiForkRemoteAvatarDecorationHostSync {
+	@PrimaryColumn('varchar', { length: 128 })
+	public host: string;
+
+	@Column('timestamp with time zone', { default: () => 'CURRENT_TIMESTAMP' })
+	public nextAllowedAt: Date;
+
+	@Column('timestamp with time zone', { nullable: true })
+	public lastAttemptAt: Date | null;
+}

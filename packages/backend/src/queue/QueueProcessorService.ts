@@ -50,6 +50,8 @@ import { AggregateRetentionProcessorService } from './processors/AggregateRetent
 import { CleanRemoteNotesProcessorService } from './processors/CleanRemoteNotesProcessorService.js';
 import { QueueLoggerService } from './QueueLoggerService.js';
 import { QUEUE, baseWorkerOptions } from './const.js';
+import { ForkAvatarDecorationSyncProcessorService } from '@/fork/avatar-decoration/processor.js';
+import { forkFlags } from '@/fork/flags.js';
 
 // ref. https://github.com/misskey-dev/misskey/pull/7635#issue-971097019
 function httpRelatedBackoff(attemptsMade: number) {
@@ -90,6 +92,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 	private objectStorageQueueWorker: Bull.Worker;
 	private endedPollNotificationQueueWorker: Bull.Worker;
 	private postScheduledNoteQueueWorker: Bull.Worker;
+	private forkAvatarDecorationSyncQueueWorker: Bull.Worker | null;
 
 	constructor(
 		@Inject(DI.config)
@@ -133,6 +136,7 @@ export class QueueProcessorService implements OnApplicationShutdown {
 		private checkModeratorsActivityProcessorService: CheckModeratorsActivityProcessorService,
 		private cleanProcessorService: CleanProcessorService,
 		private cleanRemoteNotesProcessorService: CleanRemoteNotesProcessorService,
+		private forkAvatarDecorationSyncProcessorService: ForkAvatarDecorationSyncProcessorService,
 	) {
 		this.logger = this.queueLoggerService.logger;
 
@@ -544,11 +548,47 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			});
 		}
 		//#endregion
+
+		//#region fork avatar decoration sync
+		this.forkAvatarDecorationSyncQueueWorker = null;
+		if (forkFlags.avatar_decoration_federation) {
+			const logger = this.logger.createSubLogger('fork-avatar-decoration');
+
+			this.forkAvatarDecorationSyncQueueWorker = new Bull.Worker(QUEUE.FORK_AVATAR_DECORATION_SYNC, (job) => {
+				return runQueueJob(
+					this.telemetryService,
+					'Queue: ForkAvatarDecorationSync',
+					() => this.forkAvatarDecorationSyncProcessorService.process(job),
+					err => {
+						logger.error(`failed(${err.name}: ${err.message}) id=${job.id}`, { job: renderJob(job), e: renderError(err) });
+						this.telemetryService.captureMessage(`Queue: ForkAvatarDecorationSync: ${err.name}: ${err.message}`, {
+							level: 'error',
+							extra: { job, err },
+						});
+					},
+				);
+			}, {
+				...baseWorkerOptions(this.config, QUEUE.FORK_AVATAR_DECORATION_SYNC),
+				autorun: false,
+				concurrency: 1,
+				limiter: {
+					max: 1,
+					duration: 1000,
+				},
+			});
+
+			this.forkAvatarDecorationSyncQueueWorker
+				.on('active', (job) => logger.debug(`active id=${job.id}`))
+				.on('completed', (job, result) => logger.debug(`completed(${result}) id=${job.id}`))
+				.on('error', (err: Error) => logger.error(`error ${err.name}: ${err.message}`, { e: renderError(err) }))
+				.on('stalled', (jobId) => logger.warn(`stalled id=${jobId}`));
+		}
+		//#endregion
 	}
 
 	@bindThis
 	public async start(): Promise<void> {
-		await Promise.all([
+		const workers = [
 			this.systemQueueWorker.run(),
 			this.dbQueueWorker.run(),
 			this.deliverQueueWorker.run(),
@@ -559,12 +599,16 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			this.objectStorageQueueWorker.run(),
 			this.endedPollNotificationQueueWorker.run(),
 			this.postScheduledNoteQueueWorker.run(),
-		]);
+		];
+		if (this.forkAvatarDecorationSyncQueueWorker != null) {
+			workers.push(this.forkAvatarDecorationSyncQueueWorker.run());
+		}
+		await Promise.all(workers);
 	}
 
 	@bindThis
 	public async stop(): Promise<void> {
-		await Promise.all([
+		const workers = [
 			this.systemQueueWorker.close(),
 			this.dbQueueWorker.close(),
 			this.deliverQueueWorker.close(),
@@ -575,7 +619,11 @@ export class QueueProcessorService implements OnApplicationShutdown {
 			this.objectStorageQueueWorker.close(),
 			this.endedPollNotificationQueueWorker.close(),
 			this.postScheduledNoteQueueWorker.close(),
-		]);
+		];
+		if (this.forkAvatarDecorationSyncQueueWorker != null) {
+			workers.push(this.forkAvatarDecorationSyncQueueWorker.close());
+		}
+		await Promise.all(workers);
 	}
 
 	@bindThis

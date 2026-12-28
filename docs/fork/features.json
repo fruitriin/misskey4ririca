@@ -2,7 +2,7 @@
 	"features": [
 		{
 			"id": "avatar-decoration-federation",
-			"title": "アバターデコレーションの連合（API ポーリングで受信）",
+			"title": "アバターデコレーションの連合（API ポーリング・非同期オンデマンド同期）",
 			"flags": ["avatar_decoration_federation"],
 			"scope": "backend",
 			"status": "experimental",

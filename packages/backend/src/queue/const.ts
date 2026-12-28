@@ -18,6 +18,7 @@ export const QUEUE = {
 	OBJECT_STORAGE: 'objectStorage',
 	USER_WEBHOOK_DELIVER: 'userWebhookDeliver',
 	SYSTEM_WEBHOOK_DELIVER: 'systemWebhookDeliver',
+	FORK_AVATAR_DECORATION_SYNC: 'forkAvatarDecorationSync',
 };
 
 export function queueRedisOptions(config: Config) {
