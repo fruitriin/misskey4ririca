@@ -70,9 +70,7 @@ export const ROUTE_DEF = [{
 	loginRequired: true,
 }, {
 	path: '/reaction-stats',
-	name: 'forkReactionStats',
-	component: page(() => import('@/fork/reaction-stats/page.vue')),
-	loginRequired: true,
+	redirect: '/settings/reaction-stats',
 }, {
 	path: '/instance-info/:host',
 	component: page(() => import('@/pages/instance-info.vue')),
@@ -97,6 +95,10 @@ export const ROUTE_DEF = [{
 		path: '/annual-recap',
 		name: 'forkAnnualRecap',
 		component: page(() => import('@/fork/annual-recap/page.vue')),
+	}, {
+		path: '/reaction-stats',
+		name: 'forkReactionStats',
+		component: page(() => import('@/fork/reaction-stats/page.vue')),
 	}, {
 		path: '/privacy',
 		name: 'privacy',

@@ -4,10 +4,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div class="_gaps">
-	<div class="tabs">
-		<button class="_button" :class="['tab', { active: scope === 'user' }]" @click="setScope('user')">{{ forkText('userReactionsScope') }}</button>
-		<button class="_button" :class="['tab', { active: scope === 'site' }]" @click="setScope('site')">{{ forkText('siteReactionsScope') }}</button>
+<div class="_gaps_m">
+	<div class="tabs" role="tablist">
+		<button
+			type="button"
+			role="tab"
+			class="_button tab"
+			:class="{ active: scope === 'user' }"
+			:aria-selected="scope === 'user'"
+			@click="setScope('user')"
+		>
+			<i class="ti ti-user"></i>
+			<span>{{ forkText('userReactionsScope') }}</span>
+		</button>
+		<button
+			type="button"
+			role="tab"
+			class="_button tab"
+			:class="{ active: scope === 'site' }"
+			:aria-selected="scope === 'site'"
+			@click="setScope('site')"
+		>
+			<i class="ti ti-world"></i>
+			<span>{{ forkText('siteReactionsScope') }}</span>
+		</button>
 	</div>
 
 	<MkInfo v-if="error != null" warn>{{ error }}</MkInfo>
@@ -21,11 +41,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div class="summary">
 			<div class="summaryItem">
 				<span>{{ forkText('reactionTotal') }}</span>
-				<strong>{{ totalCount }}</strong>
+				<strong>{{ totalCount.toLocaleString() }}</strong>
 			</div>
 			<div class="summaryItem">
 				<span>{{ forkText('reactionUnique') }}</span>
-				<strong>{{ uniqueCount }}</strong>
+				<strong>{{ uniqueCount.toLocaleString() }}</strong>
 			</div>
 		</div>
 
@@ -33,17 +53,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-else class="list">
 			<div v-for="item in items" :key="item.reaction" class="row">
 				<div class="rank">{{ item.rank }}</div>
-				<div class="reaction">{{ item.reaction }}</div>
-				<div class="bar">
-					<div class="barFill" :style="{ width: `${Math.min(100, item.percentage)}%` }"></div>
+				<div class="main">
+					<div class="rowTop">
+						<div class="reaction" :title="item.reaction">{{ item.reaction }}</div>
+						<div class="metrics">
+							<span class="count">{{ item.count.toLocaleString() }}</span>
+							<span class="percent">{{ item.percentage }}%</span>
+						</div>
+					</div>
+					<div class="bar">
+						<div class="barFill" :style="{ width: `${Math.min(100, item.percentage)}%` }"></div>
+					</div>
 				</div>
-				<div class="count">{{ item.count }}</div>
-				<div class="percent">{{ item.percentage }}%</div>
 			</div>
 		</div>
 
 		<div v-if="items.length > 0 && items.length < uniqueCount" class="more">
-			<MkButton :disabled="loadingMore" @click="loadMore">{{ loadingMore ? forkText('loading') : forkText('loadMore') }}</MkButton>
+			<MkButton :disabled="loadingMore" @click="loadMore">
+				{{ loadingMore ? forkText('loading') : forkText('loadMore') }}
+			</MkButton>
 		</div>
 		<div v-if="generatedAt != null" class="generatedAt">{{ new Date(generatedAt).toLocaleString() }}</div>
 	</template>
@@ -144,58 +172,65 @@ definePage(() => ({
 <style lang="scss" scoped>
 .tabs {
 	display: flex;
-	gap: 8px;
+	gap: 10px;
 	flex-wrap: wrap;
 }
 
 .tab {
-	padding: 8px 14px;
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 10px 16px;
 	border-radius: var(--MI-radius);
 	border: solid 1px var(--MI_THEME-divider);
 	background: var(--MI_THEME-panel);
+	font-weight: 600;
 }
 
 .tab.active {
 	border-color: var(--MI_THEME-accent);
+	background: color-mix(in srgb, var(--MI_THEME-accent) 12%, var(--MI_THEME-panel));
 	color: var(--MI_THEME-accent);
 	font-weight: 700;
 }
 
 .summary {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-	gap: 10px;
+	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	gap: 12px;
 }
 
 .summaryItem {
 	display: grid;
-	gap: 4px;
-	padding: 12px 14px;
+	gap: 6px;
+	padding: 16px 18px;
 	border-radius: var(--MI-radius);
 	background: var(--MI_THEME-panel);
 	border: solid 1px var(--MI_THEME-divider);
 
 	span {
 		color: var(--MI_THEME-fgTransparentWeak);
-		font-size: 86%;
+		font-size: 88%;
 	}
 
 	strong {
-		font-size: 130%;
+		font-size: 150%;
+		line-height: 1.2;
+		font-variant-numeric: tabular-nums;
 	}
 }
 
 .list {
 	display: grid;
-	gap: 6px;
+	gap: 8px;
 }
 
 .row {
 	display: grid;
-	grid-template-columns: 28px minmax(80px, 1.2fr) 2fr 56px 56px;
+	grid-template-columns: 32px minmax(0, 1fr);
 	align-items: center;
-	gap: 10px;
-	padding: 8px 12px;
+	gap: 12px;
+	padding: 12px 16px;
 	border-radius: var(--MI-radius);
 	background: var(--MI_THEME-panel);
 	border: solid 1px var(--MI_THEME-divider);
@@ -203,13 +238,49 @@ definePage(() => ({
 
 .rank {
 	color: var(--MI_THEME-fgTransparentWeak);
+	font-size: 88%;
 	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+
+.main {
+	min-width: 0;
+	display: grid;
+	gap: 8px;
+}
+
+.rowTop {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 12px;
 }
 
 .reaction {
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+	font-weight: 600;
+}
+
+.metrics {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	flex-shrink: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.count {
+	font-weight: 700;
+}
+
+.percent {
+	min-width: 44px;
+	text-align: right;
+	color: var(--MI_THEME-fgTransparentWeak);
+	font-size: 90%;
 }
 
 .bar {
@@ -225,16 +296,6 @@ definePage(() => ({
 	background: var(--MI_THEME-accent);
 }
 
-.count,
-.percent {
-	text-align: right;
-	font-variant-numeric: tabular-nums;
-}
-
-.percent {
-	color: var(--MI_THEME-fgTransparentWeak);
-}
-
 .more {
 	display: flex;
 	justify-content: center;
@@ -244,12 +305,13 @@ definePage(() => ({
 	display: grid;
 	place-items: center;
 	gap: 10px;
-	padding: 24px 0;
+	padding: 32px 0;
 	color: var(--MI_THEME-fgTransparentWeak);
 }
 
 .generatedAt {
 	color: var(--MI_THEME-fgTransparentWeak);
 	font-size: 82%;
+	text-align: right;
 }
 </style>

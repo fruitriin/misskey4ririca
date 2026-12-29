@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 					<i class="ti ti-chevron-right featureChevron"></i>
 				</MkA>
-				<MkA v-if="reactionStatsEnabled" to="/reaction-stats" class="featureRow">
+				<MkA v-if="reactionStatsEnabled" to="/settings/reaction-stats" class="featureRow">
 					<img :src="FORK_REACTION_STATS_ICON" class="featureIcon" alt="">
 					<div class="featureBody">
 						<div class="featureTitle">{{ forkText('reactionStats') }}</div>
