@@ -70,7 +70,7 @@ export function endpointRegistryPlugin(): Plugin {
 	return {
 		name: 'endpoint-registry',
 		load: {
-			filter: { id: /[\\/]src[\\/]server[\\/]api[\\/](?:endpoint-registry\.ts|openapi[\\/]response-schemas\.ts|endpoints[\\/].+\.ts\?response-schema)$/ },
+			filter: { id: /[\\/]src[\\/](?:server[\\/]api[\\/](?:endpoint-registry\.ts|openapi[\\/]response-schemas\.ts|endpoints[\\/].+\.ts\?response-schema)|fork[\\/].+\.ts\?response-schema)$/ },
 			handler(id) {
 				if (id.endsWith(responseQuery)) {
 					const filename = id.slice(0, -responseQuery.length);
@@ -106,7 +106,7 @@ export function endpointRegistryPlugin(): Plugin {
 			},
 		},
 		transform: {
-			filter: { id: /[\\/]src[\\/]server[\\/]api[\\/]endpoints[\\/].+\.ts(?:\?response-schema)?$/ },
+			filter: { id: /[\\/]src[\\/](?:server[\\/]api[\\/]endpoints[\\/]|fork[\\/]).+\.ts(?:\?response-schema)?$/ },
 			handler(code, id) {
 				const responseOnly = id.endsWith(responseQuery);
 				return splitResponseSchema(code, responseOnly ? id.slice(0, -responseQuery.length) : id, responseOnly);
