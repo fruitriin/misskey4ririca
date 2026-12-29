@@ -64,6 +64,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/frontend/src/pages/settings/index.vue',
 	// 翻訳プロバイダの管理 UI を既存の外部サービス設定へ追加（translation-providers で追加）
 	'packages/frontend/src/pages/admin/external-services.vue',
+	// ノート詳細に引用タブを追加（quote-tab で追加）
+	'packages/frontend/src/components/MkNoteDetailed.vue',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
