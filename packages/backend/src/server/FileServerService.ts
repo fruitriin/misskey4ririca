@@ -17,6 +17,9 @@ import { FileInfoService } from '@/core/FileInfoService.js';
 import { ImageProcessingService } from '@/core/ImageProcessingService.js';
 import { VideoProcessingService } from '@/core/VideoProcessingService.js';
 import { LoggerService } from '@/core/LoggerService.js';
+import { HttpRequestService } from '@/core/HttpRequestService.js';
+import { forkFlags } from '@/fork/flags.js';
+import { ForkTwitterMediaHandler } from '@/fork/fxtwitter/twitter-media.js';
 import { bindThis } from '@/decorators.js';
 import { handleRequestRedirectToOmitSearch } from '@/misc/fastify-hook-handlers.js';
 import { FileServerDriveHandler } from './file/FileServerDriveHandler.js';
@@ -29,6 +32,7 @@ export class FileServerService {
 	private logger: Logger;
 	private driveHandler: FileServerDriveHandler;
 	private proxyHandler: FileServerProxyHandler;
+	private twitterMediaHandler: ForkTwitterMediaHandler;
 	private fileResolver: FileServerFileResolver;
 
 	private readonly assets: string;
@@ -46,6 +50,7 @@ export class FileServerService {
 		private videoProcessingService: VideoProcessingService,
 		private internalStorageService: InternalStorageService,
 		private loggerService: LoggerService,
+		private httpRequestService: HttpRequestService,
 	) {
 		this.logger = this.loggerService.getLogger('server', 'gray');
 		this.assets = resolve(this.config.rootDir, 'packages/backend/src/server/file/assets');
@@ -67,6 +72,7 @@ export class FileServerService {
 			this.assets,
 			this.imageProcessingService,
 		);
+		this.twitterMediaHandler = new ForkTwitterMediaHandler(this.httpRequestService);
 
 		//this.createServer = this.createServer.bind(this);
 	}
@@ -99,6 +105,15 @@ export class FileServerService {
 			});
 			done();
 		});
+
+		if (forkFlags.fxtwitter_embed) {
+			fastify.get<{
+				Querystring: { url?: string; };
+			}>('/twitter-media', async (request, reply) => {
+				return await this.twitterMediaHandler.handle(request, reply)
+					.catch(err => this.errorHandler(request, reply, err));
+			});
+		}
 
 		fastify.get<{
 			Params: { url: string; };

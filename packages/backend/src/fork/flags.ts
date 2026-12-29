@@ -30,6 +30,7 @@ export const FORK_FLAG_DEFINITIONS = {
 	translation_providers: { env: 'MISSKEY_FORK_TRANSLATION_PROVIDERS', description: 'DeepL 以外の翻訳プロバイダ（Azure・PLaMo・Gemini）を管理画面で設定できるようにする' },
 	quote_tab: { env: 'MISSKEY_FORK_QUOTE_TAB', description: 'ノート詳細で引用リノートを独立した引用タブに表示する' },
 	remote_custom_emoji_reaction: { env: 'MISSKEY_FORK_REMOTE_CUSTOM_EMOJI_REACTION', description: 'ノートに付いているリモートカスタム絵文字リアクションを同じ絵文字で押し返せるようにする' },
+	fxtwitter_embed: { env: 'MISSKEY_FORK_FXTWITTER_EMBED', description: 'X（Twitter）の URL プレビューを FxTwitter 経由のブラウザ埋め込みに置き換える' },
 } as const satisfies Record<string, ForkFlagDefinition>;
 
 export type ForkFlagName = keyof typeof FORK_FLAG_DEFINITIONS;

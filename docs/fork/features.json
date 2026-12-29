@@ -53,6 +53,15 @@
 			"status": "experimental",
 			"federation": "receive",
 			"removal": "本家に同等の機能が入ったら削除"
+		},
+		{
+			"id": "fxtwitter-embed",
+			"title": "FxTwitter 経由の X（Twitter）埋め込み",
+			"flags": ["fxtwitter_embed"],
+			"scope": "backend+frontend",
+			"status": "experimental",
+			"federation": "none",
+			"removal": "本家に同等の埋め込みが入ったら削除"
 		}
 	]
 }

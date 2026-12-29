@@ -28,7 +28,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 	</div>
 </template>
 <template v-else-if="tweetId && tweetExpanded">
-	<div ref="twitter">
+	<MkTwitterEmbed v-if="useFxTwitter && tweetScreenName" :tweetId="tweetId" :screenName="tweetScreenName"/>
+	<div v-else ref="twitter">
 		<iframe
 			ref="tweet"
 			allow="fullscreen;web-share"
@@ -97,6 +98,8 @@ import MkButton from '@/components/MkButton.vue';
 import { transformPlayerUrl } from '@/utility/url-preview.js';
 import { store } from '@/store.js';
 import { prefer } from '@/preferences.js';
+import { isForkFlagEnabled } from '@/fork/flags.js';
+import MkTwitterEmbed from '@/fork/fxtwitter/MkTwitterEmbed.vue';
 
 const props = withDefaults(defineProps<{
 	url: string;
@@ -127,6 +130,8 @@ const sensitive = computed(() => summalyResult.value?.sensitive ?? false);
 const player = computed(() => summalyResult.value?.player ?? { url: null, width: null, height: null });
 const playerEnabled = ref(false); // 初期値はsummaly取り終わったあとに設定
 const tweetId = ref<string | null>(null);
+const tweetScreenName = ref<string | null>(null);
+const useFxTwitter = isForkFlagEnabled('fxtwitter_embed');
 const tweetExpanded = ref(false); // 初期値はsummaly取り終わったあとに設定
 let tweetExpandedByUser = false;
 const embedId = `embed${Math.random().toString().replace(/\D/, '')}`;
@@ -147,8 +152,11 @@ const requestUrl = new URL(props.url, window.location.href);
 if (!['http:', 'https:'].includes(requestUrl.protocol)) throw new Error('invalid url');
 
 if (requestUrl.hostname === 'twitter.com' || requestUrl.hostname === 'mobile.twitter.com' || requestUrl.hostname === 'x.com' || requestUrl.hostname === 'mobile.x.com') {
-	const m = requestUrl.pathname.match(/^\/.+\/status(?:es)?\/(\d+)/);
-	if (m) tweetId.value = m[1];
+	const m = requestUrl.pathname.match(/^\/([a-zA-Z0-9_]+)\/status(?:es)?\/(\d+)/);
+	if (m && m[1] && m[2]) {
+		tweetScreenName.value = m[1];
+		tweetId.value = m[2];
+	}
 }
 
 if (requestUrl.hostname === 'music.youtube.com' && requestUrl.pathname.match('^/(?:watch|channel)')) {

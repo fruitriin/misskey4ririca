@@ -53,6 +53,9 @@ const messages = {
 		loadQuotes: '引用を読み込む',
 		loadMore: 'もっと見る',
 		noQuotes: '引用はありません。',
+		tweetLoading: 'ポストを読み込み中...',
+		tweetFailed: 'ポストを読み込めませんでした。',
+		tweetOpenInX: 'X で開く',
 	},
 	en: {
 		title: 'Year in Review',
@@ -101,6 +104,9 @@ const messages = {
 		loadQuotes: 'Load quotes',
 		loadMore: 'Load more',
 		noQuotes: 'No quotes.',
+		tweetLoading: 'Loading post...',
+		tweetFailed: 'Failed to load the post.',
+		tweetOpenInX: 'Open in X',
 	},
 } as const;
 
