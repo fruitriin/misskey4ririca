@@ -309,6 +309,23 @@ export const packedMetaLiteSchema = {
 			enum: ['all', 'specified', 'none'],
 			optional: false, nullable: false,
 		},
+		fork: {
+			type: 'object',
+			optional: true,
+			nullable: false,
+			properties: {
+				flags: {
+					type: 'object',
+					optional: false,
+					nullable: false,
+					additionalProperties: {
+						type: 'boolean',
+						optional: false,
+						nullable: false,
+					},
+				},
+			},
+		},
 	},
 } as const;
 

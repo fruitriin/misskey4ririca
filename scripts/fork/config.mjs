@@ -51,12 +51,26 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/core/DriveService.ts',
 	// リモートファイル整理で現在のアバター・バナーを除外（remote-avatar-url-sync で追加）
 	'packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts',
+	// フォークのフラグを meta で通知し、フラグ OFF の独自エンドポイントを登録しない基盤
+	'packages/backend/src/core/entities/MetaEntityService.ts',
+	'packages/backend/src/models/json-schema/meta.ts',
+	'packages/backend/src/server/api/endpoint-registry.ts',
+	'packages/backend/lib/endpoint-registry.ts',
+	// フロントエンドのフォーク用フック
+	'packages/frontend/src/router.definition.ts',
+	'packages/frontend/src/pages/timeline.vue',
+	'packages/frontend/src/pages/settings/index.vue',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
 export const INFRA_UPSTREAM_FILES = new Set([
 	// 起動時の DB 土台バージョンガード（packages/backend/src/fork/base-version.ts）を呼ぶ
 	'packages/backend/src/postgres.ts',
+	// フォークのフラグを meta へ追加し、フラグ OFF の独自エンドポイントを登録しない
+	'packages/backend/src/core/entities/MetaEntityService.ts',
+	'packages/backend/src/models/json-schema/meta.ts',
+	'packages/backend/src/server/api/endpoint-registry.ts',
+	'packages/backend/lib/endpoint-registry.ts',
 ]);
 
 /** migration は新規追加のみ */

@@ -12,6 +12,7 @@ import type { AdsRepository } from '@/models/_.js';
 import { MAX_NOTE_TEXT_LENGTH } from '@/const.js';
 import { bindThis } from '@/decorators.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
+import { buildForkMeta } from '@/fork/meta.js';
 import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import { DEFAULT_POLICIES } from '@/core/RoleService.js';
@@ -64,6 +65,8 @@ export class MetaEntityService {
 			} catch (_) {
 			}
 		}
+
+		const forkMeta = buildForkMeta();
 
 		const packed: Packed<'MetaLite'> = {
 			maintainerName: instance.maintainerName,
@@ -135,6 +138,7 @@ export class MetaEntityService {
 			noteSearchableScope: (this.config.fulltextSearch?.provider === 'meilisearch' && this.config.meilisearch?.scope === 'local') ? 'local' : 'global',
 			maxFileSize: this.config.maxFileSize,
 			federation: this.meta.federation,
+			...(forkMeta == null ? {} : { fork: forkMeta }),
 		};
 
 		return packed;

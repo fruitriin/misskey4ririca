@@ -82,7 +82,7 @@ export function endpointRegistryPlugin(): Plugin {
 				const list = join(dirname(id), responses ? '..' : '.', 'endpoint-list.ts');
 				this.addWatchFile(list);
 				const ast = this.parse(readFileSync(list, 'utf8'), { sourceType: 'module' });
-				const imports: string[] = [];
+				const imports: string[] = responses ? [] : ["import { filterForkEndpoints } from '../../fork/endpoint-registry.js';"];
 				const entries = new Map<string, string>();
 				for (const [i, node] of ast.body.entries()) {
 					if (node.type !== 'ExportAllDeclaration' || !node.exported) {
@@ -102,7 +102,7 @@ export function endpointRegistryPlugin(): Plugin {
 				// import は宣言順のまま、一覧は Object.entries(モジュール名前空間) と同じ名前順にする
 				const sorted = [...entries.keys()].sort().map(name => entries.get(name));
 				if (responses) return `${imports.join('\n')}\nexport const responseSchemas = new Map([\n${sorted.join(',\n')}\n]);`;
-				return `${imports.join('\n')}\nexport const endpointRegistry = [\n${sorted.join(',\n')}\n];`;
+				return `${imports.join('\n')}\nexport const endpointRegistry = filterForkEndpoints([\n${sorted.join(',\n')}\n]);`;
 			},
 		},
 		transform: {

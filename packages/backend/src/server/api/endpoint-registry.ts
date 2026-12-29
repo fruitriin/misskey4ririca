@@ -8,6 +8,7 @@ import type { Schema } from '@/misc/json-schema.js';
 import type { Endpoint } from './endpoint-base.js';
 import type { IEndpoint, IEndpointMeta } from './endpoints.js';
 import type { Type } from '@nestjs/common';
+import { filterForkEndpoints } from '@/fork/endpoint-registry.js';
 
 export interface EndpointHandler {
 	exec(...args: Parameters<Endpoint<IEndpointMeta, Schema>['exec']>): Promise<unknown>;
@@ -16,9 +17,9 @@ export interface EndpointHandler {
 export type RegisteredEndpoint = IEndpoint & { handler: Type<EndpointHandler> };
 
 // Vitest や tsc で直接読み込む場合の実装。Rolldown では endpointRegistryPlugin が同じ配列を静的に生成する
-export const endpointRegistry: RegisteredEndpoint[] = Object.entries(endpointsObject).map(([name, ep]) => ({
+export const endpointRegistry: RegisteredEndpoint[] = filterForkEndpoints(Object.entries(endpointsObject).map(([name, ep]) => ({
 	name,
 	handler: ep.default,
 	meta: ep.meta ?? {},
 	params: ep.paramDef,
-}));
+})));
