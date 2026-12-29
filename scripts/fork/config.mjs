@@ -47,6 +47,10 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/core/QueueModule.ts',
 	'packages/backend/src/queue/QueueProcessorModule.ts',
 	'packages/backend/src/queue/QueueProcessorService.ts',
+	// リモートファイルのリンク化時にユーザーのメディア URL を同期（remote-avatar-url-sync で追加）
+	'packages/backend/src/core/DriveService.ts',
+	// リモートファイル整理で現在のアバター・バナーを除外（remote-avatar-url-sync で追加）
+	'packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
