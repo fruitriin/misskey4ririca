@@ -41,8 +41,10 @@
 | `fxtwitter-embed` | FxTwitter 経由の X（Twitter）埋め込み | `fxtwitter_embed` | backend+frontend | experimental | なし | `packages/backend/src/server/FileServerService.ts`<br>`packages/frontend/src/components/MkUrlPreview.vue` | なし | 本家に同等の埋め込みが入ったら削除 |
 | `reaction-stats` | リアクション統計 | `reaction_stats` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/settings/index.vue`<br>`packages/frontend/src/router.definition.ts` | なし | 本家に同等の統計画面が入ったら削除 |
 | `advanced-note-search` | 高度なノート検索と検索 URL 共有 | `advanced_note_search` | backend+frontend | experimental | なし | `packages/backend/src/core/SearchService.ts`<br>`packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/search.note.vue`<br>`packages/frontend/src/pages/search.vue`<br>`packages/frontend/src/router.definition.ts` | なし | 本家に同等の検索条件・URL 共有が入ったら削除 |
-| `multipart-upload` | 大容量ファイルのマルチパートアップロード | `multipart_upload` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/utility/drive.ts` | なし | 本家に同等のマルチパートアップロードが入ったら削除 |
+| `multipart-upload` | 大容量ファイルのマルチパートアップロード | `multipart_upload` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/utility/drive.ts` | `1798557000000-ForkMultipartUpload.js` | 本家に同等のマルチパートアップロードが入ったら削除 |
 | `avatar-decoration-import` | アバターデコレーションの検索とリモート装飾インポート | `avatar_decoration_import` | backend+frontend | experimental | 受信のみ | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/avatar-decorations.vue` | `1798558000000-ForkAvatarDecorationImport.js` | 本家に同等のリモート装飾インポートが入ったら削除 |
+| `signup-ip-restriction` | IP インテリジェンスと新規登録時の国・VPN 制限 | `signup_ip_restriction` | backend+frontend | experimental | なし | `packages/backend/src/server/api/SignupApiService.ts`<br>`packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/admin/security.vue` | `1798559000000-ForkSignupIpRestriction.js` | 本家に同等の登録 IP 制限が入ったら削除 |
+| `enhanced-email-validation` | 強化された Active Email Validation（DNS/MX/SPF/DMARC） | `enhanced_email_validation` | backend+frontend | experimental | なし | `packages/backend/src/core/email/EmailService.ts` | なし | 本家に同等のメール検証が入ったら削除 |
 <!-- fork:features:end -->
 
 ## フラグ一覧
@@ -61,6 +63,8 @@
 | `advanced_note_search` | `MISSKEY_FORK_ADVANCED_NOTE_SEARCH` | OFF | 公開範囲・添付・CW・日時などを組み合わせた高度なノート検索と検索 URL 共有を有効にする |
 | `multipart_upload` | `MISSKEY_FORK_MULTIPART_UPLOAD` | OFF | 95MB を超えるファイルのマルチパートアップロードを有効にする |
 | `avatar_decoration_import` | `MISSKEY_FORK_AVATAR_DECORATION_IMPORT` | OFF | 連合先から流れてきたアバターデコレーションを管理者が一覧からインポートできるようにする |
+| `signup_ip_restriction` | `MISSKEY_FORK_SIGNUP_IP_RESTRICTION` | OFF | 新規登録時に IP インテリジェンスによる国・VPN・Tor 等の制限を行う |
+| `enhanced_email_validation` | `MISSKEY_FORK_ENHANCED_EMAIL_VALIDATION` | OFF | DNS/MX/SPF/DMARC/使い捨てドメインによる強化メール検証を行う |
 <!-- fork:flags:end -->
 
 ## 変更した本家ファイル
@@ -70,12 +74,15 @@
 - `packages/backend/migration/1798459869921-ForkAvatarDecorationSync.js`（機能: `avatar-decoration-federation`）
 - `packages/backend/migration/1798555000000-ForkAnnualRecap.js`（機能: `annual-recap`）
 - `packages/backend/migration/1798556000000-ForkTranslationProviders.js`（機能: `translation-providers`）
+- `packages/backend/migration/1798557000000-ForkMultipartUpload.js`（機能: `multipart-upload`）
 - `packages/backend/migration/1798558000000-ForkAvatarDecorationImport.js`（機能: `avatar-decoration-import`）
+- `packages/backend/migration/1798559000000-ForkSignupIpRestriction.js`（機能: `signup-ip-restriction`）
 - `packages/backend/src/core/DriveService.ts`（機能: `remote-avatar-url-sync`）
 - `packages/backend/src/core/QueueModule.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/core/ReactionService.ts`（機能: `remote-custom-emoji-reaction`）
 - `packages/backend/src/core/SearchService.ts`（機能: `advanced-note-search`）
 - `packages/backend/src/core/activitypub/models/ApPersonService.ts`（機能: `avatar-decoration-federation`）
+- `packages/backend/src/core/email/EmailService.ts`（機能: `enhanced-email-validation`）
 - `packages/backend/src/core/entities/MetaEntityService.ts`（機能: `translation-providers`）
 - `packages/backend/src/core/entities/UserEntityService.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/postgres.ts`（機能: `avatar-decoration-federation`）
@@ -84,12 +91,14 @@
 - `packages/backend/src/queue/const.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts`（機能: `remote-avatar-url-sync`）
 - `packages/backend/src/server/FileServerService.ts`（機能: `fxtwitter-embed`）
-- `packages/backend/src/server/api/endpoint-list.ts`（機能: `advanced-note-search`, `annual-recap`, `avatar-decoration-import`, `multipart-upload`, `quote-tab`, `reaction-stats`, `translation-providers`）
+- `packages/backend/src/server/api/SignupApiService.ts`（機能: `signup-ip-restriction`）
+- `packages/backend/src/server/api/endpoint-list.ts`（機能: `advanced-note-search`, `annual-recap`, `avatar-decoration-import`, `multipart-upload`, `quote-tab`, `reaction-stats`, `signup-ip-restriction`, `translation-providers`）
 - `packages/backend/src/server/api/endpoints/notes/translate.ts`（機能: `translation-providers`）
 - `packages/frontend/src/components/MkNoteDetailed.vue`（機能: `quote-tab`）
 - `packages/frontend/src/components/MkReactionsViewer.reaction.vue`（機能: `remote-custom-emoji-reaction`）
 - `packages/frontend/src/components/MkUrlPreview.vue`（機能: `fxtwitter-embed`）
 - `packages/frontend/src/pages/admin/external-services.vue`（機能: `translation-providers`）
+- `packages/frontend/src/pages/admin/security.vue`（機能: `signup-ip-restriction`）
 - `packages/frontend/src/pages/avatar-decorations.vue`（機能: `avatar-decoration-import`）
 - `packages/frontend/src/pages/search.note.vue`（機能: `advanced-note-search`）
 - `packages/frontend/src/pages/search.vue`（機能: `advanced-note-search`）
