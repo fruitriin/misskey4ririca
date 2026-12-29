@@ -59,6 +59,10 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/server/FileServerService.ts',
 	// 高度なノート検索のフィルタ・検索構文を追加（advanced-note-search で追加）
 	'packages/backend/src/core/SearchService.ts',
+	// 新規登録時の IP 制限フック（signup-ip-restriction で追加）
+	'packages/backend/src/server/api/SignupApiService.ts',
+	// 強化されたメール検証フック（enhanced-email-validation で追加）
+	'packages/backend/src/core/email/EmailService.ts',
 	// フォークのフラグを meta で通知し、フラグ OFF の独自エンドポイントを登録しない基盤
 	'packages/backend/src/core/entities/MetaEntityService.ts',
 	'packages/backend/src/models/json-schema/meta.ts',
@@ -83,6 +87,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/frontend/src/utility/drive.ts',
 	// アバターデコレーションページにリモート装飾のインポート一覧を追加（avatar-decoration-import で追加）
 	'packages/frontend/src/pages/avatar-decorations.vue',
+	// 管理画面セキュリティに IP 制限・メール検証設定を追加
+	'packages/frontend/src/pages/admin/security.vue',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
