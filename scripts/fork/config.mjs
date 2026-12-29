@@ -81,6 +81,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/frontend/src/pages/search.note.vue',
 	// 大容量ファイルのマルチパートアップロードを既存アップロード処理から呼ぶ（multipart-upload で追加）
 	'packages/frontend/src/utility/drive.ts',
+	// アバターデコレーションページにリモート装飾のインポート一覧を追加（avatar-decoration-import で追加）
+	'packages/frontend/src/pages/avatar-decorations.vue',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
