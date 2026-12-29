@@ -39,6 +39,7 @@
 | `quote-tab` | 引用タブの分離 | `quote_tab` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/components/MkNoteDetailed.vue` | なし | 本家に同等の引用タブが入ったら削除 |
 | `remote-custom-emoji-reaction` | リモートカスタム絵文字へのリアクション | `remote_custom_emoji_reaction` | backend+frontend | experimental | 受信のみ | `packages/backend/src/core/ReactionService.ts`<br>`packages/frontend/src/components/MkReactionsViewer.reaction.vue` | なし | 本家に同等の機能が入ったら削除 |
 | `fxtwitter-embed` | FxTwitter 経由の X（Twitter）埋め込み | `fxtwitter_embed` | backend+frontend | experimental | なし | `packages/backend/src/server/FileServerService.ts`<br>`packages/frontend/src/components/MkUrlPreview.vue` | なし | 本家に同等の埋め込みが入ったら削除 |
+| `reaction-stats` | リアクション統計 | `reaction_stats` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/settings/index.vue`<br>`packages/frontend/src/router.definition.ts` | なし | 本家に同等の統計画面が入ったら削除 |
 <!-- fork:features:end -->
 
 ## フラグ一覧
@@ -53,6 +54,7 @@
 | `quote_tab` | `MISSKEY_FORK_QUOTE_TAB` | OFF | ノート詳細で引用リノートを独立した引用タブに表示する |
 | `remote_custom_emoji_reaction` | `MISSKEY_FORK_REMOTE_CUSTOM_EMOJI_REACTION` | OFF | ノートに付いているリモートカスタム絵文字リアクションを同じ絵文字で押し返せるようにする |
 | `fxtwitter_embed` | `MISSKEY_FORK_FXTWITTER_EMBED` | OFF | X（Twitter）の URL プレビューを FxTwitter 経由のブラウザ埋め込みに置き換える |
+| `reaction_stats` | `MISSKEY_FORK_REACTION_STATS` | OFF | 自分のリアクションとサーバー全体のリアクション統計を表示する |
 <!-- fork:flags:end -->
 
 ## 変更した本家ファイル
@@ -74,15 +76,15 @@
 - `packages/backend/src/queue/const.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts`（機能: `remote-avatar-url-sync`）
 - `packages/backend/src/server/FileServerService.ts`（機能: `fxtwitter-embed`）
-- `packages/backend/src/server/api/endpoint-list.ts`（機能: `annual-recap`, `quote-tab`, `translation-providers`）
+- `packages/backend/src/server/api/endpoint-list.ts`（機能: `annual-recap`, `quote-tab`, `reaction-stats`, `translation-providers`）
 - `packages/backend/src/server/api/endpoints/notes/translate.ts`（機能: `translation-providers`）
 - `packages/frontend/src/components/MkNoteDetailed.vue`（機能: `quote-tab`）
 - `packages/frontend/src/components/MkReactionsViewer.reaction.vue`（機能: `remote-custom-emoji-reaction`）
 - `packages/frontend/src/components/MkUrlPreview.vue`（機能: `fxtwitter-embed`）
 - `packages/frontend/src/pages/admin/external-services.vue`（機能: `translation-providers`）
-- `packages/frontend/src/pages/settings/index.vue`（機能: `annual-recap`）
+- `packages/frontend/src/pages/settings/index.vue`（機能: `annual-recap`, `reaction-stats`）
 - `packages/frontend/src/pages/timeline.vue`（機能: `annual-recap`）
-- `packages/frontend/src/router.definition.ts`（機能: `annual-recap`）
+- `packages/frontend/src/router.definition.ts`（機能: `annual-recap`, `reaction-stats`）
 <!-- fork:upstream-files:end -->
 
 ---
