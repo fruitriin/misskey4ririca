@@ -53,6 +53,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts',
 	// 翻訳プロバイダをフォーク側実装へ振り分けるフック（translation-providers で追加）
 	'packages/backend/src/server/api/endpoints/notes/translate.ts',
+	// ノートに付いているリモートカスタム絵文字リアクションの再送を許可（remote-emoji-reaction で追加）
+	'packages/backend/src/core/ReactionService.ts',
 	// フォークのフラグを meta で通知し、フラグ OFF の独自エンドポイントを登録しない基盤
 	'packages/backend/src/core/entities/MetaEntityService.ts',
 	'packages/backend/src/models/json-schema/meta.ts',
@@ -66,6 +68,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/frontend/src/pages/admin/external-services.vue',
 	// ノート詳細に引用タブを追加（quote-tab で追加）
 	'packages/frontend/src/components/MkNoteDetailed.vue',
+	// リモートのカスタム絵文字リアクションをクリックして押し返せるようにする（remote-emoji-reaction で追加）
+	'packages/frontend/src/components/MkReactionsViewer.reaction.vue',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
