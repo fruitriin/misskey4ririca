@@ -30,7 +30,6 @@ import { trackPromise } from '@/misc/promise-tracker.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { ReactionsBufferingService } from '@/core/ReactionsBufferingService.js';
 import { PER_NOTE_REACTION_USER_PAIR_CACHE_MAX } from '@/const.js';
-import type { Config } from '@/config.js';
 import type { MiEmoji } from '@/models/Emoji.js';
 import { forkFlags } from '@/fork/flags.js';
 import { parseForkCustomEmojiReaction } from '@/fork/remote-emoji-reaction/resolve.js';
@@ -89,9 +88,6 @@ export class ReactionService {
 		@Inject(DI.emojisRepository)
 		private emojisRepository: EmojisRepository,
 
-		@Inject(DI.config)
-		private config: Config,
-
 		private utilityService: UtilityService,
 		private customEmojiService: CustomEmojiService,
 		private roleService: RoleService,
@@ -146,7 +142,7 @@ export class ReactionService {
 						reaction,
 						user.host,
 						note.userHost,
-						this.config.host,
+						host => this.utilityService.isSelfHost(host),
 						host => this.utilityService.toPunyNullable(host),
 					);
 					for (const host of lookup?.hosts ?? []) {

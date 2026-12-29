@@ -19,7 +19,7 @@ export function parseForkCustomEmojiReaction(
 	reaction: string,
 	userHost: string | null,
 	noteHost: string | null,
-	localHost: string,
+	isSelfHost: (host: string) => boolean,
 	toPunyNullable: (host: string | null) => string | null,
 ): ForkCustomEmojiReactionLookup | null {
 	const custom = decodeCustomEmojiRegexp.exec(reaction);
@@ -27,14 +27,13 @@ export function parseForkCustomEmojiReaction(
 
 	const name = custom[1];
 	const reacterHost = toPunyNullable(userHost);
-	const local = toPunyNullable(localHost);
 	const rawDeclaredHost = custom[2];
 	const declaredHost = rawDeclaredHost == null
 		? undefined
 		: rawDeclaredHost === '.'
 			? null
 			: toPunyNullable(rawDeclaredHost);
-	const resolvedDeclaredHost = declaredHost === local ? null : declaredHost;
+	const resolvedDeclaredHost = declaredHost != null && isSelfHost(declaredHost) ? null : declaredHost;
 
 	let hostsToSearch: (string | null | undefined)[];
 	if (reacterHost == null) {
