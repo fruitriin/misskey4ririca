@@ -8,6 +8,15 @@
 			"status": "experimental",
 			"federation": "receive",
 			"removal": "本家に同等の連合機能が入ったら削除"
+		},
+		{
+			"id": "remote-avatar-url-sync",
+			"title": "リモートファイル整理時のアバター・バナー URL 同期",
+			"flags": ["remote_avatar_url_sync"],
+			"scope": "backend",
+			"status": "experimental",
+			"federation": "none",
+			"removal": "本家に同等の修正が入ったら削除"
 		}
 	]
 }

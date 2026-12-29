@@ -4,12 +4,12 @@
  */
 
 import { Inject, Injectable } from '@nestjs/common';
-import { IsNull, MoreThan, Not } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import type { MiDriveFile, DriveFilesRepository } from '@/models/_.js';
 import type Logger from '@/logger.js';
 import { DriveService } from '@/core/DriveService.js';
 import { bindThis } from '@/decorators.js';
+import { isForkRemoteAvatarUrlSyncEnabled } from '@/fork/remote-avatar-url-sync/urls.js';
 import { QueueLoggerService } from '../QueueLoggerService.js';
 import type * as Bull from 'bullmq';
 
@@ -34,23 +34,25 @@ export class CleanRemoteFilesProcessorService {
 		let deletedCount = 0;
 		let cursor: MiDriveFile['id'] | null = null;
 
-		const total = await this.driveFilesRepository.countBy({
-			userHost: Not(IsNull()),
-			isLink: false,
-		});
+		const getCleanupQueryBuilder = () => {
+			const qb = this.driveFilesRepository.createQueryBuilder('file')
+				.where('file.userHost IS NOT NULL')
+				.andWhere('file.isLink = FALSE');
+			if (isForkRemoteAvatarUrlSyncEnabled()) {
+				// アイコン/バナーに指定されているファイルは削除対象から除外する
+				qb.andWhere('NOT EXISTS (SELECT 1 FROM "user" u WHERE u."avatarId" = "file"."id" OR u."bannerId" = "file"."id")');
+			}
+			return qb;
+		};
+
+		const total = await getCleanupQueryBuilder().getCount();
 
 		while (true) {
-			const files = await this.driveFilesRepository.find({
-				where: {
-					userHost: Not(IsNull()),
-					isLink: false,
-					...(cursor ? { id: MoreThan(cursor) } : {}),
-				},
-				take: 8,
-				order: {
-					id: 1,
-				},
-			});
+			const qb = getCleanupQueryBuilder()
+				.orderBy('file.id', 'ASC')
+				.take(8);
+			if (cursor) qb.andWhere('file.id > :cursor', { cursor });
+			const files = await qb.getMany();
 
 			if (files.length === 0) {
 				job.updateProgress(100);

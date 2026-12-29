@@ -43,6 +43,10 @@ import { correctFilename } from '@/misc/correct-filename.js';
 import { isMimeImage } from '@/misc/is-mime-image.js';
 import { ModerationLogService } from '@/core/ModerationLogService.js';
 import { UtilityService } from '@/core/UtilityService.js';
+import {
+	isForkRemoteAvatarUrlSyncEnabled,
+	syncForkReferencingUserAvatarAndBannerUrls,
+} from '@/fork/remote-avatar-url-sync/urls.js';
 
 type AddFileArgs = {
 	/** User who wish to add file */
@@ -807,6 +811,9 @@ export class DriveService {
 	private async deletePostProcess(file: MiDriveFile, isExpired = false, deleter?: MiUser) {
 		// リモートファイル期限切れ削除後は直リンクにする
 		if (isExpired && file.userHost !== null && file.uri != null) {
+			const accessKey = randomUUID();
+			const thumbnailAccessKey = 'thumbnail-' + randomUUID();
+			const webpublicAccessKey = 'webpublic-' + randomUUID();
 			await this.driveFilesRepository.update(file.id, {
 				isLink: true,
 				url: file.uri,
@@ -814,10 +821,26 @@ export class DriveService {
 				webpublicUrl: null,
 				storedInternal: false,
 				// ローカルプロキシ用
-				accessKey: randomUUID(),
-				thumbnailAccessKey: 'thumbnail-' + randomUUID(),
-				webpublicAccessKey: 'webpublic-' + randomUUID(),
+				accessKey,
+				thumbnailAccessKey,
+				webpublicAccessKey,
 			});
+
+			if (isForkRemoteAvatarUrlSyncEnabled()) {
+				// アイコン/バナーに指定されているファイルはURLが変わるため、参照元のユーザー情報も更新する
+				const updatedFile: MiDriveFile = {
+					...file,
+					isLink: true,
+					url: file.uri,
+					thumbnailUrl: null,
+					webpublicUrl: null,
+					storedInternal: false,
+					accessKey,
+					thumbnailAccessKey,
+					webpublicAccessKey,
+				};
+				await syncForkReferencingUserAvatarAndBannerUrls(updatedFile, this.usersRepository, this.driveFileEntityService);
+			}
 		} else {
 			await this.driveFilesRepository.delete(file.id);
 		}
