@@ -41,7 +41,7 @@
 | `fxtwitter-embed` | FxTwitter 経由の X（Twitter）埋め込み | `fxtwitter_embed` | backend+frontend | experimental | なし | `packages/backend/src/server/FileServerService.ts`<br>`packages/frontend/src/components/MkUrlPreview.vue` | なし | 本家に同等の埋め込みが入ったら削除 |
 | `reaction-stats` | リアクション統計 | `reaction_stats` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/settings/index.vue`<br>`packages/frontend/src/router.definition.ts` | なし | 本家に同等の統計画面が入ったら削除 |
 | `advanced-note-search` | 高度なノート検索と検索 URL 共有 | `advanced_note_search` | backend+frontend | experimental | なし | `packages/backend/src/core/SearchService.ts`<br>`packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/search.note.vue`<br>`packages/frontend/src/pages/search.vue`<br>`packages/frontend/src/router.definition.ts` | なし | 本家に同等の検索条件・URL 共有が入ったら削除 |
-| `multipart-upload` | 大容量ファイルのマルチパートアップロード | `multipart_upload` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/utility/drive.ts` | `1798557000000-ForkMultipartUpload.js` | 本家に同等のマルチパートアップロードが入ったら削除 |
+| `multipart-upload` | 大容量ファイルのマルチパートアップロード | `multipart_upload` | backend+frontend | experimental | なし | `packages/backend/src/core/DriveService.ts`<br>`packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/utility/drive.ts` | `1798557000000-ForkMultipartUpload.js` | 本家に同等のマルチパートアップロードが入ったら削除 |
 | `avatar-decoration-import` | アバターデコレーションの検索とリモート装飾インポート | `avatar_decoration_import` | backend+frontend | experimental | 受信のみ | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/avatar-decorations.vue` | `1798558000000-ForkAvatarDecorationImport.js` | 本家に同等のリモート装飾インポートが入ったら削除 |
 | `signup-ip-restriction` | IP インテリジェンスと新規登録時の国・VPN 制限 | `signup_ip_restriction` | backend+frontend | experimental | なし | `packages/backend/src/server/api/SignupApiService.ts`<br>`packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/admin/security.vue` | `1798559000000-ForkSignupIpRestriction.js` | 本家に同等の登録 IP 制限が入ったら削除 |
 | `enhanced-email-validation` | 強化された Active Email Validation（DNS/MX/SPF/DMARC） | `enhanced_email_validation` | backend+frontend | experimental | なし | `packages/backend/src/core/email/EmailService.ts` | なし | 本家に同等のメール検証が入ったら削除 |
@@ -77,7 +77,7 @@
 - `packages/backend/migration/1798557000000-ForkMultipartUpload.js`（機能: `multipart-upload`）
 - `packages/backend/migration/1798558000000-ForkAvatarDecorationImport.js`（機能: `avatar-decoration-import`）
 - `packages/backend/migration/1798559000000-ForkSignupIpRestriction.js`（機能: `signup-ip-restriction`）
-- `packages/backend/src/core/DriveService.ts`（機能: `remote-avatar-url-sync`）
+- `packages/backend/src/core/DriveService.ts`（機能: `multipart-upload`, `remote-avatar-url-sync`）
 - `packages/backend/src/core/QueueModule.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/core/ReactionService.ts`（機能: `remote-custom-emoji-reaction`）
 - `packages/backend/src/core/SearchService.ts`（機能: `advanced-note-search`）
