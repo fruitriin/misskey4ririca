@@ -156,12 +156,12 @@ export class ReactionService {
 						if (emoji != null) break;
 					}
 				} else {
-					emoji = reacterHost == null
+					emoji = (reacterHost == null
 						? (await this.customEmojiService.localEmojisCache.fetch()).get(name)
 						: await this.emojisRepository.findOneBy({
 							host: reacterHost,
 							name,
-						});
+						})) ?? null;
 				}
 
 				if (emoji) {
