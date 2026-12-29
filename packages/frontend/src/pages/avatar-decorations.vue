@@ -23,6 +23,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</MkFoldableSection>
 		</div>
+		<ForkAvatarDecorationImport @imported="load"/>
 	</div>
 </PageWithHeader>
 </template>
@@ -37,6 +38,7 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import { groupAvatarDecorations } from '@/utility/group-avatar-decorations.js';
+import ForkAvatarDecorationImport from '@/fork/avatar-decoration-import/panel.vue';
 
 const $i = ensureSignin();
 

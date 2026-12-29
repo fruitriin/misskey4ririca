@@ -89,6 +89,15 @@
 			"status": "experimental",
 			"federation": "none",
 			"removal": "本家に同等のマルチパートアップロードが入ったら削除"
+		},
+		{
+			"id": "avatar-decoration-import",
+			"title": "アバターデコレーションの検索とリモート装飾インポート",
+			"flags": ["avatar_decoration_import"],
+			"scope": "backend+frontend",
+			"status": "experimental",
+			"federation": "receive",
+			"removal": "本家に同等のリモート装飾インポートが入ったら削除"
 		}
 	]
 }
