@@ -37,6 +37,7 @@ import * as sound from '@/utility/sound.js';
 import { customEmojisMap } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { DI } from '@/di.js';
+import { isForkFlagEnabled } from '@/fork/flags.js';
 import { noteEvents } from '@/composables/use-note-capture.js';
 import { mute as muteEmoji, unmute as unmuteEmoji, checkMuted as isEmojiMuted } from '@/utility/emoji-mute.js';
 import { addToEmojiPalette } from '@/utility/emoji-palette.js';
@@ -62,13 +63,14 @@ const buttonEl = useTemplateRef('buttonEl');
 const emojiName = computed(() => getEmojiNameFromReaction(props.reaction));
 
 const isLocalCustomEmoji = computed(() => isLocalCustomEmojiReaction(props.reaction));
+const remoteCustomEmojiReactionEnabled = isForkFlagEnabled('remote_custom_emoji_reaction');
 
 const canToggle = computed(() => {
+	if ($i == null) return false;
 	const emoji = isLocalCustomEmoji.value ? customEmojisMap.get(emojiName.value) : getUnicodeEmojiOrNull(props.reaction);
-
-	// TODO
-	//return $i != null && emoji != null && checkReactionPermissions($i, props.note, emoji);
-	return $i != null && emoji != null;
+	if (emoji != null) return true;
+	// ノートに付いているリモートカスタム絵文字は、同じ絵文字で押し返せるようにする
+	return remoteCustomEmojiReactionEnabled && props.reaction.startsWith(':') && props.reaction.endsWith(':') && props.reaction.includes('@');
 });
 
 async function toggleReaction() {

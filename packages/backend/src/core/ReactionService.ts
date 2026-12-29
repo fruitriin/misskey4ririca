@@ -30,6 +30,10 @@ import { trackPromise } from '@/misc/promise-tracker.js';
 import { isQuote, isRenote } from '@/misc/is-renote.js';
 import { ReactionsBufferingService } from '@/core/ReactionsBufferingService.js';
 import { PER_NOTE_REACTION_USER_PAIR_CACHE_MAX } from '@/const.js';
+import type { Config } from '@/config.js';
+import type { MiEmoji } from '@/models/Emoji.js';
+import { forkFlags } from '@/fork/flags.js';
+import { parseForkCustomEmojiReaction } from '@/fork/remote-emoji-reaction/resolve.js';
 
 const FALLBACK = '\u2764';
 
@@ -85,6 +89,9 @@ export class ReactionService {
 		@Inject(DI.emojisRepository)
 		private emojisRepository: EmojisRepository,
 
+		@Inject(DI.config)
+		private config: Config,
+
 		private utilityService: UtilityService,
 		private customEmojiService: CustomEmojiService,
 		private roleService: RoleService,
@@ -127,23 +134,41 @@ export class ReactionService {
 		if (note.reactionAcceptance === 'likeOnly' || ((note.reactionAcceptance === 'likeOnlyForRemote' || note.reactionAcceptance === 'nonSensitiveOnlyForLocalLikeOnlyForRemote') && (user.host != null))) {
 			reaction = '\u2764';
 		} else if (_reaction != null) {
-			const custom = reaction.match(isCustomEmojiRegexp);
+			const useForkLookup = forkFlags.remote_custom_emoji_reaction;
+			const custom = reaction.match(useForkLookup ? decodeCustomEmojiRegexp : isCustomEmojiRegexp);
 			if (custom) {
 				const reacterHost = this.utilityService.toPunyNullable(user.host);
-
 				const name = custom[1];
-				const emoji = reacterHost == null
-					? (await this.customEmojiService.localEmojisCache.fetch()).get(name)
-					: await this.emojisRepository.findOneBy({
-						host: reacterHost,
-						name,
-					});
+				let emoji: MiEmoji | null = null;
+
+				if (useForkLookup) {
+					const lookup = parseForkCustomEmojiReaction(
+						reaction,
+						user.host,
+						note.userHost,
+						this.config.host,
+						host => this.utilityService.toPunyNullable(host),
+					);
+					for (const host of lookup?.hosts ?? []) {
+						emoji = (host == null
+							? (await this.customEmojiService.localEmojisCache.fetch()).get(name) ?? await this.customEmojiService.getEmojiByName(name)
+							: await this.emojisRepository.findOneBy({ host, name })) ?? null;
+						if (emoji != null) break;
+					}
+				} else {
+					emoji = reacterHost == null
+						? (await this.customEmojiService.localEmojisCache.fetch()).get(name)
+						: await this.emojisRepository.findOneBy({
+							host: reacterHost,
+							name,
+						});
+				}
 
 				if (emoji) {
 					const canUseLocalOnlyEmoji = note.userHost === reacterHost && (note.renoteUserHost == null || note.renoteUserHost === reacterHost);
 
 					if ((!emoji.localOnly || canUseLocalOnlyEmoji) && (emoji.roleIdsThatCanBeUsedThisEmojiAsReaction.length === 0 || (await this.roleService.getUserRoles(user.id)).some(r => emoji.roleIdsThatCanBeUsedThisEmojiAsReaction.includes(r.id)))) {
-						reaction = reacterHost ? `:${name}@${reacterHost}:` : `:${name}:`;
+						reaction = emoji.host ? `:${name}@${emoji.host}:` : `:${name}:`;
 
 						// センシティブ
 						if ((note.reactionAcceptance === 'nonSensitiveOnly' || note.reactionAcceptance === 'nonSensitiveOnlyForLocalLikeOnlyForRemote') && emoji.isSensitive) {

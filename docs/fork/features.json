@@ -44,6 +44,15 @@
 			"status": "experimental",
 			"federation": "none",
 			"removal": "本家に同等の引用タブが入ったら削除"
+		},
+		{
+			"id": "remote-custom-emoji-reaction",
+			"title": "リモートカスタム絵文字へのリアクション",
+			"flags": ["remote_custom_emoji_reaction"],
+			"scope": "backend+frontend",
+			"status": "experimental",
+			"federation": "receive",
+			"removal": "本家に同等の機能が入ったら削除"
 		}
 	]
 }
