@@ -71,6 +71,15 @@
 			"status": "experimental",
 			"federation": "none",
 			"removal": "本家に同等の統計画面が入ったら削除"
+		},
+		{
+			"id": "advanced-note-search",
+			"title": "高度なノート検索と検索 URL 共有",
+			"flags": ["advanced_note_search"],
+			"scope": "backend+frontend",
+			"status": "experimental",
+			"federation": "none",
+			"removal": "本家に同等の検索条件・URL 共有が入ったら削除"
 		}
 	]
 }

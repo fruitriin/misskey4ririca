@@ -262,6 +262,16 @@ export const ROUTE_DEF = [{
 		channel: 'channel',
 		type: 'type',
 		origin: 'origin',
+		visibility: 'visibility',
+		hasFiles: 'hasFiles',
+		hasCw: 'hasCw',
+		hasReply: 'hasReply',
+		hasPoll: 'hasPoll',
+		searchOperator: 'searchOperator',
+		excludeWords: 'excludeWords',
+		rangeStartAt: 'rangeStartAt',
+		rangeEndAt: 'rangeEndAt',
+		advancedSyntax: 'advancedSyntax',
 	},
 }, {
 	// Legacy Compatibility

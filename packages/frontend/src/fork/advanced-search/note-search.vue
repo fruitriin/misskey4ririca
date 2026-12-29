@@ -1,0 +1,527 @@
+<!--
+SPDX-FileCopyrightText: syuilo and misskey-project
+SPDX-License-Identifier: AGPL-3.0-only
+-->
+
+<template>
+<div class="_gaps">
+	<div class="_gaps">
+		<MkInput
+			v-model="searchQuery"
+			large
+			autofocus
+			type="search"
+			@enter.prevent="search"
+		>
+			<template #prefix><i class="ti ti-search"></i></template>
+		</MkInput>
+
+		<!-- 高度な検索オプション（折りたたみ） -->
+		<MkFolder>
+			<template #label>{{ forkText('advancedSearchTitle') }}<span class="_beta">{{ forkText('originalFeature') }}</span></template>
+
+			<div class="_gaps_s">
+				<div>
+					<strong>{{ forkText('usageTitle') }}</strong>
+					<ul style="margin: 8px 0; padding-left: 20px;">
+						<li><code>{{ forkText('usageExample1') }}</code> → {{ forkText('usageExplanation1') }}</li>
+						<li><code>{{ forkText('usageExample2') }}</code> → {{ forkText('usageExplanation2') }}</li>
+						<li>{{ forkText('usageExplanation3') }}</li>
+					</ul>
+				</div>
+
+				<MkRadios
+					v-model="searchOperator"
+					:options="searchOperatorOptions"
+				>
+					<template #label>{{ forkText('searchOperatorLabel') }}</template>
+				</MkRadios>
+
+				<MkSwitch v-model="advancedSyntax">
+					<template #label>{{ forkText('advancedSyntax') }}</template>
+					<template #caption>{{ forkText('advancedSyntaxCaption') }}</template>
+				</MkSwitch>
+
+				<MkInput
+					v-model="excludeWords"
+					:placeholder="forkText('excludeWords')"
+				>
+					<template #label>{{ forkText('excludeWords') }}</template>
+					<template #caption>{{ forkText('excludeWordsCaption') }}</template>
+				</MkInput>
+
+				<MkRadios
+					v-model="visibilitySelect"
+					:options="visibilityOptions"
+				>
+					<template #label>{{ i18n.ts.visibility }}</template>
+				</MkRadios>
+				<MkRadios
+					v-model="hasFiles"
+					:options="triStateOptions"
+				>
+					<template #label>{{ forkText('withFiles') }}</template>
+				</MkRadios>
+				<MkRadios
+					v-model="hasCw"
+					:options="triStateOptions"
+				>
+					<template #label>{{ forkText('cw') }}</template>
+				</MkRadios>
+				<MkRadios
+					v-model="hasReply"
+					:options="triStateOptions"
+				>
+					<template #label>{{ forkText('reply') }}</template>
+				</MkRadios>
+				<MkRadios
+					v-model="hasPoll"
+					:options="triStateOptions"
+				>
+					<template #label>{{ forkText('poll') }}</template>
+				</MkRadios>
+			</div>
+		</MkFolder>
+
+		<MkFoldableSection expanded>
+			<template #header>{{ i18n.ts.options }}</template>
+
+			<div class="_gaps_m">
+				<div style="display: flex; gap: 8px;">
+					<MkInput v-model="rangeStartAt" type="datetime-local">
+						<template #label>{{ i18n.ts._search.postFrom }}</template>
+					</MkInput>
+					<MkInput v-model="rangeEndAt" type="datetime-local">
+						<template #label>{{ i18n.ts._search.postTo }}</template>
+					</MkInput>
+				</div>
+
+				<MkRadios
+					v-model="searchScope"
+					:options="searchScopeDef"
+				>
+				</MkRadios>
+
+				<div v-if="instance.federation !== 'none' && searchScope === 'server'" :class="$style.subOptionRoot">
+					<MkInput
+						v-model="hostInput"
+						:placeholder="i18n.ts._search.serverHostPlaceholder"
+						@enter.prevent="search"
+					>
+						<template #label>{{ i18n.ts._search.pleaseEnterServerHost }}</template>
+						<template #prefix><i class="ti ti-server"></i></template>
+					</MkInput>
+				</div>
+
+				<div v-if="searchScope === 'user'" :class="$style.subOptionRoot">
+					<div :class="$style.userSelectLabel">{{ i18n.ts._search.pleaseSelectUser }}</div>
+					<div class="_gaps">
+						<div v-if="user == null" :class="$style.userSelectButtons">
+							<div v-if="$i != null">
+								<MkButton
+									transparent
+									:class="$style.userSelectButton"
+									@click="selectSelf"
+								>
+									<div :class="$style.userSelectButtonInner">
+										<span><i class="ti ti-plus"></i><i class="ti ti-user"></i></span>
+										<span>{{ i18n.ts.selectSelf }}</span>
+									</div>
+								</MkButton>
+							</div>
+							<div :style="$i == null ? 'grid-column: span 2;' : undefined">
+								<MkButton
+									transparent
+									:class="$style.userSelectButton"
+									@click="selectUser"
+								>
+									<div :class="$style.userSelectButtonInner">
+										<span><i class="ti ti-plus"></i></span>
+										<span>{{ i18n.ts.selectUser }}</span>
+									</div>
+								</MkButton>
+							</div>
+						</div>
+						<div v-else :class="$style.userSelectedButtons">
+							<div style="overflow: hidden;">
+								<MkUserCardMini
+									:user="user"
+									:withChart="false"
+								/>
+							</div>
+							<div>
+								<button
+									class="_button"
+									:class="$style.userSelectedRemoveButton"
+									@click="removeUser"
+								>
+									<i class="ti ti-x"></i>
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</MkFoldableSection>
+		<div style="display: flex; gap: 12px; justify-content: center;">
+			<MkButton
+				large
+				primary
+				gradate
+				rounded
+				:disabled="!(searchParams != null || hasValidFilters)"
+				style="margin: 0 auto;"
+				@click="search"
+			>
+				{{ i18n.ts.search }}
+			</MkButton>
+			<MkButton
+				large
+				primary
+				rounded
+				:disabled="!(searchParams != null || hasValidFilters)"
+				style="margin: 0 auto;"
+				@click="copySearchUrl"
+			>
+				{{ forkText('copySearchUrl') }}
+				<i class="ti ti-link"></i>
+			</MkButton>
+		</div>
+	</div>
+
+	<MkFoldableSection v-if="paginator">
+		<template #header>
+			{{ i18n.ts.searchResult }}
+		</template>
+		<MkNotesTimeline :key="`searchNotes:${key}`" :paginator="paginator"/>
+	</MkFoldableSection>
+</div>
+</template>
+
+<script lang="ts" setup>
+import { computed, markRaw, ref, shallowRef } from 'vue';
+import { host as localHost } from '@@/js/config.js';
+import type * as Misskey from 'misskey-js';
+import { $i } from '@/i.js';
+import { i18n } from '@/i18n.js';
+import { instance } from '@/instance.js';
+import * as os from '@/os.js';
+import { misskeyApi } from '@/utility/misskey-api.js';
+import { apLookup } from '@/utility/lookup.js';
+import { useRouter } from '@/router.js';
+import MkButton from '@/components/MkButton.vue';
+import MkFoldableSection from '@/components/MkFoldableSection.vue';
+import MkInput from '@/components/MkInput.vue';
+import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
+import MkRadios from '@/components/MkRadios.vue';
+import MkUserCardMini from '@/components/MkUserCardMini.vue';
+import MkFolder from '@/components/MkFolder.vue';
+import { Paginator } from '@/utility/paginator.js';
+import { forkText } from '@/fork/text.js';
+import {
+	hasValidNoteSearchFilters,
+	noteSearchDatetimeLocalToTimestamp,
+	noteSearchTimestampToDatetimeLocal,
+	parseNoteSearchQuery,
+	resolveNoteSearchTarget,
+	serializeNoteSearchApiParams,
+	serializeNoteSearchUrl,
+} from './filters.js';
+import type { NoteSearchFilterState, NoteSearchScope } from './filters.js';
+import type { MkRadiosOption } from '@/components/MkRadios.vue';
+
+const searchOperatorOptions: MkRadiosOption[] = [
+	{ value: 'and', label: forkText('searchOperatorAnd') },
+	{ value: 'or', label: forkText('searchOperatorOr') },
+];
+
+const visibilityOptions: MkRadiosOption[] = [
+	{ value: 'all', label: i18n.ts.all },
+	{ value: 'public', label: i18n.ts._visibility.public },
+	{ value: 'home', label: i18n.ts._visibility.home },
+	{ value: 'followers', label: i18n.ts._visibility.followers },
+	{ value: 'specified', label: i18n.ts._visibility.specified },
+];
+
+const triStateOptions: MkRadiosOption[] = [
+	{ value: 'all', label: i18n.ts.all },
+	{ value: 'with', label: forkText('with') },
+	{ value: 'without', label: forkText('without') },
+];
+
+const props = withDefaults(defineProps<{
+	query?: string;
+	userId?: string;
+	username?: string;
+	host?: string | null;
+	visibility?: string;
+	hasFiles?: string;
+	hasCw?: string;
+	hasReply?: string;
+	hasPoll?: string;
+	searchOperator?: string;
+	excludeWords?: string;
+	rangeStartAt?: string;
+	rangeEndAt?: string;
+	advancedSyntax?: string;
+}>(), {
+	query: '',
+	userId: undefined,
+	username: undefined,
+	host: '',
+	visibility: 'all',
+	hasFiles: 'all',
+	hasCw: 'all',
+	hasReply: 'all',
+	hasPoll: 'all',
+	searchOperator: 'and',
+	excludeWords: '',
+	rangeStartAt: undefined,
+	rangeEndAt: undefined,
+	advancedSyntax: undefined,
+});
+
+const router = useRouter();
+
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+const noteSearchableScope = instance.noteSearchableScope ?? 'local';
+const initialSearchQuery = parseNoteSearchQuery(props, { noteSearchableScope });
+
+const key = ref(0);
+const paginator = shallowRef<Paginator<'notes/search'> | null>(null);
+
+const searchQuery = ref(initialSearchQuery.filters.query);
+const hostInput = ref(initialSearchQuery.filters.hostInput);
+const visibilitySelect = ref(initialSearchQuery.filters.visibility);
+const hasFiles = ref(initialSearchQuery.filters.hasFiles);
+const hasCw = ref(initialSearchQuery.filters.hasCw);
+const hasReply = ref(initialSearchQuery.filters.hasReply);
+const hasPoll = ref(initialSearchQuery.filters.hasPoll);
+const searchOperator = ref(initialSearchQuery.filters.searchOperator);
+const excludeWords = ref(initialSearchQuery.filters.excludeWords);
+const advancedSyntax = ref(initialSearchQuery.filters.advancedSyntax);
+const rangeStartAt = ref<string | null>(initialSearchQuery.filters.rangeStartAt == null ? null : noteSearchTimestampToDatetimeLocal(initialSearchQuery.filters.rangeStartAt));
+const rangeEndAt = ref<string | null>(initialSearchQuery.filters.rangeEndAt == null ? null : noteSearchTimestampToDatetimeLocal(initialSearchQuery.filters.rangeEndAt));
+
+const user = shallowRef<Misskey.entities.UserLite | null>(null);
+const searchScope = ref<NoteSearchScope>(initialSearchQuery.filters.scope);
+
+//#region set user
+let fetchedUser: Misskey.entities.UserDetailed | null = null;
+
+if (initialSearchQuery.requestedUser.userId) {
+	fetchedUser = await misskeyApi('users/show', {
+		userId: initialSearchQuery.requestedUser.userId,
+	}).catch(() => null);
+}
+
+if (initialSearchQuery.requestedUser.username && fetchedUser == null) {
+	fetchedUser = await misskeyApi('users/show', {
+		username: initialSearchQuery.requestedUser.username,
+		...(props.host ? { host: props.host } : {}),
+	}).catch(() => null);
+}
+
+if (fetchedUser != null) {
+	if (!(noteSearchableScope === 'local' && fetchedUser.host != null)) {
+		user.value = fetchedUser;
+		searchScope.value = 'user';
+	}
+}
+//#endregion
+
+const searchScopeDef = computed<MkRadiosOption[]>(() => {
+	const options: MkRadiosOption[] = [];
+
+	if (instance.federation !== 'none' && noteSearchableScope === 'global') {
+		options.push({ value: 'all', label: i18n.ts._search.searchScopeAll });
+	}
+
+	options.push({ value: 'local', label: instance.federation === 'none' ? i18n.ts._search.searchScopeAll : i18n.ts._search.searchScopeLocal });
+
+	if (instance.federation !== 'none' && noteSearchableScope === 'global') {
+		options.push({ value: 'server', label: i18n.ts._search.searchScopeServer });
+	}
+
+	options.push({ value: 'user', label: i18n.ts._search.searchScopeUser });
+
+	return options;
+});
+
+const noteSearchContext = () => ({
+	federation: instance.federation,
+	localHost,
+});
+
+const filterState = computed<NoteSearchFilterState>(() => ({
+	query: searchQuery.value,
+	scope: searchScope.value,
+	hostInput: hostInput.value,
+	user: user.value,
+	visibility: visibilitySelect.value,
+	hasFiles: hasFiles.value,
+	hasCw: hasCw.value,
+	hasReply: hasReply.value,
+	hasPoll: hasPoll.value,
+	searchOperator: searchOperator.value,
+	excludeWords: excludeWords.value,
+	rangeStartAt: noteSearchDatetimeLocalToTimestamp(rangeStartAt.value),
+	rangeEndAt: noteSearchDatetimeLocalToTimestamp(rangeEndAt.value),
+	advancedSyntax: advancedSyntax.value,
+}));
+
+const hasValidFilters = computed(() => hasValidNoteSearchFilters(filterState.value));
+
+const searchParams = computed(() => resolveNoteSearchTarget(filterState.value, noteSearchContext()));
+
+function selectUser() {
+	os.selectUser({
+		includeSelf: true,
+		localOnly: instance.noteSearchableScope === 'local',
+	}).then(_user => {
+		user.value = _user;
+	});
+}
+
+function selectSelf() {
+	user.value = $i;
+}
+
+function removeUser() {
+	user.value = null;
+}
+
+//region Copy search URL
+async function copySearchUrl() {
+	const url = serializeNoteSearchUrl(filterState.value, window.location.origin + window.location.pathname);
+
+	try {
+		await navigator.clipboard.writeText(url);
+		os.success();
+	} catch (err) {
+		os.alert({
+			type: 'error',
+			text: forkText('copyFailed'),
+		});
+	}
+}
+//endregion
+
+async function search() {
+	// 空のクエリでもフィルター検索を許可するため、条件を緩和
+	if (searchParams.value == null && !hasValidFilters.value) return;
+
+	const params = serializeNoteSearchApiParams(filterState.value, noteSearchContext());
+
+	//#region AP lookup
+	if (searchParams.value && searchParams.value.query) {
+		if (searchParams.value.query.startsWith('https://') && !searchParams.value.query.includes(' ')) {
+			const confirm = await os.confirm({
+				type: 'info',
+				text: i18n.ts.lookupConfirm,
+			});
+			if (!confirm.canceled) {
+				const res = await apLookup(searchParams.value.query);
+
+			if (res.type === 'User') {
+				router.push('/@:acct/:page?', {
+					params: {
+						acct: `${res.object.username}@${res.object.host}`,
+					},
+				});
+			// eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+			} else if (res.type === 'Note') {
+				router.push('/notes/:noteId/:initialTab?', {
+					params: {
+						noteId: res.object.id,
+					},
+				});
+				}
+
+				return;
+			}
+		}
+		if (searchParams.value.query.length > 1 && !searchParams.value.query.includes(' ')) {
+			if (searchParams.value.query.startsWith('@')) {
+				const confirm = await os.confirm({
+					type: 'info',
+					text: i18n.ts.lookupConfirm,
+				});
+				if (!confirm.canceled) {
+					router.pushByPath(`/${searchParams.value.query}`);
+					return;
+				}
+			}
+
+		if (searchParams.value.query.startsWith('#')) {
+			const confirm = await os.confirm({
+				type: 'info',
+				text: i18n.ts.openTagPageConfirm,
+			});
+			if (!confirm.canceled) {
+				router.push('/tags/:tag', {
+					params: {
+						tag: searchParams.value.query.substring(1),
+					},
+				});
+					return;
+				}
+			}
+		}
+	}
+	//#endregion
+
+	paginator.value = markRaw(new Paginator('notes/fork/search' as 'notes/search', {
+		limit: 10,
+		params: params as any,
+	}));
+
+	key.value++;
+}
+</script>
+<style lang="scss" module>
+.subOptionRoot {
+	background: var(--MI_THEME-panel);
+	border-radius: var(--MI-radius);
+	padding: var(--MI-margin);
+}
+
+.userSelectLabel {
+	font-size: 0.85em;
+	padding: 0 0 8px;
+	user-select: none;
+}
+
+.userSelectButtons {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 16px;
+}
+
+.userSelectButton {
+	width: 100%;
+	height: 100%;
+	padding: 12px;
+	border: 2px dashed color(from var(--MI_THEME-fg) srgb r g b / 0.5);
+}
+
+.userSelectButtonInner {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 38px;
+}
+
+.userSelectedButtons {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+}
+
+.userSelectedRemoveButton {
+	width: 32px;
+	height: 32px;
+	color: #ff2a2a;
+}
+</style>

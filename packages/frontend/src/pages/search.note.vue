@@ -4,7 +4,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div class="_gaps">
+<ForkAdvancedSearch v-if="advancedSearchEnabled" v-bind="props"/>
+<div v-else class="_gaps">
 	<div class="_gaps">
 		<MkInput
 			v-model="searchQuery"
@@ -135,18 +136,42 @@ import MkNotesTimeline from '@/components/MkNotesTimeline.vue';
 import MkRadios from '@/components/MkRadios.vue';
 import MkUserCardMini from '@/components/MkUserCardMini.vue';
 import { Paginator } from '@/utility/paginator.js';
+import { isForkFlagEnabled } from '@/fork/flags.js';
+import ForkAdvancedSearch from '@/fork/advanced-search/note-search.vue';
 import type { MkRadiosOption } from '@/components/MkRadios.vue';
+
+const advancedSearchEnabled = isForkFlagEnabled('advanced_note_search');
 
 const props = withDefaults(defineProps<{
 	query?: string;
 	userId?: string;
 	username?: string;
 	host?: string | null;
+	visibility?: string;
+	hasFiles?: string;
+	hasCw?: string;
+	hasReply?: string;
+	hasPoll?: string;
+	searchOperator?: string;
+	excludeWords?: string;
+	rangeStartAt?: string;
+	rangeEndAt?: string;
+	advancedSyntax?: string;
 }>(), {
 	query: '',
 	userId: undefined,
 	username: undefined,
 	host: '',
+	visibility: 'all',
+	hasFiles: 'all',
+	hasCw: 'all',
+	hasReply: 'all',
+	hasPoll: 'all',
+	searchOperator: 'and',
+	excludeWords: '',
+	rangeStartAt: undefined,
+	rangeEndAt: undefined,
+	advancedSyntax: undefined,
 });
 
 const router = useRouter();

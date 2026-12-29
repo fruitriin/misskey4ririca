@@ -5,6 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
+import type { SelectQueryBuilder } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { type Config, FulltextSearchProvider } from '@/config.js';
 import { bindThis } from '@/decorators.js';
@@ -40,7 +41,56 @@ export type SearchOpts = {
 	host?: string | null;
 	rangeStartAt?: number | null;
 	rangeEndAt?: number | null;
+	visibility?: MiNote['visibility'] | 'all';
+	hasFiles?: 'all' | 'with' | 'without';
+	hasCw?: 'all' | 'with' | 'without';
+	hasReply?: 'all' | 'with' | 'without';
+	hasPoll?: 'all' | 'with' | 'without';
+	searchOperator?: 'and' | 'or';
+	excludeWords?: string[];
+	advancedSyntax?: boolean;
 };
+
+function hasAdvancedSearchOptions(opts: SearchOpts): boolean {
+	return opts.visibility != null
+		|| opts.hasFiles != null
+		|| opts.hasCw != null
+		|| opts.hasReply != null
+		|| opts.hasPoll != null
+		|| opts.searchOperator != null
+		|| opts.excludeWords != null
+		|| opts.advancedSyntax != null;
+}
+
+function parseAdvancedTerms(q: string, opts: SearchOpts): { terms: string[]; excludeWords: string[] } {
+	const rawTerms = opts.searchOperator === 'or'
+		? q.split(' OR ')
+		: q.split(/\s+/);
+	const terms: string[] = [];
+	const excludeWords = [...(opts.excludeWords ?? [])];
+	for (const raw of rawTerms) {
+		const term = raw.trim();
+		if (term === '') continue;
+		const decoded = (() => {
+			try {
+				return decodeURIComponent(term);
+			} catch {
+				return term;
+			}
+		})().trim();
+		if (decoded === '') continue;
+		if (opts.advancedSyntax && decoded.startsWith('-') && decoded.length > 1) {
+			excludeWords.push(decoded.slice(1));
+			continue;
+		}
+		if (opts.advancedSyntax) {
+			terms.push(decoded.replace(/^[+~]/, '').replace(/\*$/, ''));
+		} else {
+			terms.push(decoded);
+		}
+	}
+	return { terms, excludeWords: excludeWords.map(word => word.trim()).filter(word => word !== '') };
+}
 
 export type SearchPagination = {
 	untilId?: MiNote['id'];
@@ -184,6 +234,11 @@ export class SearchService {
 		opts: SearchOpts,
 		pagination: SearchPagination,
 	): Promise<MiNote[]> {
+		if (this.provider === 'meilisearch' && hasAdvancedSearchOptions(opts)) {
+			// Meilisearch のインデックスには高度検索用のフィールドがないため、
+			// 高度なフィルタ指定時は SQL 側の検索へフォールバックする。
+			return this.searchNoteByLike(q, me, opts, pagination);
+		}
 		switch (this.provider) {
 			case 'sqlLike':
 			case 'sqlPgroonga': {
@@ -202,6 +257,79 @@ export class SearchService {
 	}
 
 	@bindThis
+	private applyNoteSearchOptionFilters(query: SelectQueryBuilder<MiNote>, opts: SearchOpts): void {
+		if (opts.userId) {
+			query.andWhere('note.userId = :userId', { userId: opts.userId });
+		} else if (opts.channelId) {
+			query.andWhere('note.channelId = :channelId', { channelId: opts.channelId });
+		}
+		if (opts.visibility != null && opts.visibility !== 'all') {
+			query.andWhere('note.visibility = :visibility', { visibility: opts.visibility });
+		}
+		if (opts.hasFiles === 'with') {
+			query.andWhere('array_length(note."fileIds", 1) > 0');
+		} else if (opts.hasFiles === 'without') {
+			query.andWhere('note."fileIds" = :emptyFileIds', { emptyFileIds: [] });
+		}
+		if (opts.hasCw === 'with') {
+			query.andWhere('note.cw IS NOT NULL AND note.cw != :emptyString', { emptyString: '' });
+		} else if (opts.hasCw === 'without') {
+			query.andWhere('(note.cw IS NULL OR note.cw = :emptyString)', { emptyString: '' });
+		}
+		if (opts.hasReply === 'with') {
+			query.andWhere('note."replyId" IS NOT NULL');
+		} else if (opts.hasReply === 'without') {
+			query.andWhere('note."replyId" IS NULL');
+		}
+		if (opts.hasPoll === 'with') {
+			query.andWhere('note."hasPoll" = TRUE');
+		} else if (opts.hasPoll === 'without') {
+			query.andWhere('note."hasPoll" = FALSE');
+		}
+		if (opts.host) {
+			if (opts.host === '.') {
+				query.andWhere('note.userHost IS NULL');
+			} else {
+				query.andWhere('note.userHost = :host', { host: opts.host });
+			}
+		}
+		if (opts.rangeStartAt != null) {
+			const date = this.idService.gen(opts.rangeStartAt - 1);
+			query.andWhere('note.id > :rangeStartAt', { rangeStartAt: date });
+		}
+		if (opts.rangeEndAt != null) {
+			const date = this.idService.gen(opts.rangeEndAt + 1);
+			query.andWhere('note.id < :rangeEndAt', { rangeEndAt: date });
+		}
+	}
+
+	private applyAdvancedSearchTextFilters(query: SelectQueryBuilder<MiNote>, q: string, opts: SearchOpts): void {
+		const { terms, excludeWords } = parseAdvancedTerms(q, opts);
+		const pgroonga = this.config.fulltextSearch?.provider === 'sqlPgroonga';
+		if (terms.length > 0) {
+			const conditions: string[] = [];
+			const params: Record<string, string> = {};
+			terms.forEach((term, index) => {
+				if (pgroonga) {
+					conditions.push(`note.text &@~ :term${index}`);
+					params[`term${index}`] = term;
+				} else {
+					conditions.push(`LOWER(note.text) LIKE :term${index}`);
+					params[`term${index}`] = `%${sqlLikeEscape(term.toLowerCase())}%`;
+				}
+			});
+			query.andWhere(opts.searchOperator === 'or' ? `(${conditions.join(' OR ')})` : `(${conditions.join(' AND ')})`, params);
+		}
+		excludeWords.forEach((word, index) => {
+			if (pgroonga) {
+				query.andWhere(`(note.text IS NULL OR NOT (note.text &@~ :exclude${index}))`, { [`exclude${index}`]: word });
+			} else {
+				query.andWhere(`LOWER(COALESCE(note.text, '')) NOT LIKE :exclude${index}`, { [`exclude${index}`]: `%${sqlLikeEscape(word.toLowerCase())}%` });
+			}
+		});
+	}
+
+	@bindThis
 	private async searchNoteByLike(
 		q: string,
 		me: MiUser | null,
@@ -209,12 +337,7 @@ export class SearchService {
 		pagination: SearchPagination,
 	): Promise<MiNote[]> {
 		const query = this.queryService.makePaginationQuery(this.notesRepository.createQueryBuilder('note'), pagination.sinceId, pagination.untilId);
-
-		if (opts.userId) {
-			query.andWhere('note.userId = :userId', { userId: opts.userId });
-		} else if (opts.channelId) {
-			query.andWhere('note.channelId = :channelId', { channelId: opts.channelId });
-		}
+		this.applyNoteSearchOptionFilters(query, opts);
 
 		query
 			.innerJoinAndSelect('note.user', 'user')
@@ -223,28 +346,14 @@ export class SearchService {
 			.leftJoinAndSelect('reply.user', 'replyUser')
 			.leftJoinAndSelect('renote.user', 'renoteUser');
 
-		if (this.config.fulltextSearch?.provider === 'sqlPgroonga') {
-			query.andWhere('note.text &@~ :q', { q });
-		} else {
-			query.andWhere('LOWER(note.text) LIKE :q', { q: `%${ sqlLikeEscape(q.toLowerCase()) }%` });
-		}
-
-		if (opts.host) {
-			if (opts.host === '.') {
-				query.andWhere('note.userHost IS NULL');
+		if (hasAdvancedSearchOptions(opts)) {
+			this.applyAdvancedSearchTextFilters(query, q, opts);
+		} else if (q.trim() !== '') {
+			if (this.config.fulltextSearch?.provider === 'sqlPgroonga') {
+				query.andWhere('note.text &@~ :q', { q });
 			} else {
-				query.andWhere('note.userHost = :host', { host: opts.host });
+				query.andWhere('LOWER(note.text) LIKE :q', { q: `%${ sqlLikeEscape(q.toLowerCase()) }%` });
 			}
-		}
-
-		if (opts.rangeStartAt != null) {
-			const date = this.idService.gen(opts.rangeStartAt - 1);
-			query.andWhere('note.id > :rangeStartAt', { rangeStartAt: date });
-		}
-
-		if (opts.rangeEndAt != null) {
-			const date = this.idService.gen(opts.rangeEndAt + 1);
-			query.andWhere('note.id < :rangeEndAt', { rangeEndAt: date });
 		}
 
 		this.queryService.generateVisibilityQuery(query, me);
