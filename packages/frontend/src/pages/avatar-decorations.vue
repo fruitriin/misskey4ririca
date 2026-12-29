@@ -4,46 +4,72 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<PageWithHeader :actions="headerActions" :tabs="headerTabs">
+<PageWithHeader v-model:tab="tab" :actions="headerActions" :tabs="headerTabs">
 	<div class="_spacer" style="--MI_SPACER-w: 900px;">
 		<div class="_gaps">
-			<MkFoldableSection v-for="category in Object.keys(groupedDecorations)" :key="category" :expanded="true">
-				<template #header>{{ category || i18n.ts.other }}</template>
-				<div :class="$style.decorations">
-					<div
-						v-for="avatarDecoration in groupedDecorations[category]"
-						:key="avatarDecoration.id"
-						v-panel
-						:class="$style.decoration"
-						@click="edit(avatarDecoration)"
-					>
-						<div :class="$style.decorationName"><MkCondensedLine :minScale="0.5">{{ avatarDecoration.name }}</MkCondensedLine></div>
-						<MkAvatar style="width: 60px; height: 60px;" :user="$i" :decorations="[{ url: avatarDecoration.url }]" forceShowDecoration/>
-					</div>
-				</div>
-			</MkFoldableSection>
+			<template v-if="tab === 'local'">
+				<MkInput v-model="query" :debounce="true" type="search" autocapitalize="off">
+					<template #prefix><i class="ti ti-search"></i></template>
+					<template #label>{{ forkText('avatarDecorationSearchLocal') }}</template>
+				</MkInput>
+
+				<div v-if="filteredDecorations.length === 0" class="empty">{{ forkText('avatarDecorationEmpty') }}</div>
+				<template v-else>
+					<MkFoldableSection v-for="category in Object.keys(groupedDecorations)" :key="category" :expanded="true">
+						<template #header>{{ category || i18n.ts.other }}</template>
+						<div :class="$style.decorations">
+							<div
+								v-for="avatarDecoration in groupedDecorations[category]"
+								:key="avatarDecoration.id"
+								v-panel
+								:class="$style.decoration"
+								@click="edit(avatarDecoration)"
+							>
+								<div :class="$style.decorationName"><MkCondensedLine :minScale="0.5">{{ avatarDecoration.name }}</MkCondensedLine></div>
+								<MkAvatar style="width: 60px; height: 60px;" :user="$i" :decorations="[{ url: avatarDecoration.url }]" forceShowDecoration/>
+							</div>
+						</div>
+					</MkFoldableSection>
+				</template>
+			</template>
+
+			<ForkAvatarDecorationImport v-else-if="showImportTabs" @imported="load"/>
 		</div>
-		<ForkAvatarDecorationImport @imported="load"/>
 	</div>
 </PageWithHeader>
 </template>
 
 <script lang="ts" setup>
-import { ref, computed, defineAsyncComponent } from 'vue';
+import { ref, computed } from 'vue';
 import * as Misskey from 'misskey-js';
 import { ensureSignin } from '@/i.js';
 import * as os from '@/os.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
+import MkInput from '@/components/MkInput.vue';
 import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import { groupAvatarDecorations } from '@/utility/group-avatar-decorations.js';
 import ForkAvatarDecorationImport from '@/fork/avatar-decoration-import/panel.vue';
+import { isForkFlagEnabled } from '@/fork/flags.js';
+import { forkText } from '@/fork/text.js';
 
 const $i = ensureSignin();
+const showImportTabs = isForkFlagEnabled('avatar_decoration_import') && $i.isAdmin === true;
+const tab = ref<'local' | 'remote'>('local');
+const query = ref('');
 
 const avatarDecorations = ref<Misskey.entities.AdminAvatarDecorationsListResponse>([]);
-const groupedDecorations = computed(() => groupAvatarDecorations(avatarDecorations.value));
+const filteredDecorations = computed(() => {
+	const q = query.value.trim().toLowerCase();
+	if (q === '') return avatarDecorations.value;
+	return avatarDecorations.value.filter(decoration =>
+		decoration.name.toLowerCase().includes(q)
+		|| (decoration.description ?? '').toLowerCase().includes(q)
+		|| (decoration.category ?? '').toLowerCase().includes(q),
+	);
+});
+const groupedDecorations = computed(() => groupAvatarDecorations(filteredDecorations.value));
 
 function load() {
 	misskeyApi('admin/avatar-decorations/list').then(_avatarDecorations => {
@@ -86,14 +112,20 @@ async function edit(avatarDecoration: Misskey.entities.AdminAvatarDecorationsLis
 	});
 }
 
-const headerActions = computed(() => [{
+const headerActions = computed(() => tab.value === 'local' ? [{
 	asFullButton: true,
 	icon: 'ti ti-plus',
 	text: i18n.ts.add,
 	handler: add,
-}]);
+}] : []);
 
-const headerTabs = computed(() => []);
+const headerTabs = computed(() => showImportTabs ? [{
+	key: 'local',
+	title: i18n.ts.local,
+}, {
+	key: 'remote',
+	title: i18n.ts.remote,
+}] : []);
 
 definePage(() => ({
 	title: i18n.ts.avatarDecorations,
@@ -123,5 +155,13 @@ definePage(() => ({
 	z-index: 10;
 	font-weight: bold;
 	margin-bottom: 20px;
+}
+</style>
+
+<style lang="scss" scoped>
+.empty {
+	padding: 24px 0;
+	text-align: center;
+	color: var(--MI_THEME-fgTransparentWeak);
 }
 </style>

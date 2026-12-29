@@ -4,33 +4,53 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div v-if="visible" class="panel _gaps">
-	<div class="header">
-		<div>
-			<strong>連合先から届いたリモート装飾</strong>
-			<div class="caption">インポートすると全ユーザーが通常の装飾として使えるようになります。</div>
-		</div>
-		<MkButton :disabled="loading" @click="load">{{ loading ? '読み込み中...' : '更新' }}</MkButton>
+<div v-if="visible" class="_gaps">
+	<MkInfo>{{ forkText('avatarDecorationImportHint') }}</MkInfo>
+
+	<FormSplit>
+		<MkInput v-model="queryName" type="search" autocapitalize="off">
+			<template #prefix><i class="ti ti-search"></i></template>
+			<template #label>{{ forkText('avatarDecorationSearchRemote') }}</template>
+		</MkInput>
+		<MkInput v-model="queryHost" type="search" autocapitalize="off">
+			<template #prefix><i class="ti ti-world"></i></template>
+			<template #label>{{ forkText('avatarDecorationHost') }}</template>
+			<template #caption>例: b.test</template>
+		</MkInput>
+	</FormSplit>
+
+	<div class="toolbar">
+		<MkButton :disabled="loading" @click="load">
+			<i class="ti ti-refresh"></i>
+			{{ loading ? forkText('avatarDecorationLoading') : forkText('avatarDecorationRefresh') }}
+		</MkButton>
 	</div>
 
 	<MkInfo v-if="error != null" warn>{{ error }}</MkInfo>
 
-	<div v-if="loading && candidates.length === 0" class="state"><MkLoading/></div>
-	<div v-else-if="candidates.length === 0" class="state">リモート装飾の候補はまだありません。</div>
+	<div v-if="loading && candidates.length === 0" class="state">
+		<MkLoading/>
+		<div>{{ forkText('avatarDecorationLoading') }}</div>
+	</div>
+	<div v-else-if="filtered.length === 0" class="state">{{ forkText('avatarDecorationRemoteEmpty') }}</div>
 	<div v-else class="grid">
-		<div v-for="candidate in candidates" :key="`${candidate.host}:${candidate.sourceId}`" class="card">
+		<div v-for="candidate in filtered" :key="`${candidate.host}:${candidate.sourceId}`" v-panel class="card">
 			<div class="preview">
 				<img :src="candidate.url" referrerpolicy="no-referrer" loading="lazy" alt="">
 			</div>
 			<div class="name">{{ candidate.name }}</div>
-			<div class="meta">{{ candidate.host }} / {{ candidate.sourceId }}</div>
+			<div class="meta">{{ candidate.host }}</div>
+			<div class="meta">ID: {{ candidate.sourceId }}</div>
 			<div v-if="candidate.description" class="description">{{ candidate.description }}</div>
 			<MkButton
+				class="importButton"
 				:primary="!candidate.imported"
 				:disabled="candidate.imported || importing != null"
+				small
 				@click="doImport(candidate)"
 			>
-				{{ candidate.imported ? 'インポート済み' : importing === `${candidate.host}:${candidate.sourceId}` ? 'インポート中...' : 'インポート' }}
+				<i :class="candidate.imported ? 'ti ti-check' : 'ti ti-download'"></i>
+				{{ candidate.imported ? forkText('avatarDecorationImported') : importing === `${candidate.host}:${candidate.sourceId}` ? forkText('avatarDecorationImporting') : forkText('avatarDecorationImport') }}
 			</MkButton>
 		</div>
 	</div>
@@ -41,10 +61,13 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onMounted, ref } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
+import MkInput from '@/components/MkInput.vue';
 import MkLoading from '@/components/global/MkLoading.vue';
+import FormSplit from '@/components/form/split.vue';
 import { $i } from '@/i.js';
 import { forkApi } from '@/fork/api.js';
 import { isForkFlagEnabled } from '@/fork/flags.js';
+import { forkText } from '@/fork/text.js';
 
 type Candidate = {
 	host: string;
@@ -63,9 +86,23 @@ const emit = defineEmits<{
 const enabled = isForkFlagEnabled('avatar_decoration_import');
 const visible = computed(() => enabled && $i?.isAdmin === true);
 const candidates = ref<Candidate[]>([]);
+const queryName = ref('');
+const queryHost = ref('');
 const loading = ref(false);
 const importing = ref<string | null>(null);
 const error = ref<string | null>(null);
+
+const filtered = computed(() => {
+	const name = queryName.value.trim().toLowerCase();
+	const host = queryHost.value.trim().toLowerCase();
+	return candidates.value.filter(candidate => {
+		if (host !== '' && !candidate.host.toLowerCase().includes(host)) return false;
+		if (name === '') return true;
+		return candidate.name.toLowerCase().includes(name)
+			|| candidate.sourceId.toLowerCase().includes(name)
+			|| candidate.description.toLowerCase().includes(name);
+	});
+});
 
 async function load(): Promise<void> {
 	if (!visible.value) return;
@@ -105,40 +142,31 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
-.header {
+.toolbar {
 	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-	gap: 12px;
-}
-
-.caption {
-	margin-top: 4px;
-	color: var(--MI_THEME-fgTransparentWeak);
-	font-size: 88%;
+	justify-content: flex-end;
 }
 
 .grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
 	gap: 12px;
 }
 
 .card {
 	display: grid;
-	gap: 8px;
+	gap: 6px;
 	padding: 12px;
-	border: solid 1px var(--MI_THEME-divider);
-	border-radius: var(--MI-radius);
-	background: var(--MI_THEME-panel);
+	border-radius: 8px;
+	text-align: center;
 }
 
 .preview {
 	display: grid;
 	place-items: center;
 	height: 120px;
-	background: var(--MI_THEME-bg);
 	border-radius: 8px;
+	background: var(--MI_THEME-bg);
 	overflow: hidden;
 }
 
@@ -169,9 +197,14 @@ onMounted(() => {
 	-webkit-box-orient: vertical;
 }
 
+.importButton {
+	margin-top: 4px;
+}
+
 .state {
 	display: grid;
 	place-items: center;
+	gap: 6px;
 	padding: 20px 0;
 	color: var(--MI_THEME-fgTransparentWeak);
 }
