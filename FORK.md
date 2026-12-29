@@ -34,6 +34,7 @@
 |---|---|---|---|---|---|---|---|---|
 | `avatar-decoration-federation` | アバターデコレーションの連合（API ポーリング・非同期オンデマンド同期） | `avatar_decoration_federation` | backend | experimental | 受信のみ | `packages/backend/src/core/QueueModule.ts`<br>`packages/backend/src/core/activitypub/models/ApPersonService.ts`<br>`packages/backend/src/core/entities/UserEntityService.ts`<br>`packages/backend/src/postgres.ts`<br>`packages/backend/src/queue/QueueProcessorModule.ts`<br>`packages/backend/src/queue/QueueProcessorService.ts`<br>`packages/backend/src/queue/const.ts` | `1798181966785-ForkRemoteAvatarDecoration.js`<br>`1798459869921-ForkAvatarDecorationSync.js` | 本家に同等の連合機能が入ったら削除 |
 | `remote-avatar-url-sync` | リモートファイル整理時のアバター・バナー URL 同期 | `remote_avatar_url_sync` | backend | experimental | なし | `packages/backend/src/core/DriveService.ts`<br>`packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts` | なし | 本家に同等の修正が入ったら削除 |
+| `annual-recap` | 年末振り返り（集計・画像生成・共有） | `annual_recap` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/settings/index.vue`<br>`packages/frontend/src/pages/timeline.vue`<br>`packages/frontend/src/router.definition.ts` | `1798555000000-ForkAnnualRecap.js` | 本家に同等の機能が入ったら削除 |
 <!-- fork:features:end -->
 
 ## フラグ一覧
@@ -43,6 +44,7 @@
 |---|---|---|---|
 | `avatar_decoration_federation` | `MISSKEY_FORK_AVATAR_DECORATION_FEDERATION` | OFF | リモートユーザーのアバターデコレーションを API ポーリングで取得する |
 | `remote_avatar_url_sync` | `MISSKEY_FORK_REMOTE_AVATAR_URL_SYNC` | OFF | リモートファイル整理時にアバター・バナーの URL を同期する |
+| `annual_recap` | `MISSKEY_FORK_ANNUAL_RECAP` | OFF | 年末振り返りの集計・画像生成・共有を有効にする |
 <!-- fork:flags:end -->
 
 ## 変更した本家ファイル
@@ -50,6 +52,7 @@
 <!-- fork:upstream-files:start -->
 - `packages/backend/migration/1798181966785-ForkRemoteAvatarDecoration.js`（機能: `avatar-decoration-federation`）
 - `packages/backend/migration/1798459869921-ForkAvatarDecorationSync.js`（機能: `avatar-decoration-federation`）
+- `packages/backend/migration/1798555000000-ForkAnnualRecap.js`（機能: `annual-recap`）
 - `packages/backend/src/core/DriveService.ts`（機能: `remote-avatar-url-sync`）
 - `packages/backend/src/core/QueueModule.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/core/activitypub/models/ApPersonService.ts`（機能: `avatar-decoration-federation`）
@@ -59,6 +62,10 @@
 - `packages/backend/src/queue/QueueProcessorService.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/queue/const.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts`（機能: `remote-avatar-url-sync`）
+- `packages/backend/src/server/api/endpoint-list.ts`（機能: `annual-recap`）
+- `packages/frontend/src/pages/settings/index.vue`（機能: `annual-recap`）
+- `packages/frontend/src/pages/timeline.vue`（機能: `annual-recap`）
+- `packages/frontend/src/router.definition.ts`（機能: `annual-recap`）
 <!-- fork:upstream-files:end -->
 
 ---
