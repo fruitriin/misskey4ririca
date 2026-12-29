@@ -62,6 +62,15 @@
 			"status": "experimental",
 			"federation": "none",
 			"removal": "本家に同等の埋め込みが入ったら削除"
+		},
+		{
+			"id": "reaction-stats",
+			"title": "リアクション統計",
+			"flags": ["reaction_stats"],
+			"scope": "backend+frontend",
+			"status": "experimental",
+			"federation": "none",
+			"removal": "本家に同等の統計画面が入ったら削除"
 		}
 	]
 }

@@ -69,6 +69,11 @@ export const ROUTE_DEF = [{
 	component: chatPage(() => import('@/pages/chat/message.vue')),
 	loginRequired: true,
 }, {
+	path: '/reaction-stats',
+	name: 'forkReactionStats',
+	component: page(() => import('@/fork/reaction-stats/page.vue')),
+	loginRequired: true,
+}, {
 	path: '/instance-info/:host',
 	component: page(() => import('@/pages/instance-info.vue')),
 }, {

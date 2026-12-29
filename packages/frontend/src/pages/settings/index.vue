@@ -115,6 +115,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: forkText('title'),
 		to: '/settings/annual-recap',
 		active: currentPage.value?.route.name === 'forkAnnualRecap',
+	}] : []), ...(isForkFlagEnabled('reaction_stats') ? [{
+		icon: 'ti ti-chart-bar',
+		text: forkText('reactionStats'),
+		to: '/reaction-stats',
+		active: currentPage.value?.route.name === 'forkReactionStats',
 	}] : [])],
 }, {
 	items: [{

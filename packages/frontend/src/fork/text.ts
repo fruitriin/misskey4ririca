@@ -56,6 +56,11 @@ const messages = {
 		tweetLoading: 'ポストを読み込み中...',
 		tweetFailed: 'ポストを読み込めませんでした。',
 		tweetOpenInX: 'X で開く',
+		reactionStats: 'リアクション統計',
+		userReactionsScope: '自分が付けたリアクション',
+		siteReactionsScope: 'サーバー全体',
+		reactionTotal: '総リアクション数',
+		reactionUnique: '種類数',
 	},
 	en: {
 		title: 'Year in Review',
@@ -107,6 +112,11 @@ const messages = {
 		tweetLoading: 'Loading post...',
 		tweetFailed: 'Failed to load the post.',
 		tweetOpenInX: 'Open in X',
+		reactionStats: 'Reaction stats',
+		userReactionsScope: 'My reactions',
+		siteReactionsScope: 'Whole server',
+		reactionTotal: 'Total reactions',
+		reactionUnique: 'Unique types',
 	},
 } as const;
 

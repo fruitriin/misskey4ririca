@@ -268,6 +268,7 @@ export * as 'i/export-following' from './endpoints/i/export-following.js';
 export * as 'i/export-mute' from './endpoints/i/export-mute.js';
 export * as 'i/export-notes' from './endpoints/i/export-notes.js';
 export * as 'i/fork/annual-recap' from '../../fork/annual-recap/endpoint.js';
+export * as 'i/fork/reaction-stats' from '../../fork/reaction-stats/endpoint.js';
 export * as 'i/export-user-lists' from './endpoints/i/export-user-lists.js';
 export * as 'i/favorites' from './endpoints/i/favorites.js';
 export * as 'i/gallery/likes' from './endpoints/i/gallery/likes.js';
