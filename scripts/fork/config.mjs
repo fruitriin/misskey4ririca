@@ -57,6 +57,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/core/ReactionService.ts',
 	// FxTwitter の動画を中継するメディアプロキシ（fxtwitter-embed で追加）
 	'packages/backend/src/server/FileServerService.ts',
+	// 高度なノート検索のフィルタ・検索構文を追加（advanced-note-search で追加）
+	'packages/backend/src/core/SearchService.ts',
 	// フォークのフラグを meta で通知し、フラグ OFF の独自エンドポイントを登録しない基盤
 	'packages/backend/src/core/entities/MetaEntityService.ts',
 	'packages/backend/src/models/json-schema/meta.ts',
@@ -74,6 +76,9 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/frontend/src/components/MkReactionsViewer.reaction.vue',
 	// URL プレビューの X 埋め込みを FxTwitter に切り替える（fxtwitter-embed で追加）
 	'packages/frontend/src/components/MkUrlPreview.vue',
+	// 高度なノート検索と検索 URL 共有（advanced-note-search で追加）
+	'packages/frontend/src/pages/search.vue',
+	'packages/frontend/src/pages/search.note.vue',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
