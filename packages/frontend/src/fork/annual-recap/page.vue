@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 
 			<div v-if="stats != null && stats.notesCount > 0" class="summary">
-				<div class="generatedAt" v-if="generatedAt != null">{{ new Date(generatedAt).toLocaleString() }}</div>
+				<div v-if="generatedAt != null" class="generatedAt">{{ new Date(generatedAt).toLocaleString() }}</div>
 				<img v-if="imageUrl != null" class="preview" :src="imageUrl" :alt="forkText('imageAlt', { year: year ?? '' })">
 				<div v-else-if="generating" class="state"><MkLoading/><div>{{ forkText('generating') }}</div></div>
 			</div>

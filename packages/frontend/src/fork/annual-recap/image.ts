@@ -130,7 +130,7 @@ function drawHighlight(ctx: CanvasRenderingContext2D, title: string, highlight: 
 
 export async function renderAnnualRecapImage(options: RenderOptions): Promise<Blob> {
 	const { stats, year, name, username } = options;
-	const canvas = document.createElement('canvas');
+	const canvas = window.document.createElement('canvas');
 	canvas.width = WIDTH;
 	canvas.height = HEIGHT;
 	const ctx = canvas.getContext('2d');
