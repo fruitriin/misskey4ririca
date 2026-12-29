@@ -65,6 +65,8 @@
 - `main` = `upstream/master` のミラー。コミット禁止
 - `fork` = 土台 + フォークのコミット群。本家追従時は新しい安定版タグへ rebase する
 - `feat/<機能ID>` = `fork` から切る作業ブランチ
+- コミットの author / committer は `kokoi <328708804+kokoisan@users.noreply.github.com>` に揃える（このリポジトリのローカル `git config` に設定済み。グローバルの設定には依存しない）
+- 公開済みの履歴を書き換えた場合はタグも付け替え、`--force-with-lease` で force push する。`pre-rebase-*` などの保存用タグは残す
 - 履歴は線形に保つ（マージコミット禁止）
 - rebase 前に現在の先端へタグを打ち、`git push --force-with-lease`、`git range-diff` で意図しない差分がないか確認する
 
@@ -81,6 +83,7 @@
 1. `fork/` と許可リストに実装し、`docs/fork/features.json` に項目を追加して `Fork-Feature: <ID>` でコミット
 2. `node scripts/fork/ledger.mjs --write` で FORK.md を更新し、同じ `Fork-Feature: <ID>` でコミット
 3. `node scripts/fork/check.mjs` が通ることを確認
+4. push はユーザーから明示的な指示があるまで行わない
 
 ## パスの区分
 
@@ -127,6 +130,18 @@
 - フォーク用テーブルへの後からのカラム追加も nullable か default 付きにし、1つ前のフォークタグが読める形を保つ
 - フォーク独自の Redis データは本家コードが読めるか確認する
 - 土台バージョンは `fork_meta` テーブル（`key = 'base_version'`）に記録する。起動時に DB の値とビルドの `FORK_BASE_TAG`（`packages/backend/src/fork/base-version.ts`）を比較し、不一致・未記録なら起動を中止する（`NODE_ENV=test` を除く）。土台を更新するときは `FORK_BASE_TAG` を書き換え、`fork_meta.base_version` を更新する migration を新規追加する（適用済み migration は編集しない）
+
+## アバターデコレーション同期の負荷制限
+
+`avatar_decoration_federation` のオンデマンド同期を変更するときは、次の制約を守る。
+
+- 表示時の pack は同期を待たず即座に返し、未同期なら専用キュー `forkAvatarDecorationSync` に投入するだけにする
+- キューは worker concurrency 1、global limiter 1 job/sec、pending 上限 200。上限超過時は新規投入を見送る
+- ユーザー単位: 投入ガード 10分、成功/装飾なし 24時間、失敗は 1時間から最大 24時間の指数バックオフ、非 Misskey / 停止中などは 7日
+- ホスト単位: 同一ホストへ最小 5秒間隔。待ち時間が 60秒を超える場合は投入せずスキップする
+- 連合停止中・ホストブロック中・既知の非 Misskey ホストは投入前にスキップする
+- actor 更新時同期とオンデマンド同期は同じ同期関数・状態記録を共有する
+- 装飾キャッシュは Redis 共有（TTL 60秒）とし、同期後に明示的に無効化する
 
 ## やらないこと
 
@@ -196,7 +211,13 @@ git push --force-with-lease origin fork
 ```sh
 node scripts/fork/check.mjs        # 台帳・コミットルール・フラグ・migration の検証
 node scripts/fork/ledger.mjs --write  # FORK.md の自動生成ブロックを更新
+node scripts/check-spdx.mjs        # SPDX ヘッダーの検証
+node scripts/check-shipping.mjs --base 2026.12.1  # Lint / SPDX / Locale safety
 ```
+
+- フォーク関連のユニットテスト: `scripts/fork/test-env.sh run pnpm --filter backend exec vitest run --config vitest.config.unit.ts src/fork`
+- 連合テスト: フラグ ON / OFF の両方で `scripts/fork/fed-env.sh test` を通す（切り替えは `fed-env.sh flag on|off` の後 `down` → `up`）
+- バックエンド全体のユニットテストには、Meilisearch 未起動の `SearchService.ts` と音声メタデータ周りの `FileInfoService.ts` で既知の失敗がある（フォーク起因ではない）。フォークの検証は `src/fork` のテストと連合テストで行う
 
 ## テスト環境（グローバルを汚さない）
 
@@ -212,6 +233,21 @@ scripts/fork/test-env.sh run pnpm --filter backend test   # 起動して実行�
 ```
 
 注意: フラグ判定は `MISSKEY_FORK_*` を厳格に扱うため、開発用の環境変数に `MISSKEY_FORK_` 接頭辞を使わない（開発シェルは `NARIKIRI_DEV_ENV`）。
+
+- バックエンドを再ビルドしたら `scripts/fork/fed-env.sh down` のあと `up` で反映する（migration も適用される）。misskey コンテナだけを再起動すると IP が変わって nginx が 502 になるため、`up` で nginx も作り直す
+- フロント・i18n・embed・SW のビルドはメモリを大量に使うので並列化せず順次実行する:
+
+```sh
+nix develop ./scripts/fork/dev-env -c bash -c '
+node scripts/build-pre.mjs &&
+pnpm --filter i18n build &&
+pnpm --filter frontend build &&
+pnpm --filter frontend-embed build &&
+pnpm --filter sw build
+'
+```
+
+- `pnpm install` 後に `sass-embedded` が NixOS の glibc を見つけられず失敗する場合は、Dart バイナリの interpreter を現在の環境の glibc に合わせて patchelf する（環境依存の作業なのでリポジトリには含めない）
 
 ## 連合の再現（2インスタンス）
 

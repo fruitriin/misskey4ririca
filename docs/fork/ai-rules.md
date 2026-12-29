@@ -44,6 +44,15 @@
 - nodeinfo の software name は変えない
 - ローカル向け機能は「新規テーブル + 新規エンドポイント + 新規 UI」で完結させる
 
+## 操作
+
+- push、公開履歴の書き換え、タグの付け替えはユーザーの明示指示があるときだけ行う
+- commit identity は `kokoi <328708804+kokoisan@users.noreply.github.com>`（このリポジトリのローカル設定）。グローバル git config は変更しない
+- `pre-rebase-*` など履歴保存用のタグは削除しない
+- バックエンド再ビルド後は `scripts/fork/fed-env.sh down` → `up`。misskey 単体の再起動はコンテナ IP 変更で nginx が 502 になる
+- frontend / i18n / frontend-embed / sw のビルドは並列化せず順次実行する（並列化すると OOM になる）
+- フォークの単体テストは `scripts/fork/test-env.sh run pnpm --filter backend exec vitest run --config vitest.config.unit.ts src/fork`、連合テストはフラグ ON / OFF 両方で `scripts/fork/fed-env.sh test`
+
 ## 禁止
 
 - リポジトリ全体の format / lint --fix、ついでのリファクタ・改名・依存更新
