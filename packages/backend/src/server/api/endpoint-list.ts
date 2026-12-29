@@ -181,6 +181,10 @@ export * as 'drive/files/attached-notes' from './endpoints/drive/files/attached-
 export * as 'drive/files/attached-chat-messages' from './endpoints/drive/files/attached-chat-messages.js';
 export * as 'drive/files/check-existence' from './endpoints/drive/files/check-existence.js';
 export * as 'drive/files/create' from './endpoints/drive/files/create.js';
+export * as 'drive/fork/create-multipart-upload' from '../../fork/multipart-upload/create.js';
+export * as 'drive/fork/upload-multipart-part' from '../../fork/multipart-upload/upload-part.js';
+export * as 'drive/fork/complete-multipart-upload' from '../../fork/multipart-upload/complete.js';
+export * as 'drive/fork/abort-multipart-upload' from '../../fork/multipart-upload/abort.js';
 export * as 'drive/files/delete' from './endpoints/drive/files/delete.js';
 export * as 'drive/files/find' from './endpoints/drive/files/find.js';
 export * as 'drive/files/find-by-hash' from './endpoints/drive/files/find-by-hash.js';

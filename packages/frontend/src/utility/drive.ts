@@ -17,6 +17,8 @@ import { instance } from '@/instance.js';
 import { globalEvents } from '@/events.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 import { genId } from '@/utility/id.js';
+import { isForkFlagEnabled } from '@/fork/flags.js';
+import { uploadFileMultipart } from '@/fork/multipart/upload.js';
 
 type UploadReturnType = {
 	filePromise: Promise<Misskey.entities.DriveFile>;
@@ -36,6 +38,17 @@ export function uploadFile(file: File | Blob, options: {
 	caption?: string | null;
 	onProgress?: (ctx: { total: number; loaded: number; }) => void;
 } = {}): UploadReturnType {
+	if (isForkFlagEnabled('multipart_upload') && file.size > 95 * 1024 * 1024) {
+		const multipart = uploadFileMultipart(file, options);
+		return {
+			filePromise: multipart.filePromise.catch(err => {
+				if (err instanceof DOMException && err.name === 'AbortError') throw new UploadAbortedError();
+				throw err;
+			}),
+			abort: multipart.abort,
+		};
+	}
+
 	const xhr = new XMLHttpRequest();
 	const abortController = new AbortController();
 	const { signal } = abortController;

@@ -10,6 +10,7 @@ import {
 } from '@/fork/avatar-decoration/entity.js';
 import { MiForkAnnualRecap } from '@/fork/annual-recap/entity.js';
 import { MiForkTranslationConfig } from '@/fork/translation/entity.js';
+import { MiForkMultipartUpload } from '@/fork/multipart-upload/entity.js';
 
 /** postgres.ts の entities に足すフォーク用エンティティ。 */
 export const forkEntities = [
@@ -18,4 +19,5 @@ export const forkEntities = [
 	MiForkRemoteAvatarDecorationHostSync,
 	MiForkAnnualRecap,
 	MiForkTranslationConfig,
+	MiForkMultipartUpload,
 ];

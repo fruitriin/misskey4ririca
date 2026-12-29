@@ -33,6 +33,7 @@ export const FORK_FLAG_DEFINITIONS = {
 	fxtwitter_embed: { env: 'MISSKEY_FORK_FXTWITTER_EMBED', description: 'X（Twitter）の URL プレビューを FxTwitter 経由のブラウザ埋め込みに置き換える' },
 	reaction_stats: { env: 'MISSKEY_FORK_REACTION_STATS', description: '自分のリアクションとサーバー全体のリアクション統計を表示する' },
 	advanced_note_search: { env: 'MISSKEY_FORK_ADVANCED_NOTE_SEARCH', description: '公開範囲・添付・CW・日時などを組み合わせた高度なノート検索と検索 URL 共有を有効にする' },
+	multipart_upload: { env: 'MISSKEY_FORK_MULTIPART_UPLOAD', description: '95MB を超えるファイルのマルチパートアップロードを有効にする' },
 } as const satisfies Record<string, ForkFlagDefinition>;
 
 export type ForkFlagName = keyof typeof FORK_FLAG_DEFINITIONS;
