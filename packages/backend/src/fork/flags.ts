@@ -26,6 +26,7 @@ export const FORK_FLAG_DEFINITIONS = {
 	// sample: { env: 'MISSKEY_FORK_SAMPLE', description: 'サンプル機能' },
 	avatar_decoration_federation: { env: 'MISSKEY_FORK_AVATAR_DECORATION_FEDERATION', description: 'リモートユーザーのアバターデコレーションを API ポーリングで取得する' },
 	remote_avatar_url_sync: { env: 'MISSKEY_FORK_REMOTE_AVATAR_URL_SYNC', description: 'リモートファイル整理時にアバター・バナーの URL を同期する' },
+	annual_recap: { env: 'MISSKEY_FORK_ANNUAL_RECAP', description: '年末振り返りの集計・画像生成・共有を有効にする' },
 } as const satisfies Record<string, ForkFlagDefinition>;
 
 export type ForkFlagName = keyof typeof FORK_FLAG_DEFINITIONS;

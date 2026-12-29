@@ -52,6 +52,8 @@ import { store } from '@/store.js';
 import { signout } from '@/signout.js';
 import { genSearchIndexes } from '@/utility/inapp-search.js';
 import { enableStoragePersistence, getStoragePersistenceStatusRef, storagePersistenceSupported, skipStoragePersistence } from '@/utility/storage.js';
+import { isForkFlagEnabled } from '@/fork/flags.js';
+import { forkText } from '@/fork/i18n.js';
 
 const searchIndex = await import('search-index:settings').then(({ searchIndexes }) => genSearchIndexes(searchIndexes));
 
@@ -108,7 +110,12 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.security,
 		to: '/settings/security',
 		active: currentPage.value?.route.name === 'security',
-	}],
+	}, ...(isForkFlagEnabled('annual_recap') ? [{
+		icon: 'ti ti-gift',
+		text: forkText('title'),
+		to: '/settings/annual-recap',
+		active: currentPage.value?.route.name === 'forkAnnualRecap',
+	}] : [])],
 }, {
 	items: [{
 		icon: 'ti ti-adjustments',

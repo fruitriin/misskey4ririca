@@ -85,6 +85,10 @@ export const ROUTE_DEF = [{
 		name: 'avatarDecoration',
 		component: page(() => import('@/pages/settings/avatar-decoration.vue')),
 	}, {
+		path: '/annual-recap',
+		name: 'forkAnnualRecap',
+		component: page(() => import('@/fork/annual-recap/page.vue')),
+	}, {
 		path: '/privacy',
 		name: 'privacy',
 		component: page(() => import('@/pages/settings/privacy.vue')),
