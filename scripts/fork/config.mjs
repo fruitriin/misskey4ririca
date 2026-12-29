@@ -51,6 +51,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/core/DriveService.ts',
 	// リモートファイル整理で現在のアバター・バナーを除外（remote-avatar-url-sync で追加）
 	'packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts',
+	// 翻訳プロバイダをフォーク側実装へ振り分けるフック（translation-providers で追加）
+	'packages/backend/src/server/api/endpoints/notes/translate.ts',
 	// フォークのフラグを meta で通知し、フラグ OFF の独自エンドポイントを登録しない基盤
 	'packages/backend/src/core/entities/MetaEntityService.ts',
 	'packages/backend/src/models/json-schema/meta.ts',
@@ -60,6 +62,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/frontend/src/router.definition.ts',
 	'packages/frontend/src/pages/timeline.vue',
 	'packages/frontend/src/pages/settings/index.vue',
+	// 翻訳プロバイダの管理 UI を既存の外部サービス設定へ追加（translation-providers で追加）
+	'packages/frontend/src/pages/admin/external-services.vue',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
