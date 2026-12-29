@@ -96,11 +96,10 @@ const messages = {
 	},
 } as const;
 
-type Messages = typeof messages.ja;
-type MessageKey = keyof Messages;
+type MessageKey = keyof typeof messages.ja;
 
 export function forkText(key: MessageKey, params?: Record<string, string | number>): string {
-	const dict: Messages = lang.toLowerCase().startsWith('ja') ? messages.ja : messages.en;
+	const dict: Record<MessageKey, string> = lang.toLowerCase().startsWith('ja') ? messages.ja : messages.en;
 	let text: string = dict[key] ?? messages.ja[key] ?? key;
 	if (params != null) {
 		for (const [k, v] of Object.entries(params)) {

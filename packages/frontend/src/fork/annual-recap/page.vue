@@ -70,7 +70,7 @@ import * as os from '@/os.js';
 import { uploadFile } from '@/utility/drive.js';
 import { forkApi } from '@/fork/api.js';
 import { isForkFlagEnabled } from '@/fork/flags.js';
-import { forkText } from '@/fork/i18n.js';
+import { forkText } from '@/fork/text.js';
 import { renderAnnualRecapImage } from './image.js';
 import type { AnnualRecapResponse, AnnualRecapStats } from './types.js';
 

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
-import { forkText } from '@/fork/i18n.js';
+import { forkText } from '@/fork/text.js';
 import type { AnnualRecapHighlight, AnnualRecapRanking, AnnualRecapStats } from './types.js';
 
 const WIDTH = 1280;

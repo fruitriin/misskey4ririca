@@ -21,7 +21,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { forkApi } from '@/fork/api.js';
 import { isForkFlagEnabled } from '@/fork/flags.js';
-import { forkText } from '@/fork/i18n.js';
+import { forkText } from '@/fork/text.js';
 import type { AnnualRecapResponse } from './types.js';
 
 const props = defineProps<{

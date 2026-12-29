@@ -53,7 +53,7 @@ import { signout } from '@/signout.js';
 import { genSearchIndexes } from '@/utility/inapp-search.js';
 import { enableStoragePersistence, getStoragePersistenceStatusRef, storagePersistenceSupported, skipStoragePersistence } from '@/utility/storage.js';
 import { isForkFlagEnabled } from '@/fork/flags.js';
-import { forkText } from '@/fork/i18n.js';
+import { forkText } from '@/fork/text.js';
 
 const searchIndex = await import('search-index:settings').then(({ searchIndexes }) => genSearchIndexes(searchIndexes));
 
