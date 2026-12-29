@@ -50,7 +50,6 @@ export class FileServerService {
 		private videoProcessingService: VideoProcessingService,
 		private internalStorageService: InternalStorageService,
 		private loggerService: LoggerService,
-		private httpRequestService: HttpRequestService,
 	) {
 		this.logger = this.loggerService.getLogger('server', 'gray');
 		this.assets = resolve(this.config.rootDir, 'packages/backend/src/server/file/assets');
@@ -72,7 +71,7 @@ export class FileServerService {
 			this.assets,
 			this.imageProcessingService,
 		);
-		this.twitterMediaHandler = new ForkTwitterMediaHandler(this.httpRequestService);
+		this.twitterMediaHandler = new ForkTwitterMediaHandler(new HttpRequestService(this.config));
 
 		//this.createServer = this.createServer.bind(this);
 	}
