@@ -79,6 +79,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	// 高度なノート検索と検索 URL 共有（advanced-note-search で追加）
 	'packages/frontend/src/pages/search.vue',
 	'packages/frontend/src/pages/search.note.vue',
+	// 大容量ファイルのマルチパートアップロードを既存アップロード処理から呼ぶ（multipart-upload で追加）
+	'packages/frontend/src/utility/drive.ts',
 ]);
 
 /** 基盤許可リスト: 本家ファイルのうち Fork-Infra が変更できる起動フック */
