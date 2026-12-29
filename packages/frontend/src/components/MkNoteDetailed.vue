@@ -209,7 +209,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</MkPagination>
 			</div>
 			<div v-else-if="tab === 'quotes'">
-				<ForkQuoteList :note-id="appearNote.id"/>
+				<ForkQuoteList :noteId="appearNote.id"/>
 			</div>
 			<div v-else-if="tab === 'reactions'" :class="$style.tab_reactions">
 				<div :class="$style.reactionTabs">
