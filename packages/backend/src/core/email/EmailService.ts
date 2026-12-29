@@ -6,8 +6,10 @@
 import { createTransport } from 'nodemailer';
 import sanitizeHtml from 'sanitize-html';
 import { Inject, Injectable } from '@nestjs/common';
+import type { DataSource } from 'typeorm';
 import { UtilityService } from '@/core/UtilityService.js';
 import { DI } from '@/di-symbols.js';
+import { validateEmailWithForkConfig } from '@/fork/security/email-validation.js';
 import type { Config } from '@/config.js';
 import type Logger from '@/logger.js';
 import type { MiMeta, UserProfilesRepository } from '@/models/_.js';
@@ -26,6 +28,9 @@ export class EmailService {
 
 		@Inject(DI.meta)
 		private meta: MiMeta,
+
+		@Inject(DI.db)
+		private db: DataSource,
 
 		@Inject(DI.userProfilesRepository)
 		private userProfilesRepository: UserProfilesRepository,
@@ -118,6 +123,20 @@ export class EmailService {
 			return {
 				available: false,
 				reason: 'used',
+			};
+		}
+
+		const forkValidation = await validateEmailWithForkConfig(this.db, this.config.rootDir, emailAddress);
+		if (forkValidation != null && forkValidation.decision === 'block') {
+			return {
+				available: false,
+				reason: forkValidation.reasons.includes('disposable')
+					? 'disposable'
+					: forkValidation.reasons.includes('mxMissing')
+						? 'mx'
+						: forkValidation.reasons.includes('dnsFailure')
+							? 'network'
+							: 'format',
 			};
 		}
 
