@@ -6,7 +6,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import bcrypt from 'bcryptjs';
 import { IsNull, LessThanOrEqual } from 'typeorm';
+import type { DataSource } from 'typeorm';
 import { DI } from '@/di-symbols.js';
+import { evaluateAndLogSignupIp } from '@/fork/security/signup-eval.js';
 import type { RegistrationTicketsRepository, UsedUsernamesRepository, UserPendingsRepository, UserProfilesRepository, UsersRepository, MiRegistrationTicket, MiMeta } from '@/models/_.js';
 import type { Config } from '@/config.js';
 import { CaptchaService } from '@/core/CaptchaService.js';
@@ -32,6 +34,9 @@ export class SignupApiService {
 
 		@Inject(DI.meta)
 		private meta: MiMeta,
+
+		@Inject(DI.db)
+		private db: DataSource,
 
 		@Inject(DI.usersRepository)
 		private usersRepository: UsersRepository,
@@ -116,6 +121,15 @@ export class SignupApiService {
 		const host: string | null = process.env.NODE_ENV === 'test' ? (body['host'] ?? null) : null;
 		const invitationCode = body['invitationCode'];
 		const emailAddress = body['emailAddress'];
+
+		const signupIpCheck = await evaluateAndLogSignupIp(
+			this.db,
+			this.config.rootDir,
+			request.ip ?? request.socket.remoteAddress ?? '',
+		);
+		if (signupIpCheck?.decision === 'block') {
+			throw new FastifyReplyError(400, 'SIGNUP_IP_RESTRICTED');
+		}
 
 		if (this.meta.emailRequiredForSignup) {
 			if (emailAddress == null || typeof emailAddress !== 'string') {

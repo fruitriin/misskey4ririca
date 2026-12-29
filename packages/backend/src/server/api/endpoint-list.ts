@@ -67,6 +67,13 @@ export * as 'admin/fork/translation' from '../../fork/translation/admin-config.j
 export * as 'admin/fork/translation/update' from '../../fork/translation/admin-update.js';
 export * as 'admin/fork/avatar-decorations/candidates' from '../../fork/avatar-decoration-import/candidates.js';
 export * as 'admin/fork/avatar-decorations/import' from '../../fork/avatar-decoration-import/import.js';
+export * as 'admin/fork/signup-ip/config' from '../../fork/security/admin-signup-config.js';
+export * as 'admin/fork/signup-ip/update-data' from '../../fork/security/admin-signup-update-data.js';
+export * as 'admin/fork/signup-ip/test' from '../../fork/security/admin-signup-test.js';
+export * as 'admin/fork/signup-ip/logs' from '../../fork/security/admin-signup-logs.js';
+export * as 'admin/fork/email-validation/config' from '../../fork/security/admin-email-config.js';
+export * as 'admin/fork/email-validation/test' from '../../fork/security/admin-email-test.js';
+export * as 'admin/fork/email-validation/logs' from '../../fork/security/admin-email-logs.js';
 export * as 'admin/promo/create' from './endpoints/admin/promo/create.js';
 export * as 'admin/queue/clear' from './endpoints/admin/queue/clear.js';
 export * as 'admin/queue/deliver-delayed' from './endpoints/admin/queue/deliver-delayed.js';

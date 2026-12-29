@@ -186,6 +186,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</MkFolder>
 				</SearchMarker>
+
+				<ForkSecuritySettings/>
 			</div>
 		</SearchMarker>
 	</div>
@@ -209,6 +211,7 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import { useForm } from '@/composables/use-form.js';
 import MkFormFooter from '@/components/MkFormFooter.vue';
+import ForkSecuritySettings from '@/fork/security/admin-settings.vue';
 
 const meta = await misskeyApi('admin/meta');
 

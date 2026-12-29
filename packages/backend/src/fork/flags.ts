@@ -35,6 +35,8 @@ export const FORK_FLAG_DEFINITIONS = {
 	advanced_note_search: { env: 'MISSKEY_FORK_ADVANCED_NOTE_SEARCH', description: '公開範囲・添付・CW・日時などを組み合わせた高度なノート検索と検索 URL 共有を有効にする' },
 	multipart_upload: { env: 'MISSKEY_FORK_MULTIPART_UPLOAD', description: '95MB を超えるファイルのマルチパートアップロードを有効にする' },
 	avatar_decoration_import: { env: 'MISSKEY_FORK_AVATAR_DECORATION_IMPORT', description: '連合先から流れてきたアバターデコレーションを管理者が一覧からインポートできるようにする' },
+	signup_ip_restriction: { env: 'MISSKEY_FORK_SIGNUP_IP_RESTRICTION', description: '新規登録時に IP インテリジェンスによる国・VPN・Tor 等の制限を行う' },
+	enhanced_email_validation: { env: 'MISSKEY_FORK_ENHANCED_EMAIL_VALIDATION', description: 'DNS/MX/SPF/DMARC/使い捨てドメインによる強化メール検証を行う' },
 } as const satisfies Record<string, ForkFlagDefinition>;
 
 export type ForkFlagName = keyof typeof FORK_FLAG_DEFINITIONS;

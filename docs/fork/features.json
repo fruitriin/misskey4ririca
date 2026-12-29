@@ -98,6 +98,24 @@
 			"status": "experimental",
 			"federation": "receive",
 			"removal": "本家に同等のリモート装飾インポートが入ったら削除"
+		},
+		{
+			"id": "signup-ip-restriction",
+			"title": "IP インテリジェンスと新規登録時の国・VPN 制限",
+			"flags": ["signup_ip_restriction"],
+			"scope": "backend+frontend",
+			"status": "experimental",
+			"federation": "none",
+			"removal": "本家に同等の登録 IP 制限が入ったら削除"
+		},
+		{
+			"id": "enhanced-email-validation",
+			"title": "強化された Active Email Validation（DNS/MX/SPF/DMARC）",
+			"flags": ["enhanced_email_validation"],
+			"scope": "backend+frontend",
+			"status": "experimental",
+			"federation": "none",
+			"removal": "本家に同等のメール検証が入ったら削除"
 		}
 	]
 }
