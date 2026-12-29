@@ -14,14 +14,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<b>ログのみ</b>は登録を許可したままログだけを残し、<b>拒否</b>は登録を拒否します。
 				許可 CIDR / 許可 ASN に一致する IP は制限より優先して許可されます。
 			</MkInfo>
-			<MkInfo>
-				<b>テスト方法</b>
-				<ol>
-					<li>「IP データを更新」で外部データを取得します（初回のみ必要）。</li>
-					<li>下の「IP テスト」に <code>8.8.8.8</code> や IPv6 アドレスを入れて「判定」を押すと、ログに保存せず結果だけ確認できます。</li>
-					<li>設定を「ログのみ」で保存して実際に新規登録を試すと、下の「最近の IP ログ」に記録されます。ログは保存期間（初期 365 日）を過ぎると削除されます。</li>
-				</ol>
-			</MkInfo>
 			<MkSwitch v-model="ipConfig.enabled">新規登録時の IP 制限を有効にする</MkSwitch>
 			<MkSelect v-model="ipConfig.countryMode" :items="countryModeItems">
 				<template #label>国制限モード</template>
@@ -67,11 +59,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
-			<MkInfo>テスト判定はログに保存されません。実際の登録時のログは下の一覧で確認できます。</MkInfo>
 			<div class="testRow">
 				<MkInput v-model="testIp" placeholder="8.8.8.8">
 					<template #label>IP テスト</template>
-					<template #caption>例: 8.8.8.8（データセンター扱い）、IPv6 アドレスも可</template>
 				</MkInput>
 				<MkButton :disabled="busy" @click="testIpAddress">判定</MkButton>
 			</div>
@@ -102,14 +92,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<b>ログのみ</b>は検証結果をログに残して登録を許可し、<b>拒否</b>は条件に該当したメールを拒否します。
 				SPF/DMARC なしは誤検知もあるため、最初はログのみがおすすめです。
 			</MkInfo>
-			<MkInfo>
-				<b>テスト方法</b>
-				<ol>
-					<li>下の「メール検証テスト」に <code>test@gmail.com</code>（正常）や <code>test@mailinator.com</code>（使い捨て）を入れて「検証」を押すと、ログに保存せず結果だけ確認できます。</li>
-					<li>設定を「ログのみ」で保存して実際に新規登録を試すと、下の「最近のメール検証ログ」に記録されます。</li>
-					<li>表示される MX / SPF / DMARC と理由を確認し、必要ならアクションを「拒否」に切り替えます。SMTP（TCP 25）には接続しません。</li>
-				</ol>
-			</MkInfo>
 			<MkSwitch v-model="emailConfig.enabled">強化メール検証を有効にする</MkSwitch>
 			<div class="actionsRow">
 				<MkSelect v-model="emailConfig.disposableAction" :items="actionItems"><template #label>使い捨てドメイン</template></MkSelect>
@@ -129,7 +111,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="testRow">
 				<MkInput v-model="testEmail" placeholder="user@example.com">
 					<template #label>メール検証テスト</template>
-					<template #caption>例: test@gmail.com（正常）、test@mailinator.com（使い捨て）</template>
 				</MkInput>
 				<MkButton :disabled="busy" @click="testEmailAddress">検証</MkButton>
 			</div>
