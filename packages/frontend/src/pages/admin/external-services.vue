@@ -47,6 +47,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</MkFolder>
 				</SearchMarker>
+
+				<ForkTranslationSettings/>
 			</div>
 		</SearchMarker>
 	</div>
@@ -64,6 +66,7 @@ import { fetchInstance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkFolder from '@/components/MkFolder.vue';
+import ForkTranslationSettings from '@/fork/translation/admin-settings.vue';
 
 const meta = await misskeyApi('admin/meta');
 

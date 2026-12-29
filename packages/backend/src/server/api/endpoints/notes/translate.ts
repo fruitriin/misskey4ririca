@@ -5,6 +5,8 @@
 
 import { URLSearchParams } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
+import type * as Redis from 'ioredis';
+import type { DataSource } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { NoteEntityService } from '@/core/entities/NoteEntityService.js';
 import { HttpRequestService } from '@/core/HttpRequestService.js';
@@ -12,6 +14,9 @@ import { GetterService } from '@/server/api/GetterService.js';
 import { RoleService } from '@/core/RoleService.js';
 import { MiMeta } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
+import { isForkTranslationProvidersEnabled } from '@/fork/translation/config.js';
+import { translateNoteTextWithForkProvider } from '@/fork/translation/providers.js';
+import { consumeForkTranslationRateLimit } from '@/fork/translation/rate-limit.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -63,6 +68,12 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		@Inject(DI.meta)
 		private serverSettings: MiMeta,
 
+		@Inject(DI.db)
+		private db: DataSource,
+
+		@Inject(DI.redis)
+		private redisClient: Redis.Redis,
+
 		private noteEntityService: NoteEntityService,
 		private getterService: GetterService,
 		private httpRequestService: HttpRequestService,
@@ -96,6 +107,21 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 
 			if (text.trim() === '') {
 				return;
+			}
+
+			if (isForkTranslationProvidersEnabled()) {
+				if (!(await consumeForkTranslationRateLimit(this.redisClient, me.id))) {
+					throw new ApiError(meta.errors.unavailable);
+				}
+				const result = await translateNoteTextWithForkProvider({
+					db: this.db,
+					httpRequestService: this.httpRequestService,
+					meta: this.serverSettings,
+					text,
+					targetLang: ps.targetLang,
+				});
+				if (result == null) throw new ApiError(meta.errors.unavailable);
+				return result;
 			}
 
 			if (this.serverSettings.deeplAuthKey == null) {

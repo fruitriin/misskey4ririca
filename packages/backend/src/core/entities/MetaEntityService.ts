@@ -13,6 +13,8 @@ import { MAX_NOTE_TEXT_LENGTH } from '@/const.js';
 import { bindThis } from '@/decorators.js';
 import { SystemAccountService } from '@/core/SystemAccountService.js';
 import { buildForkMeta } from '@/fork/meta.js';
+import { isForkTranslationProvidersEnabled, isForkTranslatorAvailable } from '@/fork/translation/config.js';
+import type { DataSource } from 'typeorm';
 import type { Config } from '@/config.js';
 import { DI } from '@/di-symbols.js';
 import { DEFAULT_POLICIES } from '@/core/RoleService.js';
@@ -28,6 +30,9 @@ export class MetaEntityService {
 
 		@Inject(DI.adsRepository)
 		private adsRepository: AdsRepository,
+
+		@Inject(DI.db)
+		private db: DataSource,
 
 		private systemAccountService: SystemAccountService,
 	) { }
@@ -67,6 +72,9 @@ export class MetaEntityService {
 		}
 
 		const forkMeta = buildForkMeta();
+		const translatorAvailable = isForkTranslationProvidersEnabled()
+			? await isForkTranslatorAvailable(this.db, instance)
+			: instance.deeplAuthKey != null;
 
 		const packed: Packed<'MetaLite'> = {
 			maintainerName: instance.maintainerName,
@@ -126,7 +134,7 @@ export class MetaEntityService {
 			enableEmail: instance.enableEmail,
 			enableServiceWorker: instance.enableServiceWorker,
 
-			translatorAvailable: instance.deeplAuthKey != null,
+			translatorAvailable,
 
 			serverRules: instance.serverRules,
 
