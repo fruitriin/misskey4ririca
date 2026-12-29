@@ -8,13 +8,27 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<MkFolder v-if="ipEnabled" :defaultOpen="false">
 		<template #label>登録 IP 制限・IP インテリジェンス（フォーク）</template>
 		<div class="_gaps_m">
+			<MkInfo>
+				新規登録時の接続元 IP を、国・ASN・Tor・Spamhaus DROP・VPN・データセンター・iCloud Private Relay の情報で判定します。
+				外部データは「IP データを更新」を押すと取得します。アクションは「許可」「ログのみ」「拒否」で、
+				<b>ログのみ</b>は登録を許可したままログだけを残し、<b>拒否</b>は登録を拒否します。
+				許可 CIDR / 許可 ASN に一致する IP は制限より優先して許可されます。
+			</MkInfo>
+			<MkInfo>
+				<b>テスト方法</b>
+				<ol>
+					<li>「IP データを更新」で外部データを取得します（初回のみ必要）。</li>
+					<li>下の「IP テスト」に <code>8.8.8.8</code> や IPv6 アドレスを入れて「判定」を押すと、ログに保存せず結果だけ確認できます。</li>
+					<li>設定を「ログのみ」で保存して実際に新規登録を試すと、下の「最近の IP ログ」に記録されます。ログは保存期間（初期 365 日）を過ぎると削除されます。</li>
+				</ol>
+			</MkInfo>
 			<MkSwitch v-model="ipConfig.enabled">新規登録時の IP 制限を有効にする</MkSwitch>
 			<MkSelect v-model="ipConfig.countryMode" :items="countryModeItems">
 				<template #label>国制限モード</template>
 			</MkSelect>
 			<MkInput v-model="countriesText">
 				<template #label>国コード（カンマ区切り）</template>
-				<template #caption>例: JP, US, GB</template>
+				<template #caption>例: JP, US, GB。国データは IPv4 のみ対応しています。</template>
 			</MkInput>
 			<div class="actionsRow">
 				<MkSelect v-model="ipConfig.countryAction" :items="actionItems"><template #label>国制限アクション</template></MkSelect>
@@ -53,20 +67,49 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 
+			<MkInfo>テスト判定はログに保存されません。実際の登録時のログは下の一覧で確認できます。</MkInfo>
 			<div class="testRow">
 				<MkInput v-model="testIp" placeholder="8.8.8.8">
 					<template #label>IP テスト</template>
+					<template #caption>例: 8.8.8.8（データセンター扱い）、IPv6 アドレスも可</template>
 				</MkInput>
 				<MkButton :disabled="busy" @click="testIpAddress">判定</MkButton>
 			</div>
 			<pre v-if="ipTestResult" class="result">{{ JSON.stringify(ipTestResult, null, 2) }}</pre>
+
+			<div class="logHeader">
+				<strong>最近の IP ログ（保存期間 {{ ipConfig.logRetentionDays }} 日）</strong>
+				<MkButton small :disabled="busy" @click="loadIpLogs">更新</MkButton>
+			</div>
+			<div v-if="ipLogs.length === 0" class="message">ログはまだありません。</div>
+			<div v-else class="logList">
+				<div v-for="log in ipLogs" :key="log.id" class="logRow">
+					<span>{{ new Date(log.createdAt).toLocaleString() }}</span>
+					<span>{{ log.ip ?? '-' }} / {{ log.country ?? '不明' }} / ASN {{ log.asn ?? '-' }}</span>
+					<span :class="['action', log.action]">{{ log.action }}</span>
+					<span>{{ log.reasons.join(', ') || '-' }}</span>
+				</div>
+			</div>
 		</div>
 	</MkFolder>
 
 	<MkFolder v-if="emailEnabled" :defaultOpen="false">
 		<template #label>強化メール検証（フォーク）</template>
 		<div class="_gaps_m">
-			<MkInfo>DNS/MX/SPF/DMARC と使い捨てドメインを確認します。SMTP（TCP 25）は使用しません。</MkInfo>
+			<MkInfo>
+				メールアドレスのドメインに対して DNS の MX レコード、SPF、DMARC、使い捨てドメインリストを確認します。
+				このインスタンスでは TCP 25 に接続できないため、SMTP の実在確認は行いません。
+				<b>ログのみ</b>は検証結果をログに残して登録を許可し、<b>拒否</b>は条件に該当したメールを拒否します。
+				SPF/DMARC なしは誤検知もあるため、最初はログのみがおすすめです。
+			</MkInfo>
+			<MkInfo>
+				<b>テスト方法</b>
+				<ol>
+					<li>下の「メール検証テスト」に <code>test@gmail.com</code>（正常）や <code>test@mailinator.com</code>（使い捨て）を入れて「検証」を押すと、ログに保存せず結果だけ確認できます。</li>
+					<li>設定を「ログのみ」で保存して実際に新規登録を試すと、下の「最近のメール検証ログ」に記録されます。</li>
+					<li>表示される MX / SPF / DMARC と理由を確認し、必要ならアクションを「拒否」に切り替えます。SMTP（TCP 25）には接続しません。</li>
+				</ol>
+			</MkInfo>
 			<MkSwitch v-model="emailConfig.enabled">強化メール検証を有効にする</MkSwitch>
 			<div class="actionsRow">
 				<MkSelect v-model="emailConfig.disposableAction" :items="actionItems"><template #label>使い捨てドメイン</template></MkSelect>
@@ -86,10 +129,25 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<div class="testRow">
 				<MkInput v-model="testEmail" placeholder="user@example.com">
 					<template #label>メール検証テスト</template>
+					<template #caption>例: test@gmail.com（正常）、test@mailinator.com（使い捨て）</template>
 				</MkInput>
 				<MkButton :disabled="busy" @click="testEmailAddress">検証</MkButton>
 			</div>
 			<pre v-if="emailTestResult" class="result">{{ JSON.stringify(emailTestResult, null, 2) }}</pre>
+
+			<div class="logHeader">
+				<strong>最近のメール検証ログ（保存期間 {{ emailConfig.logRetentionDays }} 日）</strong>
+				<MkButton small :disabled="busy" @click="loadEmailLogs">更新</MkButton>
+			</div>
+			<div v-if="emailLogs.length === 0" class="message">ログはまだありません。</div>
+			<div v-else class="logList">
+				<div v-for="log in emailLogs" :key="log.id" class="logRow">
+					<span>{{ new Date(log.createdAt).toLocaleString() }}</span>
+					<span>{{ log.domain }}</span>
+					<span :class="['action', log.action]">{{ log.action }}</span>
+					<span>{{ log.reasons.join(', ') || '-' }}</span>
+				</div>
+			</div>
 		</div>
 	</MkFolder>
 </div>
@@ -134,6 +192,32 @@ type EmailConfig = {
 	logRetentionDays: number;
 };
 type SourceStatus = { name: string; label: string; exists: boolean; size: number; updatedAt: string | null };
+type IpLog = {
+	id: string;
+	ip: string | null;
+	country: string | null;
+	asn: number | null;
+	asnOrg: string | null;
+	tor: boolean;
+	spamhausDrop: boolean;
+	datacenter: boolean;
+	vpn: boolean;
+	icloudPrivateRelay: boolean;
+	action: string;
+	reasons: string[];
+	userId: string | null;
+	createdAt: string;
+	expiresAt: string;
+};
+type EmailLog = {
+	id: string;
+	domain: string;
+	action: string;
+	reasons: string[];
+	source: string | null;
+	createdAt: string;
+	expiresAt: string;
+};
 
 const ipEnabled = isForkFlagEnabled('signup_ip_restriction');
 const emailEnabled = isForkFlagEnabled('enhanced_email_validation');
@@ -173,6 +257,7 @@ const countriesText = ref('');
 const allowlistCidrsText = ref('');
 const allowlistAsnsText = ref('');
 const sources = ref<SourceStatus[]>([]);
+const ipLogs = ref<IpLog[]>([]);
 const emailConfig = ref<EmailConfig>({
 	enabled: false,
 	disposableAction: 'logOnly',
@@ -181,6 +266,7 @@ const emailConfig = ref<EmailConfig>({
 	spfDmarcAction: 'logOnly',
 	logRetentionDays: 365,
 });
+const emailLogs = ref<EmailLog[]>([]);
 const busy = ref(false);
 const updatingData = ref(false);
 const ipMessage = ref('');
@@ -216,6 +302,15 @@ function applyIpResponse(res: { config: IpConfig & { countries?: string[] }; sou
 	if (res.sources) sources.value = res.sources;
 }
 
+async function loadIpLogs(): Promise<void> {
+	if (!ipEnabled) return;
+	try {
+		ipLogs.value = await forkApi<IpLog[]>('admin/fork/signup-ip/logs', { limit: 50 });
+	} catch (err) {
+		ipMessage.value = err instanceof Error ? err.message : String(err);
+	}
+}
+
 async function loadIp(): Promise<void> {
 	if (!ipEnabled) return;
 	try {
@@ -223,6 +318,7 @@ async function loadIp(): Promise<void> {
 	} catch (err) {
 		ipMessage.value = err instanceof Error ? err.message : String(err);
 	}
+	await loadIpLogs();
 }
 
 async function saveIp(): Promise<void> {
@@ -266,6 +362,15 @@ async function testIpAddress(): Promise<void> {
 	}
 }
 
+async function loadEmailLogs(): Promise<void> {
+	if (!emailEnabled) return;
+	try {
+		emailLogs.value = await forkApi<EmailLog[]>('admin/fork/email-validation/logs', { limit: 50 });
+	} catch (err) {
+		emailMessage.value = err instanceof Error ? err.message : String(err);
+	}
+}
+
 async function loadEmail(): Promise<void> {
 	if (!emailEnabled) return;
 	try {
@@ -274,6 +379,7 @@ async function loadEmail(): Promise<void> {
 	} catch (err) {
 		emailMessage.value = err instanceof Error ? err.message : String(err);
 	}
+	await loadEmailLogs();
 }
 
 async function saveEmail(): Promise<void> {
@@ -353,5 +459,46 @@ if (emailEnabled) void loadEmail();
 	background: var(--MI_THEME-bg);
 	font-size: 82%;
 	white-space: pre-wrap;
+}
+
+.logHeader {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+}
+
+.logList {
+	display: grid;
+	gap: 4px;
+	max-height: 280px;
+	overflow: auto;
+}
+
+.logRow {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+	padding: 6px 8px;
+	border-radius: var(--MI-radius);
+	background: var(--MI_THEME-bg);
+	font-size: 82%;
+}
+
+.action {
+	font-weight: 700;
+}
+
+.action.block {
+	color: var(--MI_THEME-error);
+}
+
+.action.allow {
+	color: var(--MI_THEME-success);
+}
+
+.action.logOnly {
+	color: var(--MI_THEME-warn);
 }
 </style>
