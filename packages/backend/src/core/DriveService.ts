@@ -47,6 +47,7 @@ import {
 	isForkRemoteAvatarUrlSyncEnabled,
 	syncForkReferencingUserAvatarAndBannerUrls,
 } from '@/fork/remote-avatar-url-sync/urls.js';
+import { FORK_MULTIPART_MAX_FILE_SIZE_BYTES } from '@/fork/multipart-upload/constants.js';
 
 type AddFileArgs = {
 	/** User who wish to add file */
@@ -74,6 +75,8 @@ type AddFileArgs = {
 
 	requestIp?: string | null;
 	requestHeaders?: Record<string, string> | null;
+	/** マルチパートアップロードで結合したファイル（通常の maxFileSize 上限とは別に 2GB まで許可） */
+	forkMultipart?: boolean;
 };
 
 type UploadFromUrlArgs = {
@@ -461,6 +464,7 @@ export class DriveService {
 		requestIp = null,
 		requestHeaders = null,
 		ext = null,
+		forkMultipart = false,
 	}: AddFileArgs): Promise<MiDriveFile> {
 		let skipNsfwCheck = false;
 		const userRoleNSFW = user && (await this.roleService.getUserPolicies(user.id)).alwaysMarkNsfw;
@@ -552,7 +556,8 @@ export class DriveService {
 				const maxFileSize = 1024 * 1024 * policies.maxFileSizeMb;
 
 				if (maxFileSize < info.size) {
-					if (isLocalUser) {
+					const allowedByMultipart = forkMultipart && info.size <= FORK_MULTIPART_MAX_FILE_SIZE_BYTES;
+					if (isLocalUser && !allowedByMultipart) {
 						throw new IdentifiableError('f9e4e5f3-4df4-40b5-b400-f236945f7073', 'Max file size exceeded.');
 					}
 				}

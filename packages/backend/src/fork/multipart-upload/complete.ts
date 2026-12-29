@@ -132,6 +132,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					sensitive: upload.isSensitive,
 					requestIp: this.serverSettings.enableIpLogging ? ip ?? null : null,
 					requestHeaders: this.serverSettings.enableIpLogging ? headers ?? null : null,
+					forkMultipart: true,
 				});
 				await removeMultipartUploadDir(this.config.rootDir, upload.id);
 				return await this.driveFileEntityService.pack(driveFile, { self: true });

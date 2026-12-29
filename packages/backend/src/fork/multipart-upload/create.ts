@@ -13,7 +13,8 @@ import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.j
 import { RoleService } from '@/core/RoleService.js';
 import { ApiError } from '@/server/api/error.js';
 import { MiForkMultipartUpload } from './entity.js';
-import { multipartUploadDir, removeMultipartUploadDir } from './staging.js';
+import { removeMultipartUploadDir } from './staging.js';
+import { FORK_MULTIPART_MAX_FILE_SIZE_BYTES } from './constants.js';
 import type { Config } from '@/config.js';
 
 export const meta = {
@@ -78,7 +79,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (ps.totalParts > ps.totalSize) throw new ApiError(meta.errors.tooManyParts);
 
 			const policies = await this.roleService.getUserPolicies(me.id);
-			if (ps.totalSize > 1024 * 1024 * policies.maxFileSizeMb) throw new ApiError(meta.errors.maxFileSizeExceeded);
+			if (ps.totalSize > FORK_MULTIPART_MAX_FILE_SIZE_BYTES) throw new ApiError(meta.errors.maxFileSizeExceeded);
 
 			const expired = await this.db.query('DELETE FROM fork_multipart_upload WHERE "expiresAt" < now() RETURNING id') as { id: string }[];
 			for (const row of expired) {
