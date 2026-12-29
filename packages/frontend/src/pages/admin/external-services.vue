@@ -25,28 +25,30 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</MkFolder>
 				</SearchMarker>
 
-				<SearchMarker v-slot="slotProps">
-					<MkFolder :defaultOpen="slotProps.isParentOfTarget">
-						<template #label><SearchLabel>DeepL Translation</SearchLabel></template>
+				<template v-if="!translationProvidersEnabled">
+					<SearchMarker v-slot="slotProps">
+						<MkFolder :defaultOpen="slotProps.isParentOfTarget">
+							<template #label><SearchLabel>DeepL Translation</SearchLabel></template>
 
-						<div class="_gaps_m">
-							<SearchMarker>
-								<MkInput v-model="deeplAuthKey">
-									<template #prefix><i class="ti ti-key"></i></template>
-									<template #label><SearchLabel>Auth Key</SearchLabel></template>
-								</MkInput>
-							</SearchMarker>
+							<div class="_gaps_m">
+								<SearchMarker>
+									<MkInput v-model="deeplAuthKey">
+										<template #prefix><i class="ti ti-key"></i></template>
+										<template #label><SearchLabel>Auth Key</SearchLabel></template>
+									</MkInput>
+								</SearchMarker>
 
-							<SearchMarker>
-								<MkSwitch v-model="deeplIsPro">
-									<template #label><SearchLabel>Pro account</SearchLabel></template>
-								</MkSwitch>
-							</SearchMarker>
+								<SearchMarker>
+									<MkSwitch v-model="deeplIsPro">
+										<template #label><SearchLabel>Pro account</SearchLabel></template>
+									</MkSwitch>
+								</SearchMarker>
 
-							<MkButton primary @click="save_deepl">Save</MkButton>
-						</div>
-					</MkFolder>
-				</SearchMarker>
+								<MkButton primary @click="save_deepl">Save</MkButton>
+							</div>
+						</MkFolder>
+					</SearchMarker>
+				</template>
 
 				<ForkTranslationSettings/>
 			</div>
@@ -67,7 +69,9 @@ import { i18n } from '@/i18n.js';
 import { definePage } from '@/page.js';
 import MkFolder from '@/components/MkFolder.vue';
 import ForkTranslationSettings from '@/fork/translation/admin-settings.vue';
+import { isForkFlagEnabled } from '@/fork/flags.js';
 
+const translationProvidersEnabled = isForkFlagEnabled('translation_providers');
 const meta = await misskeyApi('admin/meta');
 
 const deeplAuthKey = ref(meta.deeplAuthKey ?? '');

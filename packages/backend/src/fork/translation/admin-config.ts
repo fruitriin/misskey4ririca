@@ -7,6 +7,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { DataSource } from 'typeorm';
 import { Endpoint } from '@/server/api/endpoint-base.js';
 import { DI } from '@/di-symbols.js';
+import type { MiMeta } from '@/models/Meta.js';
 import { loadTranslationConfig, packTranslationConfig, TRANSLATION_PROVIDERS } from './config.js';
 
 export const meta = {
@@ -23,6 +24,8 @@ export const meta = {
 		nullable: false,
 		properties: {
 			activeProvider: { type: 'string', enum: [...TRANSLATION_PROVIDERS], optional: false, nullable: false },
+			deeplAuthKey: { type: 'string', optional: false, nullable: false },
+			deeplIsPro: { type: 'boolean', optional: false, nullable: false },
 			azureApiKey: { type: 'string', optional: false, nullable: false },
 			azureRegion: { type: 'string', optional: false, nullable: false },
 			plamoApiKey: { type: 'string', optional: false, nullable: false },
@@ -44,9 +47,16 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	constructor(
 		@Inject(DI.db)
 		private db: DataSource,
+
+		@Inject(DI.meta)
+		private serverSettings: MiMeta,
 	) {
 		super(meta, paramDef, async () => {
-			return packTranslationConfig(await loadTranslationConfig(this.db));
+			return {
+				...packTranslationConfig(await loadTranslationConfig(this.db)),
+				deeplAuthKey: this.serverSettings.deeplAuthKey ?? '',
+				deeplIsPro: this.serverSettings.deeplIsPro,
+			};
 		});
 	}
 }
