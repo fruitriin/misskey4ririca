@@ -37,6 +37,7 @@
 | `annual-recap` | 年末振り返り（集計・画像生成・共有） | `annual_recap` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/settings/index.vue`<br>`packages/frontend/src/pages/timeline.vue`<br>`packages/frontend/src/router.definition.ts` | `1798555000000-ForkAnnualRecap.js` | 本家に同等の機能が入ったら削除 |
 | `translation-providers` | 複数翻訳プロバイダ（Azure・PLaMo・Gemini） | `translation_providers` | backend+frontend | experimental | なし | `packages/backend/src/core/entities/MetaEntityService.ts`<br>`packages/backend/src/server/api/endpoint-list.ts`<br>`packages/backend/src/server/api/endpoints/notes/translate.ts`<br>`packages/frontend/src/pages/admin/external-services.vue` | `1798556000000-ForkTranslationProviders.js` | 本家に同等の複数プロバイダ対応が入ったら削除 |
 | `quote-tab` | 引用タブの分離 | `quote_tab` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/components/MkNoteDetailed.vue` | なし | 本家に同等の引用タブが入ったら削除 |
+| `remote-custom-emoji-reaction` | リモートカスタム絵文字へのリアクション | `remote_custom_emoji_reaction` | backend+frontend | experimental | 受信のみ | `packages/backend/src/core/ReactionService.ts`<br>`packages/frontend/src/components/MkReactionsViewer.reaction.vue` | なし | 本家に同等の機能が入ったら削除 |
 <!-- fork:features:end -->
 
 ## フラグ一覧
@@ -49,6 +50,7 @@
 | `annual_recap` | `MISSKEY_FORK_ANNUAL_RECAP` | OFF | 年末振り返りの集計・画像生成・共有を有効にする |
 | `translation_providers` | `MISSKEY_FORK_TRANSLATION_PROVIDERS` | OFF | DeepL 以外の翻訳プロバイダ（Azure・PLaMo・Gemini）を管理画面で設定できるようにする |
 | `quote_tab` | `MISSKEY_FORK_QUOTE_TAB` | OFF | ノート詳細で引用リノートを独立した引用タブに表示する |
+| `remote_custom_emoji_reaction` | `MISSKEY_FORK_REMOTE_CUSTOM_EMOJI_REACTION` | OFF | ノートに付いているリモートカスタム絵文字リアクションを同じ絵文字で押し返せるようにする |
 <!-- fork:flags:end -->
 
 ## 変更した本家ファイル
@@ -60,6 +62,7 @@
 - `packages/backend/migration/1798556000000-ForkTranslationProviders.js`（機能: `translation-providers`）
 - `packages/backend/src/core/DriveService.ts`（機能: `remote-avatar-url-sync`）
 - `packages/backend/src/core/QueueModule.ts`（機能: `avatar-decoration-federation`）
+- `packages/backend/src/core/ReactionService.ts`（機能: `remote-custom-emoji-reaction`）
 - `packages/backend/src/core/activitypub/models/ApPersonService.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/core/entities/MetaEntityService.ts`（機能: `translation-providers`）
 - `packages/backend/src/core/entities/UserEntityService.ts`（機能: `avatar-decoration-federation`）
@@ -71,6 +74,7 @@
 - `packages/backend/src/server/api/endpoint-list.ts`（機能: `annual-recap`, `quote-tab`, `translation-providers`）
 - `packages/backend/src/server/api/endpoints/notes/translate.ts`（機能: `translation-providers`）
 - `packages/frontend/src/components/MkNoteDetailed.vue`（機能: `quote-tab`）
+- `packages/frontend/src/components/MkReactionsViewer.reaction.vue`（機能: `remote-custom-emoji-reaction`）
 - `packages/frontend/src/pages/admin/external-services.vue`（機能: `translation-providers`）
 - `packages/frontend/src/pages/settings/index.vue`（機能: `annual-recap`）
 - `packages/frontend/src/pages/timeline.vue`（機能: `annual-recap`）
