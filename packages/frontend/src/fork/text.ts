@@ -49,6 +49,10 @@ const messages = {
 		imageAlt: '{year}年の振り返り画像',
 		titleInImage: '{year}年 振り返り',
 		poweredBy: 'Misskey',
+		quotes: '引用',
+		loadQuotes: '引用を読み込む',
+		loadMore: 'もっと見る',
+		noQuotes: '引用はありません。',
 	},
 	en: {
 		title: 'Year in Review',
@@ -93,6 +97,10 @@ const messages = {
 		imageAlt: 'Year in Review image for {year}',
 		titleInImage: 'My {year} Recap',
 		poweredBy: 'Misskey',
+		quotes: 'Quotes',
+		loadQuotes: 'Load quotes',
+		loadMore: 'Load more',
+		noQuotes: 'No quotes.',
 	},
 } as const;
 

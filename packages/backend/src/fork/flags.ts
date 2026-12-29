@@ -28,6 +28,7 @@ export const FORK_FLAG_DEFINITIONS = {
 	remote_avatar_url_sync: { env: 'MISSKEY_FORK_REMOTE_AVATAR_URL_SYNC', description: 'リモートファイル整理時にアバター・バナーの URL を同期する' },
 	annual_recap: { env: 'MISSKEY_FORK_ANNUAL_RECAP', description: '年末振り返りの集計・画像生成・共有を有効にする' },
 	translation_providers: { env: 'MISSKEY_FORK_TRANSLATION_PROVIDERS', description: 'DeepL 以外の翻訳プロバイダ（Azure・PLaMo・Gemini）を管理画面で設定できるようにする' },
+	quote_tab: { env: 'MISSKEY_FORK_QUOTE_TAB', description: 'ノート詳細で引用リノートを独立した引用タブに表示する' },
 } as const satisfies Record<string, ForkFlagDefinition>;
 
 export type ForkFlagName = keyof typeof FORK_FLAG_DEFINITIONS;

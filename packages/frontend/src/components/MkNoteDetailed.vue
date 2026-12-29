@@ -187,6 +187,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.tabs">
 			<button class="_button" :class="[$style.tab, { [$style.tabActive]: tab === 'replies' }]" @click="tab = 'replies'"><i class="ti ti-arrow-back-up"></i> {{ i18n.ts.replies }}</button>
 			<button class="_button" :class="[$style.tab, { [$style.tabActive]: tab === 'renotes' }]" @click="tab = 'renotes'"><i class="ti ti-repeat"></i> {{ i18n.ts.renotes }}</button>
+			<button v-if="quoteTabEnabled" class="_button" :class="[$style.tab, { [$style.tabActive]: tab === 'quotes' }]" @click="tab = 'quotes'"><i class="ti ti-quote"></i> {{ forkText('quotes') }}</button>
 			<button class="_button" :class="[$style.tab, { [$style.tabActive]: tab === 'reactions' }]" @click="tab = 'reactions'"><i class="ti ti-icons"></i> {{ i18n.ts.reactions }}</button>
 		</div>
 		<div>
@@ -206,6 +207,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 						</div>
 					</template>
 				</MkPagination>
+			</div>
+			<div v-else-if="tab === 'quotes'">
+				<ForkQuoteList :note-id="appearNote.id"/>
 			</div>
 			<div v-else-if="tab === 'reactions'" :class="$style.tab_reactions">
 				<div :class="$style.reactionTabs">
@@ -251,6 +255,9 @@ import { Paginator } from '@/utility/paginator.js';
 import { misskeyApi } from '@/utility/misskey-api.js';
 import number from '@/filters/number.js';
 import { DI } from '@/di.js';
+import { isForkFlagEnabled } from '@/fork/flags.js';
+import { forkText } from '@/fork/text.js';
+import ForkQuoteList from '@/fork/quote-tab/quote-list.vue';
 import type { Keymap } from '@/utility/hotkey.js';
 
 // コンポーネント外部の依存関係
@@ -269,7 +276,7 @@ import MkButton from '@/components/MkButton.vue';
 
 const props = withDefaults(defineProps<{
 	note: Misskey.entities.Note;
-	initialTab?: 'replies' | 'renotes' | 'reactions';
+	initialTab?: 'replies' | 'renotes' | 'quotes' | 'reactions';
 }>(), {
 	initialTab: 'replies',
 });
@@ -330,6 +337,7 @@ const {
 provide(DI.mfmEmojiReactCallback, reactViaMfmEmoji);
 
 // MkNoteDetailed固有
+const quoteTabEnabled = isForkFlagEnabled('quote_tab');
 const tab = ref(props.initialTab);
 const reactionTabType = ref<string | null>(null);
 

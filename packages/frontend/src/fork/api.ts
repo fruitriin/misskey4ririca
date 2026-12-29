@@ -7,7 +7,7 @@ import { apiUrl } from '@@/js/config.js';
 import { $i } from '@/i.js';
 
 /** generated 型にないフォーク独自エンドポイントを呼ぶ。 */
-export async function forkApi<T>(endpoint: `i/fork/${string}` | `admin/fork/${string}`, data: Record<string, unknown> = {}): Promise<T> {
+export async function forkApi<T>(endpoint: `i/fork/${string}` | `admin/fork/${string}` | `notes/fork/${string}`, data: Record<string, unknown> = {}): Promise<T> {
 	if (endpoint.includes('://')) throw new Error('invalid endpoint');
 	const payload = { ...data, ...($i ? { i: $i.token } : {}) };
 	const res = await window.fetch(`${apiUrl}/${endpoint}`, {
