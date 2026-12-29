@@ -42,6 +42,7 @@
 | `reaction-stats` | リアクション統計 | `reaction_stats` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/settings/index.vue`<br>`packages/frontend/src/router.definition.ts` | なし | 本家に同等の統計画面が入ったら削除 |
 | `advanced-note-search` | 高度なノート検索と検索 URL 共有 | `advanced_note_search` | backend+frontend | experimental | なし | `packages/backend/src/core/SearchService.ts`<br>`packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/search.note.vue`<br>`packages/frontend/src/pages/search.vue`<br>`packages/frontend/src/router.definition.ts` | なし | 本家に同等の検索条件・URL 共有が入ったら削除 |
 | `multipart-upload` | 大容量ファイルのマルチパートアップロード | `multipart_upload` | backend+frontend | experimental | なし | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/utility/drive.ts` | なし | 本家に同等のマルチパートアップロードが入ったら削除 |
+| `avatar-decoration-import` | アバターデコレーションの検索とリモート装飾インポート | `avatar_decoration_import` | backend+frontend | experimental | 受信のみ | `packages/backend/src/server/api/endpoint-list.ts`<br>`packages/frontend/src/pages/avatar-decorations.vue` | `1798558000000-ForkAvatarDecorationImport.js` | 本家に同等のリモート装飾インポートが入ったら削除 |
 <!-- fork:features:end -->
 
 ## フラグ一覧
@@ -59,6 +60,7 @@
 | `reaction_stats` | `MISSKEY_FORK_REACTION_STATS` | OFF | 自分のリアクションとサーバー全体のリアクション統計を表示する |
 | `advanced_note_search` | `MISSKEY_FORK_ADVANCED_NOTE_SEARCH` | OFF | 公開範囲・添付・CW・日時などを組み合わせた高度なノート検索と検索 URL 共有を有効にする |
 | `multipart_upload` | `MISSKEY_FORK_MULTIPART_UPLOAD` | OFF | 95MB を超えるファイルのマルチパートアップロードを有効にする |
+| `avatar_decoration_import` | `MISSKEY_FORK_AVATAR_DECORATION_IMPORT` | OFF | 連合先から流れてきたアバターデコレーションを管理者が一覧からインポートできるようにする |
 <!-- fork:flags:end -->
 
 ## 変更した本家ファイル
@@ -68,6 +70,7 @@
 - `packages/backend/migration/1798459869921-ForkAvatarDecorationSync.js`（機能: `avatar-decoration-federation`）
 - `packages/backend/migration/1798555000000-ForkAnnualRecap.js`（機能: `annual-recap`）
 - `packages/backend/migration/1798556000000-ForkTranslationProviders.js`（機能: `translation-providers`）
+- `packages/backend/migration/1798558000000-ForkAvatarDecorationImport.js`（機能: `avatar-decoration-import`）
 - `packages/backend/src/core/DriveService.ts`（機能: `remote-avatar-url-sync`）
 - `packages/backend/src/core/QueueModule.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/core/ReactionService.ts`（機能: `remote-custom-emoji-reaction`）
@@ -81,12 +84,13 @@
 - `packages/backend/src/queue/const.ts`（機能: `avatar-decoration-federation`）
 - `packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts`（機能: `remote-avatar-url-sync`）
 - `packages/backend/src/server/FileServerService.ts`（機能: `fxtwitter-embed`）
-- `packages/backend/src/server/api/endpoint-list.ts`（機能: `advanced-note-search`, `annual-recap`, `multipart-upload`, `quote-tab`, `reaction-stats`, `translation-providers`）
+- `packages/backend/src/server/api/endpoint-list.ts`（機能: `advanced-note-search`, `annual-recap`, `avatar-decoration-import`, `multipart-upload`, `quote-tab`, `reaction-stats`, `translation-providers`）
 - `packages/backend/src/server/api/endpoints/notes/translate.ts`（機能: `translation-providers`）
 - `packages/frontend/src/components/MkNoteDetailed.vue`（機能: `quote-tab`）
 - `packages/frontend/src/components/MkReactionsViewer.reaction.vue`（機能: `remote-custom-emoji-reaction`）
 - `packages/frontend/src/components/MkUrlPreview.vue`（機能: `fxtwitter-embed`）
 - `packages/frontend/src/pages/admin/external-services.vue`（機能: `translation-providers`）
+- `packages/frontend/src/pages/avatar-decorations.vue`（機能: `avatar-decoration-import`）
 - `packages/frontend/src/pages/search.note.vue`（機能: `advanced-note-search`）
 - `packages/frontend/src/pages/search.vue`（機能: `advanced-note-search`）
 - `packages/frontend/src/pages/settings/index.vue`（機能: `annual-recap`, `reaction-stats`）
