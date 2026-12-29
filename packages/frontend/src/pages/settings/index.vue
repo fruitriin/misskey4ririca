@@ -110,16 +110,11 @@ const menuDef = computed<SuperMenuDef[]>(() => [{
 		text: i18n.ts.security,
 		to: '/settings/security',
 		active: currentPage.value?.route.name === 'security',
-	}, ...(isForkFlagEnabled('annual_recap') ? [{
-		icon: 'ti ti-gift',
-		text: forkText('title'),
-		to: '/settings/annual-recap',
-		active: currentPage.value?.route.name === 'forkAnnualRecap',
-	}] : []), ...(isForkFlagEnabled('reaction_stats') ? [{
-		icon: 'ti ti-chart-bar',
-		text: forkText('reactionStats'),
-		to: '/reaction-stats',
-		active: currentPage.value?.route.name === 'forkReactionStats',
+	}, ...((isForkFlagEnabled('annual_recap') || isForkFlagEnabled('reaction_stats')) ? [{
+		icon: 'ti ti-git-fork',
+		text: forkText('originalFeatures'),
+		to: '/settings/fork-features',
+		active: currentPage.value?.route.name === 'forkFeatures',
 	}] : [])],
 }, {
 	items: [{
