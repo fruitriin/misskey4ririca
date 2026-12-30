@@ -5,6 +5,7 @@
 
 import { getCustomEmojiImagePath } from '@@/js/emoji-name.js';
 import { customEmojisMap } from '@/custom-emojis.js';
+import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 import { forkText } from '@/fork/text.js';
 import type { AnnualRecapHighlight, AnnualRecapRanking, AnnualRecapStats } from './types.js';
 
@@ -85,9 +86,10 @@ function getCustomEmojiUrl(name: string): string | null {
 function loadImage(url: string): Promise<HTMLImageElement | null> {
 	return new Promise(resolve => {
 		const image = new Image();
+		image.crossOrigin = 'anonymous';
 		image.onload = () => resolve(image);
 		image.onerror = () => resolve(null);
-		image.src = url;
+		image.src = getProxiedImageUrl(url, 'emoji');
 	});
 }
 
