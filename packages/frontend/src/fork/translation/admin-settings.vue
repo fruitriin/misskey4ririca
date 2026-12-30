@@ -99,50 +99,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</div>
 		</MkFolder>
 	</SearchMarker>
-
-	<SearchMarker v-slot="slotProps" :keywords="['translation', 'usage', 'chart', 'statistics']">
-		<MkFolder :defaultOpen="slotProps.isParentOfTarget">
-			<template #icon><SearchIcon><i class="ti ti-chart-bar"></i></SearchIcon></template>
-			<template #label><SearchLabel>翻訳の使用量</SearchLabel></template>
-			<template #suffix>直近{{ usage?.days.length ?? 7 }}日</template>
-			<div class="_gaps_m">
-				<MkInfo v-if="usageError != null" warn>{{ usageError }}</MkInfo>
-				<div class="usageToolbar">
-					<span class="usageHint">日別の翻訳文字数と回数を表示します（JST・直近7日）。</span>
-					<MkButton small :disabled="usageLoading" @click="loadUsage">{{ usageLoading ? '読み込み中...' : '更新' }}</MkButton>
-				</div>
-				<div v-if="usageLoading && usage == null" class="usageState"><MkLoading/></div>
-				<template v-else-if="usage != null">
-					<div class="usageSummary">
-						<div class="usageSummaryItem"><span>合計回数</span><strong>{{ usage.total.requests.toLocaleString() }}</strong></div>
-						<div class="usageSummaryItem"><span>合計文字数</span><strong>{{ usage.total.characters.toLocaleString() }}</strong></div>
-					</div>
-					<div class="usageChart" role="img" aria-label="日別の翻訳使用量">
-						<div v-for="day in usage.days" :key="day.date" class="usageDay">
-							<div class="usageDayValue">{{ day.characters.toLocaleString() }}</div>
-							<div class="usageBarTrack">
-								<div class="usageBarFill" :style="{ height: usageBarHeight(day.characters) }"></div>
-							</div>
-							<div class="usageDayLabel">{{ day.date.slice(5) }}</div>
-							<div class="usageDaySub">{{ day.requests }}回</div>
-						</div>
-					</div>
-					<div v-if="usageVisibleProviders.length > 0" class="usageProviders">
-						<div v-for="p in usageVisibleProviders" :key="p.provider" class="usageProviderRow">
-							<span>{{ providerLabel(p.provider) }}</span>
-							<span>{{ p.requests.toLocaleString() }}回 / {{ p.characters.toLocaleString() }}文字</span>
-						</div>
-					</div>
-					<div v-else class="usageState">まだ翻訳の使用履歴はありません。</div>
-				</template>
-			</div>
-		</MkFolder>
-	</SearchMarker>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, reactive, watch } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import MkFormFooter from '@/components/MkFormFooter.vue';
@@ -151,7 +112,6 @@ import MkInput from '@/components/MkInput.vue';
 import MkRadios from '@/components/MkRadios.vue';
 import MkSelect from '@/components/MkSelect.vue';
 import MkSwitch from '@/components/MkSwitch.vue';
-import MkLoading from '@/components/global/MkLoading.vue';
 import * as os from '@/os.js';
 import { fetchInstance } from '@/instance.js';
 import { useForm } from '@/composables/use-form.js';
@@ -182,17 +142,6 @@ type ModelListState = {
 	models: ModelOption[];
 	cached: boolean;
 	loaded: boolean;
-};
-
-type TranslationUsageCount = { requests: number; characters: number };
-type TranslationUsageDay = TranslationUsageCount & {
-	date: string;
-	providers: Record<string, TranslationUsageCount>;
-};
-type TranslationUsageResponse = {
-	days: TranslationUsageDay[];
-	total: TranslationUsageCount;
-	providers: (TranslationUsageCount & { provider: string })[];
 };
 
 const defaultConfig: TranslationConfig = {
@@ -269,41 +218,6 @@ const modelStates = reactive<Record<ModelProvider, ModelListState>>({
 	gemini: { loading: false, error: null, models: [], cached: false, loaded: false },
 });
 
-const usage = ref<TranslationUsageResponse | null>(null);
-const usageLoading = ref(false);
-const usageError = ref<string | null>(null);
-
-const usageMaxCharacters = computed(() => Math.max(1, ...(usage.value?.days.map(day => day.characters) ?? [0])));
-const usageVisibleProviders = computed(() => usage.value?.providers.filter(provider => provider.requests > 0) ?? []);
-
-function usageBarHeight(characters: number): string {
-	if (characters <= 0) return '0%';
-	return `${Math.max(4, Math.round((characters / usageMaxCharacters.value) * 100))}%`;
-}
-
-function providerLabel(provider: string): string {
-	switch (provider) {
-		case 'deepl': return 'DeepL';
-		case 'azure': return 'Azure AI Translator';
-		case 'plamo': return 'PLaMo';
-		case 'gemini': return 'Gemini API';
-		default: return provider;
-	}
-}
-
-async function loadUsage(): Promise<void> {
-	if (!enabled || usageLoading.value) return;
-	usageLoading.value = true;
-	usageError.value = null;
-	try {
-		usage.value = await forkApi<TranslationUsageResponse>('admin/fork/translation/usage');
-	} catch (err) {
-		usageError.value = errorMessage(err, '使用量の取得に失敗しました');
-	} finally {
-		usageLoading.value = false;
-	}
-}
-
 function getApiKey(provider: ModelProvider): string {
 	return provider === 'plamo' ? form.state.plamoApiKey.trim() : form.state.geminiApiKey.trim();
 }
@@ -375,8 +289,6 @@ watch(() => form.state.activeProvider, (provider) => {
 if (initialConfig.activeProvider === 'plamo' || initialConfig.activeProvider === 'gemini') {
 	if (getApiKey(initialConfig.activeProvider) !== '') void loadModels(initialConfig.activeProvider);
 }
-
-if (enabled) void loadUsage();
 </script>
 
 <style lang="scss" scoped>
@@ -397,117 +309,4 @@ if (enabled) void loadUsage();
 	font-size: 82%;
 }
 
-.usageToolbar {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 12px;
-	flex-wrap: wrap;
-}
-
-.usageHint {
-	color: var(--MI_THEME-fgTransparentWeak);
-	font-size: 84%;
-}
-
-.usageSummary {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-	gap: 12px;
-}
-
-.usageSummaryItem {
-	display: grid;
-	gap: 4px;
-	padding: 14px 16px;
-	border: solid 1px var(--MI_THEME-divider);
-	border-radius: var(--MI-radius);
-	background: var(--MI_THEME-panel);
-
-	span {
-		color: var(--MI_THEME-fgTransparentWeak);
-		font-size: 86%;
-	}
-
-	strong {
-		font-size: 140%;
-		font-variant-numeric: tabular-nums;
-	}
-}
-
-.usageChart {
-	display: grid;
-	grid-template-columns: repeat(7, minmax(0, 1fr));
-	gap: 8px;
-	padding: 16px;
-	border: solid 1px var(--MI_THEME-divider);
-	border-radius: var(--MI-radius);
-	background: var(--MI_THEME-panel);
-}
-
-.usageDay {
-	display: grid;
-	grid-template-rows: auto 120px auto auto;
-	gap: 6px;
-	align-items: end;
-	min-width: 0;
-	text-align: center;
-	font-size: 82%;
-}
-
-.usageDayValue {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	color: var(--MI_THEME-fgTransparentWeak);
-	font-variant-numeric: tabular-nums;
-}
-
-.usageBarTrack {
-	display: flex;
-	align-items: flex-end;
-	justify-content: center;
-	height: 120px;
-}
-
-.usageBarFill {
-	width: min(60%, 28px);
-	min-height: 2px;
-	border-radius: 6px 6px 2px 2px;
-	background: var(--MI_THEME-accent);
-	transition: height 0.2s;
-}
-
-.usageDayLabel {
-	font-weight: 700;
-	font-variant-numeric: tabular-nums;
-}
-
-.usageDaySub {
-	color: var(--MI_THEME-fgTransparentWeak);
-}
-
-.usageProviders {
-	display: grid;
-	gap: 6px;
-}
-
-.usageProviderRow {
-	display: flex;
-	justify-content: space-between;
-	gap: 12px;
-	padding: 8px 12px;
-	border: solid 1px var(--MI_THEME-divider);
-	border-radius: var(--MI-radius);
-	background: var(--MI_THEME-panel);
-	font-size: 86%;
-}
-
-.usageState {
-	display: grid;
-	place-items: center;
-	padding: 20px 0;
-	color: var(--MI_THEME-fgTransparentWeak);
-	text-align: center;
-}
 </style>

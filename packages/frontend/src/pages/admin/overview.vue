@@ -11,6 +11,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<XStats/>
 		</MkFoldableSection>
 
+		<MkFoldableSection v-if="translationUsageEnabled" class="item">
+			<template #header>Translation usage</template>
+			<XTranslationUsage/>
+		</MkFoldableSection>
+
 		<MkFoldableSection class="item">
 			<template #header>Active users</template>
 			<XActiveUsers/>
@@ -77,6 +82,8 @@ import XStats from './overview.stats.vue';
 import XRetention from './overview.retention.vue';
 import XModerators from './overview.moderators.vue';
 import XHeatmap from './overview.heatmap.vue';
+import XTranslationUsage from '@/fork/translation/usage-dashboard.vue';
+import { isForkFlagEnabled } from '@/fork/flags.js';
 import type { InstanceForPie } from './overview.pie.vue';
 import * as os from '@/os.js';
 import { misskeyApi, misskeyApiGet } from '@/utility/misskey-api.js';
@@ -87,6 +94,7 @@ import MkFoldableSection from '@/components/MkFoldableSection.vue';
 import { genId } from '@/utility/id.js';
 
 const rootEl = useTemplateRef('rootEl');
+const translationUsageEnabled = isForkFlagEnabled('translation_providers');
 const serverInfo = ref<Misskey.entities.ServerInfoResponse | null>(null);
 const topSubInstancesForPie = ref<InstanceForPie[] | null>(null);
 const topPubInstancesForPie = ref<InstanceForPie[] | null>(null);
