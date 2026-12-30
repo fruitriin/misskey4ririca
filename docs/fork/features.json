@@ -51,7 +51,7 @@
 			"flags": ["remote_custom_emoji_reaction"],
 			"scope": "backend+frontend",
 			"status": "experimental",
-			"federation": "receive",
+			"federation": "send",
 			"removal": "本家に同等の機能が入ったら削除"
 		},
 		{
