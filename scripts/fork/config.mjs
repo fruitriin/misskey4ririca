@@ -53,6 +53,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/backend/src/queue/processors/CleanRemoteFilesProcessorService.ts',
 	// 翻訳プロバイダをフォーク側実装へ振り分けるフック（translation-providers で追加）
 	'packages/backend/src/server/api/endpoints/notes/translate.ts',
+	// 翻訳エラーをノートメニューで表示するフック（translation-providers で追加）
+	'packages/frontend/src/utility/get-note-menu.ts',
 	// ノートに付いているリモートカスタム絵文字リアクションの再送を許可（remote-emoji-reaction で追加）
 	'packages/backend/src/core/ReactionService.ts',
 	// FxTwitter の動画を中継するメディアプロキシ（fxtwitter-embed で追加）
