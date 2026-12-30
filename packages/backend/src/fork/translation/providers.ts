@@ -17,6 +17,7 @@ import {
 } from './config.js';
 import type { MiForkTranslationConfig } from './entity.js';
 import { classifyForkTranslationProviderError } from './errors.js';
+import { resolveForkSourceLanguage } from './language.js';
 
 export type ForkTranslationResult = {
 	sourceLang: string;
@@ -103,7 +104,7 @@ async function translateWithDeepL(
 	const first = json.translations?.[0];
 	if (first == null || typeof first.text !== 'string') throw new Error('DeepL returned an invalid response');
 	return {
-		sourceLang: first.detected_source_language ?? 'auto',
+		sourceLang: resolveForkSourceLanguage(first.detected_source_language, text),
 		text: first.text,
 	};
 }
@@ -139,7 +140,7 @@ async function translateWithAzure(
 	const translated = first?.translations?.[0]?.text;
 	if (typeof translated !== 'string') throw new Error('Azure Translator returned an invalid response');
 	return {
-		sourceLang: first?.detectedLanguage?.language ?? 'auto',
+		sourceLang: resolveForkSourceLanguage(first?.detectedLanguage?.language, text),
 		text: translated,
 	};
 }
@@ -178,7 +179,7 @@ async function translateWithPLaMo(
 	const content = json.choices?.[0]?.message?.content;
 	if (typeof content !== 'string') throw new Error('PLaMo returned an invalid response');
 	return {
-		sourceLang: 'auto',
+		sourceLang: resolveForkSourceLanguage('auto', text),
 		text: content.trim(),
 	};
 }
@@ -241,11 +242,11 @@ async function translateWithGemini(
 	const parsed = parseJsonObject(raw);
 	if (parsed != null && typeof parsed.translation === 'string') {
 		return {
-			sourceLang: typeof parsed.sourceLang === 'string' && parsed.sourceLang.trim() !== '' ? parsed.sourceLang : 'auto',
+			sourceLang: resolveForkSourceLanguage(parsed.sourceLang, text),
 			text: parsed.translation,
 		};
 	}
-	return { sourceLang: 'auto', text: raw.trim() };
+	return { sourceLang: resolveForkSourceLanguage('auto', text), text: raw.trim() };
 }
 
 export async function translateTextWithProvider(

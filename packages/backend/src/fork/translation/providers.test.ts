@@ -133,7 +133,7 @@ describe('translation providers', () => {
 			targetLang: 'en',
 			config: config({ plamoModel: 'plamo-3.0-translate-trial' }),
 		});
-		expect(result).toEqual({ sourceLang: 'auto', text: 'Hello' });
+		expect(result).toEqual({ sourceLang: 'ja', text: 'Hello' });
 		const [url, options] = send.mock.calls[0];
 		expect(url).toBe('https://api.platform.preferredai.jp/v1/chat/completions');
 		expect(options.headers.Authorization).toBe('Bearer plamo-key');
@@ -204,6 +204,6 @@ describe('translation providers', () => {
 			targetLang: 'en-US',
 			config: config(),
 		});
-		expect(result).toEqual({ sourceLang: 'auto', text: 'Hello' });
+		expect(result).toEqual({ sourceLang: 'ja', text: 'Hello' });
 	});
 });
