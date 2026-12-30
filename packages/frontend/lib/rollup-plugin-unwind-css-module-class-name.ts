@@ -470,14 +470,114 @@ export function unwindCssModuleClassName(ast: estree.Node): void {
 	});
 }
 
+const VLQ_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function encodeVlq(value: number): string {
+	let v = value < 0 ? (-value << 1) | 1 : value << 1;
+	let out = '';
+	do {
+		let digit = v & 31;
+		v >>>= 5;
+		if (v > 0) digit |= 32;
+		out += VLQ_CHARS[digit];
+	} while (v > 0);
+	return out;
+}
+
+type Position = { line: number; column: number };
+
+/**
+ * astring の sourceMap オプションに渡す受け口。addMapping で受けた対応（line は 1 始まり、column は 0 始まり）を
+ * renderChunk の前のチャンク（sources[0]）への map にする
+ */
+class ChunkSourceMapCollector {
+	private lines: string[][] = [];
+	private names: string[] = [];
+	private nameIndex = new Map<string, number>();
+	private prevGenLine = -1;
+	private prevGenColumn = 0;
+	private prevSrcLine = 0;
+	private prevSrcColumn = 0;
+	private prevName = 0;
+
+	// astring は同じ mapping のオブジェクトを使い回すので、受けた値はその場で数値に写す
+	addMapping(mapping: { generated: Position; original: Position | null; name?: string }): void {
+		if (mapping.original == null) return;
+		const genLine = mapping.generated.line - 1;
+		while (this.lines.length <= genLine) this.lines.push([]);
+		if (genLine !== this.prevGenLine) {
+			this.prevGenLine = genLine;
+			this.prevGenColumn = 0;
+		}
+		const srcLine = mapping.original.line - 1;
+		let segment = encodeVlq(mapping.generated.column - this.prevGenColumn)
+			+ encodeVlq(0)
+			+ encodeVlq(srcLine - this.prevSrcLine)
+			+ encodeVlq(mapping.original.column - this.prevSrcColumn);
+		this.prevGenColumn = mapping.generated.column;
+		this.prevSrcLine = srcLine;
+		this.prevSrcColumn = mapping.original.column;
+		if (mapping.name != null) {
+			let index = this.nameIndex.get(mapping.name);
+			if (index === undefined) {
+				index = this.names.length;
+				this.names.push(mapping.name);
+				this.nameIndex.set(mapping.name, index);
+			}
+			segment += encodeVlq(index - this.prevName);
+			this.prevName = index;
+		}
+		this.lines[genLine].push(segment);
+	}
+
+	toMap(fileName: string): { version: number; file: string; sources: string[]; names: string[]; mappings: string } {
+		return {
+			version: 3,
+			file: fileName,
+			sources: [fileName],
+			names: this.names,
+			mappings: this.lines.map((segments) => segments.join(',')).join(';'),
+		};
+	}
+}
+
+/** astring がマップを書けるよう、rollup の this.parse の AST（start・end だけを持つ）に loc.start を付ける */
+function addLocations(ast: estree.Node, code: string): void {
+	const lineStarts = [0];
+	for (let i = code.indexOf('\n'); i !== -1; i = code.indexOf('\n', i + 1)) lineStarts.push(i + 1);
+	(walk as typeof estreeWalker.walk)(ast, {
+		enter(node) {
+			const start = (node as estree.Node & { start?: number }).start;
+			if (typeof start !== 'number') return;
+			let lo = 0;
+			let hi = lineStarts.length - 1;
+			while (lo < hi) {
+				const mid = (lo + hi + 1) >> 1;
+				if (lineStarts[mid] <= start) lo = mid;
+				else hi = mid - 1;
+			}
+			node.loc = { start: { line: lo + 1, column: start - lineStarts[lo] }, end: { line: lo + 1, column: start - lineStarts[lo] } };
+		},
+	});
+}
+
 // eslint-disable-next-line import/no-default-export
 export default function pluginUnwindCssModuleClassName(): Plugin {
 	return {
 		name: 'UnwindCssModuleClassName',
-		renderChunk(code): { code: string } {
+		renderChunk(code, chunk, outputOptions) {
 			const ast = this.parse(code) as unknown as estree.Node;
+			if (!outputOptions.sourcemap) {
+				unwindCssModuleClassName(ast);
+				return { code: generate(ast) };
+			}
+			// astring で作り直したコードの map を返さないと、rollup（vite 7）はチャンクのマップを丸ごと空にする（SOURCEMAP_BROKEN）。
+			// 作り直す前の AST に位置を付け、astring にその位置を写させる。出力するコードは map を返さないときと同じ
+			addLocations(ast, code);
 			unwindCssModuleClassName(ast);
-			return { code: generate(ast) };
+			const sourceMap = new ChunkSourceMapCollector();
+			const generated = generate(ast, { sourceMap: sourceMap as never });
+			return { code: generated, map: sourceMap.toMap(chunk.fileName) };
 		},
 	};
 }
