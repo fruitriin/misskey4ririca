@@ -12,6 +12,7 @@
 export const FORK_AREA_PREFIXES = [
 	'packages/backend/src/fork/',
 	'packages/frontend/src/fork/',
+	'packages/frontend/test/unit/fork/',
 	'packages/frontend-shared/src/fork/',
 ];
 
