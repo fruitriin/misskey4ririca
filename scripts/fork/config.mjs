@@ -76,6 +76,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/frontend/src/pages/settings/index.vue',
 	// 翻訳プロバイダの管理 UI を既存の外部サービス設定へ追加（translation-providers で追加）
 	'packages/frontend/src/pages/admin/external-services.vue',
+	// 管理ダッシュボードに翻訳の使用量グラフを追加（translation-providers で追加）
+	'packages/frontend/src/pages/admin/overview.vue',
 	// 翻訳元言語の表示フォールバック（translation-providers で追加）
 	'packages/frontend/src/components/MkNote.vue',
 	// ノート詳細に引用タブを追加（quote-tab で追加）
