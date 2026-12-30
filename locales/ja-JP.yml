@@ -2738,6 +2738,10 @@ _visibility:
   disableFederation: "連合なし"
   disableFederationDescription: "他サーバーへの配信を行いません"
 
+_mediaCarousel:
+  previous: "前のメディア"
+  next: "次のメディア"
+
 _postForm:
   legacySpecifiedDraftConverted: "この下書きは宛先付きの限定公開でした。非公開で投稿すると、元の宛先には届きません。"
   quitInspiteOfThereAreUnuploadedFilesConfirm: "アップロードされていないファイルがありますが、破棄してフォームを閉じますか？"
@@ -2745,6 +2749,8 @@ _postForm:
   replyPlaceholder: "このノートに返信..."
   quotePlaceholder: "このノートを引用..."
   channelPlaceholder: "チャンネルに投稿..."
+  captionPlaceholder: "キャプションを書く..."
+  addMedia: "写真や動画を追加"
   showHowToUse: "フォームの説明を表示"
   _howToUse:
     content_title: "本文"

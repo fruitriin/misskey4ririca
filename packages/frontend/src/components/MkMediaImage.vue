@@ -42,7 +42,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:src="url"
 			:alt="image.comment || image.name"
 			:title="image.comment || image.name"
-			:class="$style.image"
+			:class="[$style.image, { [$style.imageCover]: cover }]"
 			:data-marker="marker"
 		/>
 	</component>
@@ -84,6 +84,7 @@ const props = withDefaults(defineProps<{
 	image: Misskey.entities.DriveFile;
 	raw?: boolean;
 	cover?: boolean;
+	large?: boolean; // 大きく表示するので、サムネイルではなく元の解像度で読み込む
 	disableImageLink?: boolean;
 	controls?: boolean;
 	marker?: string;
@@ -99,7 +100,10 @@ const emit = defineEmits<{
 
 const hide = ref(true);
 
-const url = computed(() => (props.raw || prefer.s.loadRawImages)
+const canUseLarge = computed(() => props.large && !prefer.s.dataSaver.media &&
+	!(prefer.s.disableShowingAnimatedImages && ['image/gif', 'image/apng', 'image/webp', 'image/avif', 'image/png'].includes(props.image.type)));
+
+const url = computed(() => (props.raw || prefer.s.loadRawImages || canUseLarge.value)
 	? props.image.url
 	: prefer.s.disableShowingAnimatedImages
 		? getStaticImageUrl(props.image.url)
@@ -265,5 +269,9 @@ html[data-color-scheme=light] .visible {
 	height: 100%;
 	object-fit: contain;
 	object-position: center;
+}
+
+.imageCover {
+	object-fit: cover;
 }
 </style>

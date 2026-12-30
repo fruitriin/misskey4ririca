@@ -130,14 +130,12 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 
 				<div class="contents _gaps">
+					<XFiles :key="user.id" :user="user" @showMore="emit('showMoreFiles')"/>
 					<div v-if="user.pinnedNotes.length > 0" class="_gaps">
 						<MkNote v-for="note in user.pinnedNotes" :key="note.id" class="note _panel" :note="note" :pinned="true"/>
 					</div>
 					<MkInfo v-else-if="$i && $i.id === user.id">{{ i18n.ts.userPagePinTip }}</MkInfo>
 					<template v-if="narrow">
-						<MkLazy>
-							<XFiles :key="user.id" :user="user" @showMore="emit('showMoreFiles')"/>
-						</MkLazy>
 						<MkLazy>
 							<XActivity :key="user.id" :user="user"/>
 						</MkLazy>
@@ -150,7 +148,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</div>
 			</div>
 			<div v-if="!narrow" class="sub _gaps" style="container-type: inline-size;">
-				<XFiles :key="user.id" :user="user" @showMore="emit('showMoreFiles')"/>
 				<XActivity :key="user.id" :user="user"/>
 			</div>
 		</div>

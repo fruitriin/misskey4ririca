@@ -227,7 +227,7 @@ function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | Keybo
 
 <style lang="scss" module>
 .root {
-	padding: 8px 16px;
+	padding: 0 20px 16px;
 	position: relative;
 }
 
@@ -238,9 +238,9 @@ function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | Keybo
 
 .file {
 	position: relative;
-	width: 64px;
-	height: 64px;
-	border-radius: 4px;
+	width: 104px;
+	height: 104px;
+	border-radius: 8px;
 	overflow: hidden;
 	cursor: move;
 
@@ -259,8 +259,8 @@ function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | Keybo
 .sensitive {
 	display: flex;
 	position: absolute;
-	width: 64px;
-	height: 64px;
+	width: 100%;
+	height: 100%;
 	top: 0;
 	left: 0;
 	z-index: 2;
@@ -271,7 +271,7 @@ function showFileMenu(file: Misskey.entities.DriveFile, ev: PointerEvent | Keybo
 .remain {
 	display: block;
 	position: absolute;
-	top: 8px;
+	top: 0;
 	right: 8px;
 	margin: 0;
 	padding: 0;

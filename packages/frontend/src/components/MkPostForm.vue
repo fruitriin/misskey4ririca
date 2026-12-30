@@ -61,6 +61,20 @@ SPDX-License-Identifier: AGPL-3.0-only
 			</template>
 		</I18n> - <button class="_textButton" @click="cancelSchedule()">{{ i18n.ts.cancel }}</button>
 	</MkInfo>
+	<div v-if="showMediaPicker" :class="$style.mediaPicker">
+		<button class="_button" :class="$style.mediaPickerMain" @click="chooseFileFromPc">
+			<i class="ti ti-photo-plus" :class="$style.mediaPickerIcon"></i>
+			<span>{{ i18n.ts._postForm.addMedia }}</span>
+		</button>
+		<button class="_button" :class="$style.mediaPickerSub" @click="chooseFileFromDrive"><i class="ti ti-cloud-download"></i> {{ i18n.ts.fromDrive }}</button>
+	</div>
+	<XPostFormAttaches v-model="files" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName"/>
+	<div v-if="uploader.items.value.length > 0" style="padding: 12px;">
+		<MkTip k="postFormUploader">
+			{{ i18n.ts._postForm.uploaderTip }}
+		</MkTip>
+		<MkUploaderItems :items="uploader.items.value" @showMenu="(item, ev) => showPerUploadItemMenu(item, ev)" @showMenuViaContextmenu="(item, ev) => showPerUploadItemMenuViaContextmenu(item, ev)"/>
+	</div>
 	<div v-show="useCw" :class="$style.cwOuter">
 		<input ref="cwInputEl" v-model="cw" :class="$style.cw" :placeholder="i18n.ts.annotation" @keydown="onKeydown" @keyup="onKeyup" @compositionend="onCompositionEnd">
 		<div v-if="maxCwTextLength - cwTextLength < 20" :class="['_acrylic', $style.cwTextCount, { [$style.cwTextOver]: cwTextLength > maxCwTextLength }]">{{ maxCwTextLength - cwTextLength }}</div>
@@ -71,13 +85,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="maxTextLength - textLength < 100" :class="['_acrylic', $style.textCount, { [$style.textOver]: textLength > maxTextLength }]">{{ maxTextLength - textLength }}</div>
 	</div>
 	<input v-show="withHashtags" ref="hashtagsInputEl" v-model="hashtags" :class="$style.hashtags" :placeholder="i18n.ts.hashtags" list="hashtags">
-	<XPostFormAttaches v-model="files" @detach="detachFile" @changeSensitive="updateFileSensitive" @changeName="updateFileName"/>
-	<div v-if="uploader.items.value.length > 0" style="padding: 12px;">
-		<MkTip k="postFormUploader">
-			{{ i18n.ts._postForm.uploaderTip }}
-		</MkTip>
-		<MkUploaderItems :items="uploader.items.value" @showMenu="(item, ev) => showPerUploadItemMenu(item, ev)" @showMenuViaContextmenu="(item, ev) => showPerUploadItemMenuViaContextmenu(item, ev)"/>
-	</div>
 	<MkPollEditor v-if="poll" v-model="poll" @destroyed="poll = null"/>
 	<MkNotePreview v-if="showPreview" :class="$style.preview" :text="text" :files="files" :poll="poll ?? undefined" :useCw="useCw" :cw="cw" :user="postAccount ?? $i"/>
 	<div v-if="showingOptions" style="padding: 8px 16px;">
@@ -244,6 +251,11 @@ const draftKey = computed((): string => {
 	return key;
 });
 
+const hasAttachments = computed(() => files.value.length > 0 || uploader.items.value.length > 0);
+
+// 返信や引用は文章が主体なので、画像の追加を先頭で促すのは新規投稿のときだけにする
+const showMediaPicker = computed(() => !props.mock && !hasAttachments.value && replyTargetNote.value == null && renoteTargetNote.value == null && quoteId.value == null && poll.value == null);
+
 const placeholder = computed((): string => {
 	if (renoteTargetNote.value) {
 		return i18n.ts._postForm.quotePlaceholder;
@@ -251,6 +263,8 @@ const placeholder = computed((): string => {
 		return i18n.ts._postForm.replyPlaceholder;
 	} else if (targetChannel.value) {
 		return i18n.ts._postForm.channelPlaceholder;
+	} else if (hasAttachments.value) {
+		return i18n.ts._postForm.captionPlaceholder;
 	} else {
 		const xs = [
 			i18n.ts._postForm._placeholders.a,
@@ -1553,6 +1567,42 @@ html[data-color-scheme=light] .preview {
 
 .showHowToUse {
 	margin: 0 20px 16px 20px;
+}
+
+.mediaPicker {
+	display: flex;
+	flex-direction: column;
+	margin: 0 20px 16px 20px;
+	border: dashed 1.5px var(--MI_THEME-divider);
+	border-radius: var(--MI-radius);
+	overflow: clip;
+}
+
+.mediaPickerMain {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 8px;
+	padding: 20px 16px 10px;
+	font-weight: bold;
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+	}
+}
+
+.mediaPickerIcon {
+	font-size: 28px;
+}
+
+.mediaPickerSub {
+	padding: 6px 16px 14px;
+	font-size: 0.85em;
+	opacity: 0.7;
+
+	&:hover {
+		color: var(--MI_THEME-accent);
+	}
 }
 
 .cw,

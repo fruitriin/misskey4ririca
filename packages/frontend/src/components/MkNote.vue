@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	v-if="!hardMuted && !hideByPlugin && muted === false"
 	ref="rootEl"
 	v-hotkey="keymap"
-	:class="[$style.root, { [$style.showActionsOnlyHover]: prefer.s.showNoteActionsOnlyHover, [$style.skipRender]: prefer.s.skipNoteRender }]"
+	:class="[$style.root, { [$style.showActionsOnlyHover]: prefer.s.showNoteActionsOnlyHover, [$style.skipRender]: prefer.s.skipNoteRender, [$style.skipRenderMediaFirst]: prefer.s.skipNoteRender && mediaFirst }]"
 	tabindex="0"
 >
 	<MkNoteSub v-if="appearNote.replyId && !renoteCollapsed" :note="appearNote?.reply ?? null" :class="$style.replyTo"/>
@@ -45,119 +45,140 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<MkAvatar :class="$style.collapsedRenoteTargetAvatar" :user="appearNote.user" link preview/>
 		<Mfm :text="getNoteSummary(appearNote)" :plain="true" :nowrap="true" :author="appearNote.user" :nyaize="'respect'" :class="$style.collapsedRenoteTargetText" @click="renoteCollapsed = false"/>
 	</div>
-	<article v-else :class="$style.article" @contextmenu.stop="onContextmenu">
+	<article v-else :class="[$style.article, { [$style.mediaFirst]: mediaFirst }]" @contextmenu.stop="onContextmenu">
 		<div v-if="appearNote.channel" :class="$style.colorBar" :style="{ background: appearNote.channel.color }"></div>
-		<MkAvatar :class="[$style.avatar, prefer.s.useStickyIcons ? $style.useSticky : null]" :user="appearNote.user" :link="!mock" :preview="!mock"/>
+		<MkAvatar :class="[$style.avatar, prefer.s.useStickyIcons && !mediaFirst ? $style.useSticky : null]" :user="appearNote.user" :link="!mock" :preview="!mock"/>
 		<div :class="$style.main">
-			<MkNoteHeader :note="appearNote" :mini="true"/>
-			<MkInstanceTicker v-if="showTicker" :host="appearNote.user.host" :instance="appearNote.user.instance"/>
-			<div style="container-type: inline-size;">
-				<p v-if="appearNote.cw != null" :class="$style.cw">
-					<Mfm
-						v-if="appearNote.cw != ''"
-						:text="appearNote.cw"
-						:author="appearNote.user"
-						:nyaize="'respect'"
-						:enableEmojiMenu="true"
-						:enableEmojiMenuReaction="true"
-					/>
-					<MkCwButton v-model="showContent" :text="appearNote.text" :renote="appearNote.renote" :files="appearNote.files" :poll="appearNote.poll" style="margin: 4px 0;"/>
-				</p>
-				<div v-show="appearNote.cw == null || showContent" :class="[{ [$style.contentCollapsed]: collapsed }]">
-					<div :class="$style.text">
-						<span v-if="appearNote.isHidden" style="opacity: 0.5">({{ i18n.ts.private }})</span>
-						<MkA v-if="appearNote.replyId" :class="$style.replyIcon" :to="`/notes/${appearNote.replyId}`"><i class="ti ti-arrow-back-up"></i></MkA>
-						<Mfm
-							v-if="appearNote.text"
-							:parsedNodes="parsed"
-							:text="appearNote.text"
-							:author="appearNote.user"
-							:nyaize="'respect'"
-							:emojiUrls="appearNote.emojis"
-							:enableEmojiMenu="true"
-							:enableEmojiMenuReaction="true"
-							class="_selectable"
-						/>
-						<div v-if="translating || translation" :class="$style.translation">
-							<MkLoading v-if="translating" mini/>
-							<div v-else-if="translation">
-								<b>{{ i18n.tsx.translatedFrom({ x: translation.sourceLang }) }}: </b>
-								<Mfm :text="translation.text" :author="appearNote.user" :nyaize="'respect'" :emojiUrls="appearNote.emojis" class="_selectable"/>
-							</div>
-						</div>
-					</div>
-					<div v-if="appearNote.files && appearNote.files.length > 0" style="margin-top: 8px;">
-						<MkMediaList ref="galleryEl" :mediaList="appearNote.files" :user="appearNote.user"/>
-					</div>
-					<MkPoll
-						v-if="appearNote.poll"
-						:noteId="appearNote.id"
-						:multiple="appearNote.poll.multiple"
-						:expiresAt="appearNote.poll.expiresAt"
-						:choices="$appearNote.pollChoices"
-						:author="appearNote.user"
-						:emojiUrls="appearNote.emojis"
-						:class="$style.poll"
-					/>
-					<div v-if="isEnabledUrlPreview">
-						<MkUrlPreview v-for="url in urls" :key="url" :url="url" :compact="true" :detail="false" :class="$style.urlPreview"/>
-					</div>
-					<div v-if="appearNote.renoteId" :class="$style.quote"><MkNoteSimple :note="appearNote?.renote ?? null" :class="$style.quoteNote"/></div>
-					<button v-if="isLong && collapsed" :class="$style.collapsed" class="_button" @click="collapsed = false">
-						<span :class="$style.collapsedLabel">{{ i18n.ts.showMore }}</span>
-					</button>
-					<button v-else-if="isLong && !collapsed" :class="$style.showLess" class="_button" @click="collapsed = true">
-						<span :class="$style.showLessLabel">{{ i18n.ts.showLess }}</span>
-					</button>
-				</div>
-				<MkA v-if="appearNote.channel && !inChannel" :class="$style.channel" :to="`/channels/${appearNote.channel.id}`"><i class="ti ti-device-tv"></i> {{ appearNote.channel.name }}</MkA>
+			<div :class="$style.head">
+				<MkNoteHeader :note="appearNote" :mini="true"/>
+				<MkInstanceTicker v-if="showTicker" :host="appearNote.user.host" :instance="appearNote.user.instance"/>
 			</div>
-			<MkReactionsViewer
-				v-if="appearNote.reactionAcceptance !== 'likeOnly'"
-				style="margin-top: 6px;"
-				:reactions="$appearNote.reactions"
-				:reactionEmojis="$appearNote.reactionEmojis"
-				:myReaction="$appearNote.myReaction"
-				:noteId="appearNote.id"
-				:maxNumber="16"
-				@mockUpdateMyReaction="emitUpdReaction"
-			>
-				<template #more>
-					<MkA :to="`/notes/${appearNote.id}/reactions`" :class="[$style.reactionOmitted]">{{ i18n.ts.more }}</MkA>
+			<XSections :mediaFirst="mediaFirst">
+				<template #cw>
+					<div v-if="appearNote.cw != null" style="container-type: inline-size;">
+						<p v-if="appearNote.cw != null" :class="$style.cw">
+							<Mfm
+								v-if="appearNote.cw != ''"
+								:text="appearNote.cw"
+								:author="appearNote.user"
+								:nyaize="'respect'"
+								:enableEmojiMenu="true"
+								:enableEmojiMenuReaction="true"
+							/>
+							<MkCwButton v-model="showContent" :text="appearNote.text" :renote="appearNote.renote" :files="appearNote.files" :poll="appearNote.poll" style="margin: 4px 0;"/>
+						</p>
+					</div>
 				</template>
-			</MkReactionsViewer>
-			<footer :class="$style.footer">
-				<button :class="$style.footerButton" class="_button" @click="reply()">
-					<i class="ti ti-arrow-back-up"></i>
-					<p v-if="appearNote.repliesCount > 0" :class="$style.footerButtonCount">{{ number(appearNote.repliesCount) }}</p>
-				</button>
-				<button
-					v-if="canRenote"
-					ref="renoteButton"
-					:class="$style.footerButton"
-					class="_button"
-					@mousedown.prevent="renote()"
-				>
-					<i class="ti ti-repeat"></i>
-					<p v-if="appearNote.renoteCount > 0" :class="$style.footerButtonCount">{{ number(appearNote.renoteCount) }}</p>
-				</button>
-				<button v-else :class="$style.footerButton" class="_button" disabled>
-					<i class="ti ti-ban"></i>
-				</button>
-				<button ref="reactButton" :class="$style.footerButton" class="_button" @click="handleToggleReact()">
-					<i v-if="appearNote.reactionAcceptance === 'likeOnly' && $appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
-					<i v-else-if="$appearNote.myReaction != null" class="ti ti-minus" style="color: var(--MI_THEME-accent);"></i>
-					<i v-else-if="appearNote.reactionAcceptance === 'likeOnly'" class="ti ti-heart"></i>
-					<i v-else class="ti ti-plus"></i>
-					<p v-if="(appearNote.reactionAcceptance === 'likeOnly' || prefer.s.showReactionsCount) && $appearNote.reactionCount > 0" :class="$style.footerButtonCount">{{ number($appearNote.reactionCount) }}</p>
-				</button>
-				<button v-if="prefer.s.showClipButtonInNoteFooter" ref="clipButton" :class="$style.footerButton" class="_button" @mousedown.prevent="clip()">
-					<i class="ti ti-paperclip"></i>
-				</button>
-				<button ref="menuButton" :class="$style.footerButton" class="_button" @mousedown.prevent="showMenu()">
-					<i class="ti ti-dots"></i>
-				</button>
-			</footer>
+				<template #media>
+					<div v-show="appearNote.cw == null || showContent" :class="$style.media">
+						<MkMediaList ref="galleryEl" :mediaList="media.main" :user="appearNote.user" :carousel="useCarousel"/>
+					</div>
+				</template>
+				<template #body>
+					<div style="container-type: inline-size;">
+						<div v-show="appearNote.cw == null || showContent" :class="[{ [$style.contentCollapsed]: !mediaFirst && collapsed }]">
+							<component :is="mediaFirst && appearNote.cw == null ? XCaption : 'div'" v-if="!mediaFirst || hasCaption" ref="captionEl">
+								<div :class="$style.text">
+									<span v-if="appearNote.isHidden" style="opacity: 0.5">({{ i18n.ts.private }})</span>
+									<MkA v-if="appearNote.replyId" :class="$style.replyIcon" :to="`/notes/${appearNote.replyId}`"><i class="ti ti-arrow-back-up"></i></MkA>
+									<Mfm
+										v-if="appearNote.text"
+										:parsedNodes="parsed"
+										:text="appearNote.text"
+										:author="appearNote.user"
+										:nyaize="'respect'"
+										:emojiUrls="appearNote.emojis"
+										:enableEmojiMenu="true"
+										:enableEmojiMenuReaction="true"
+										class="_selectable"
+									/>
+								</div>
+							</component>
+							<div v-if="translating || translation" :class="$style.translation">
+								<MkLoading v-if="translating" mini/>
+								<div v-else-if="translation">
+									<b>{{ i18n.tsx.translatedFrom({ x: translation.sourceLang }) }}: </b>
+									<Mfm :text="translation.text" :author="appearNote.user" :nyaize="'respect'" :emojiUrls="appearNote.emojis" class="_selectable"/>
+								</div>
+							</div>
+							<div v-if="media.rest.length > 0" style="margin-top: 8px;">
+								<MkMediaList ref="restGalleryEl" :mediaList="media.rest" :user="appearNote.user"/>
+							</div>
+							<MkPoll
+								v-if="appearNote.poll"
+								:noteId="appearNote.id"
+								:multiple="appearNote.poll.multiple"
+								:expiresAt="appearNote.poll.expiresAt"
+								:choices="$appearNote.pollChoices"
+								:author="appearNote.user"
+								:emojiUrls="appearNote.emojis"
+								:class="$style.poll"
+							/>
+							<div v-if="isEnabledUrlPreview">
+								<MkUrlPreview v-for="url in urls" :key="url" :url="url" :compact="true" :detail="false" :class="$style.urlPreview"/>
+							</div>
+							<div v-if="appearNote.renoteId" :class="$style.quote"><MkNoteSimple :note="appearNote?.renote ?? null" :class="$style.quoteNote"/></div>
+							<button v-if="!mediaFirst && isLong && collapsed" :class="$style.collapsed" class="_button" @click="collapsed = false">
+								<span :class="$style.collapsedLabel">{{ i18n.ts.showMore }}</span>
+							</button>
+							<button v-else-if="!mediaFirst && isLong && !collapsed" :class="$style.showLess" class="_button" @click="collapsed = true">
+								<span :class="$style.showLessLabel">{{ i18n.ts.showLess }}</span>
+							</button>
+						</div>
+						<MkA v-if="appearNote.channel && !inChannel" :class="$style.channel" :to="`/channels/${appearNote.channel.id}`"><i class="ti ti-device-tv"></i> {{ appearNote.channel.name }}</MkA>
+					</div>
+				</template>
+				<template #reactions>
+					<MkReactionsViewer
+						v-if="appearNote.reactionAcceptance !== 'likeOnly'"
+						style="margin-top: 6px;"
+						:reactions="$appearNote.reactions"
+						:reactionEmojis="$appearNote.reactionEmojis"
+						:myReaction="$appearNote.myReaction"
+						:noteId="appearNote.id"
+						:maxNumber="16"
+						@mockUpdateMyReaction="emitUpdReaction"
+					>
+						<template #more>
+							<MkA :to="`/notes/${appearNote.id}/reactions`" :class="[$style.reactionOmitted]">{{ i18n.ts.more }}</MkA>
+						</template>
+					</MkReactionsViewer>
+				</template>
+				<template #footer>
+					<footer :class="$style.footer">
+						<button :class="$style.footerButton" class="_button" @click="reply()">
+							<i class="ti ti-arrow-back-up"></i>
+							<p v-if="appearNote.repliesCount > 0" :class="$style.footerButtonCount">{{ number(appearNote.repliesCount) }}</p>
+						</button>
+						<button
+							v-if="canRenote"
+							ref="renoteButton"
+							:class="$style.footerButton"
+							class="_button"
+							@mousedown.prevent="renote()"
+						>
+							<i class="ti ti-repeat"></i>
+							<p v-if="appearNote.renoteCount > 0" :class="$style.footerButtonCount">{{ number(appearNote.renoteCount) }}</p>
+						</button>
+						<button v-else :class="$style.footerButton" class="_button" disabled>
+							<i class="ti ti-ban"></i>
+						</button>
+						<button ref="reactButton" :class="$style.footerButton" class="_button" @click="handleToggleReact()">
+							<i v-if="appearNote.reactionAcceptance === 'likeOnly' && $appearNote.myReaction != null" class="ti ti-heart-filled" style="color: var(--MI_THEME-love);"></i>
+							<i v-else-if="$appearNote.myReaction != null" class="ti ti-minus" style="color: var(--MI_THEME-accent);"></i>
+							<i v-else-if="appearNote.reactionAcceptance === 'likeOnly'" class="ti ti-heart"></i>
+							<i v-else class="ti ti-plus"></i>
+							<p v-if="(appearNote.reactionAcceptance === 'likeOnly' || prefer.s.showReactionsCount) && $appearNote.reactionCount > 0" :class="$style.footerButtonCount">{{ number($appearNote.reactionCount) }}</p>
+						</button>
+						<button v-if="prefer.s.showClipButtonInNoteFooter" ref="clipButton" :class="$style.footerButton" class="_button" @mousedown.prevent="clip()">
+							<i class="ti ti-paperclip"></i>
+						</button>
+						<button ref="menuButton" :class="$style.footerButton" class="_button" @mousedown.prevent="showMenu()">
+							<i class="ti ti-dots"></i>
+						</button>
+					</footer>
+				</template>
+			</XSections>
 		</div>
 	</article>
 </div>
@@ -209,8 +230,11 @@ import { focusPrev, focusNext } from '@/utility/focus.js';
 import number from '@/filters/number.js';
 import { DI } from '@/di.js';
 import type { Keymap } from '@/utility/hotkey.js';
+import { splitNoteMedia } from '@/utility/note-media.js';
 
 // コンポーネント外部の依存関係
+import XSections from '@/components/MkNote.Sections.vue';
+import XCaption from '@/components/MkNote.Caption.vue';
 import MkNoteSub from '@/components/MkNoteSub.vue';
 import MkNoteHeader from '@/components/MkNoteHeader.vue';
 import MkNoteSimple from '@/components/MkNoteSimple.vue';
@@ -252,6 +276,8 @@ const renoteTime = useTemplateRef('renoteTime');
 const reactButton = useTemplateRef('reactButton');
 const clipButton = useTemplateRef('clipButton');
 const galleryEl = useTemplateRef('galleryEl');
+const restGalleryEl = useTemplateRef('restGalleryEl');
+const captionEl = useTemplateRef<InstanceType<typeof XCaption> | HTMLElement>('captionEl');
 
 // コンポーサブルの呼び出し
 const {
@@ -302,6 +328,11 @@ const {
 provide(DI.mfmEmojiReactCallback, reactViaMfmEmoji);
 
 // MkNote固有
+const media = splitNoteMedia(appearNote);
+const mediaFirst = media.main.length > 0;
+// グリッド表示を選んでいる人には、複数枚のときはその設定を優先する
+const useCarousel = media.main.length === 1 || !prefer.s.showMediaListByGridInWideArea;
+const hasCaption = appearNote.isHidden || appearNote.replyId != null || !!appearNote.text;
 const showSoftWordMutedWord = computed(() => prefer.s.showSoftWordMutedWord);
 
 function handleToggleReact() {
@@ -350,13 +381,15 @@ const keymap = {
 	},
 	'o': () => {
 		if (renoteCollapsed.value) return;
-		galleryEl.value?.openGallery();
+		(galleryEl.value ?? restGalleryEl.value)?.openGallery();
 	},
 	'v|enter': () => {
 		if (renoteCollapsed.value) {
 			renoteCollapsed.value = false;
 		} else if (appearNote.cw != null) {
 			showContent.value = !showContent.value;
+		} else if (mediaFirst) {
+			if (captionEl.value != null && 'toggle' in captionEl.value) captionEl.value.toggle();
 		} else if (isLong) {
 			collapsed.value = !collapsed.value;
 		}
@@ -448,6 +481,10 @@ const keymap = {
 	// Transitionが完了するのを待ってからskipRenderを付与すれば解決しそうだけどパフォーマンス的な影響が不明
 	content-visibility: auto;
 	contain-intrinsic-size: 0 150px;
+}
+
+.skipRenderMediaFirst {
+	contain-intrinsic-size: 0 600px;
 }
 
 .tip {
@@ -553,7 +590,8 @@ const keymap = {
 .article {
 	position: relative;
 	display: flex;
-	padding: 28px 32px;
+	--article-px: 32px;
+	padding: 28px var(--article-px);
 }
 
 .colorBar {
@@ -564,6 +602,7 @@ const keymap = {
 	height: calc(100% - 16px);
 	border-radius: 999px;
 	pointer-events: none;
+	z-index: 1; // 全幅の画像に隠れないようにする
 }
 
 .avatar {
@@ -711,7 +750,8 @@ const keymap = {
 	}
 
 	.article {
-		padding: 24px 26px;
+		--article-px: 26px;
+		padding: 24px var(--article-px);
 	}
 
 	.avatar {
@@ -730,7 +770,8 @@ const keymap = {
 	}
 
 	.article {
-		padding: 20px 22px;
+		--article-px: 22px;
+		padding: 20px var(--article-px);
 	}
 
 	.footer {
@@ -753,7 +794,8 @@ const keymap = {
 	}
 
 	.article {
-		padding: 14px 16px;
+		--article-px: 16px;
+		padding: 14px var(--article-px);
 	}
 }
 
@@ -814,6 +856,55 @@ const keymap = {
 @container (max-width: 250px) {
 	.quoteNote {
 		padding: 12px;
+	}
+}
+
+// 画像が主体のノート
+.mediaFirst {
+	padding-top: 14px;
+	padding-bottom: 14px;
+
+	> .avatar {
+		position: absolute;
+		top: 14px;
+		left: var(--article-px);
+		width: 42px;
+		height: 42px;
+		margin: 0;
+	}
+
+	> .main > .head {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		min-height: 42px;
+		padding-left: 54px;
+		margin-bottom: 12px;
+	}
+
+	.media {
+		// 記事の余白を打ち消して端まで広げる
+		margin: 0 calc(var(--article-px) * -1);
+	}
+
+	.cw {
+		margin-bottom: 10px;
+	}
+
+	.footer {
+		margin: 4px 0 0 -8px;
+	}
+
+	.text {
+		margin-top: 8px;
+		font-size: 0.95em;
+	}
+}
+
+.tip + .mediaFirst,
+.renote + .mediaFirst {
+	> .avatar {
+		top: 8px;
 	}
 }
 

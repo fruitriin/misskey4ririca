@@ -10392,6 +10392,16 @@ export interface Locale extends ILocale {
          */
         "disableFederationDescription": string;
     };
+    "_mediaCarousel": {
+        /**
+         * 前のメディア
+         */
+        "previous": string;
+        /**
+         * 次のメディア
+         */
+        "next": string;
+    };
     "_postForm": {
         /**
          * この下書きは宛先付きの限定公開でした。非公開で投稿すると、元の宛先には届きません。
@@ -10417,6 +10427,14 @@ export interface Locale extends ILocale {
          * チャンネルに投稿...
          */
         "channelPlaceholder": string;
+        /**
+         * キャプションを書く...
+         */
+        "captionPlaceholder": string;
+        /**
+         * 写真や動画を追加
+         */
+        "addMedia": string;
         /**
          * フォームの説明を表示
          */

@@ -4,18 +4,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<MkContainer>
+<MkContainer v-if="fetching || notes.length > 0">
 	<template #icon><i class="ti ti-photo"></i></template>
 	<template #header>{{ i18n.ts.files }}</template>
 	<div :class="$style.root">
 		<MkLoading v-if="fetching"/>
-		<div v-if="!fetching && notes.length > 0" class="_gaps_s">
+		<div v-else class="_gaps_s">
 			<div :class="$style.stream">
-				<MkNoteMediaGrid v-for="note in notes" :note="note"/>
+				<MkNoteMediaGrid v-for="note in notes" :key="note.id" :note="note" square/>
 			</div>
 			<MkButton rounded full @click="emit('showMore')">{{ i18n.ts.showMore }} <i class="ti ti-arrow-right"></i></MkButton>
 		</div>
-		<p v-if="!fetching && notes.length == 0">{{ i18n.ts.nothing }}</p>
 	</div>
 </MkContainer>
 </template>
@@ -59,10 +58,10 @@ onMounted(() => {
 
 .stream {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-	grid-gap: 6px;
+	grid-template-columns: repeat(3, 1fr);
+	grid-gap: 4px;
 
-	>:nth-child(n+9) {
+	>:nth-child(n+10) {
 		display: none;
 	}
 }

@@ -93,13 +93,13 @@ const headerTabs = computed(() => user.value ? [{
 	title: i18n.ts.overview,
 	icon: 'ti ti-home',
 }, {
-	key: 'notes',
-	title: i18n.ts.notes,
-	icon: 'ti ti-pencil',
-}, {
 	key: 'files',
 	title: i18n.ts.files,
 	icon: 'ti ti-photo',
+}, {
+	key: 'notes',
+	title: i18n.ts.notes,
+	icon: 'ti ti-pencil',
 }, {
 	key: 'activity',
 	title: i18n.ts.activity,
