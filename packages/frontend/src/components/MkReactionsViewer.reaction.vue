@@ -38,6 +38,7 @@ import { customEmojisMap } from '@/custom-emojis.js';
 import { prefer } from '@/preferences.js';
 import { DI } from '@/di.js';
 import { isForkFlagEnabled } from '@/fork/flags.js';
+import { resolveForkRemoteReactionEmoji } from '@/fork/remote-emoji-reaction/emoji.js';
 import { noteEvents } from '@/composables/use-note-capture.js';
 import { mute as muteEmoji, unmute as unmuteEmoji, checkMuted as isEmojiMuted } from '@/utility/emoji-mute.js';
 import { addToEmojiPalette } from '@/utility/emoji-palette.js';
@@ -64,14 +65,25 @@ const emojiName = computed(() => getEmojiNameFromReaction(props.reaction));
 
 const isLocalCustomEmoji = computed(() => isLocalCustomEmojiReaction(props.reaction));
 const remoteCustomEmojiReactionEnabled = isForkFlagEnabled('remote_custom_emoji_reaction');
+// ノートに付いているリモートカスタム絵文字は、同じ絵文字で押し返せるようにする
+const isRemoteCustomEmoji = computed(() => remoteCustomEmojiReactionEnabled && props.reaction.startsWith(':') && props.reaction.endsWith(':') && props.reaction.includes('@'));
 
 const canToggle = computed(() => {
 	if ($i == null) return false;
 	const emoji = isLocalCustomEmoji.value ? customEmojisMap.get(emojiName.value) : getUnicodeEmojiOrNull(props.reaction);
 	if (emoji != null) return true;
-	// ノートに付いているリモートカスタム絵文字は、同じ絵文字で押し返せるようにする
-	return remoteCustomEmojiReactionEnabled && props.reaction.startsWith(':') && props.reaction.endsWith(':') && props.reaction.includes('@');
+	return isRemoteCustomEmoji.value;
 });
+
+function getReactionEmojiForEvent(): { name: string; url: string } | null {
+	const emoji = customEmojisMap.get(emojiName.value);
+	if (emoji != null) return { name: emoji.name, url: emoji.url };
+	// リモートのカスタム絵文字は customEmojisMap に含まれないため reactionEmojis から補完する
+	if (isRemoteCustomEmoji.value) {
+		return resolveForkRemoteReactionEmoji(emojiName.value, props.reactionEmojis);
+	}
+	return null;
+}
 
 async function toggleReaction() {
 	if (!canToggle.value) return;
@@ -109,8 +121,8 @@ async function toggleReaction() {
 					noteId: props.noteId,
 					reaction: props.reaction,
 				}).then(() => {
-					const emoji = customEmojisMap.get(emojiName.value);
-					if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
+					const emoji = getReactionEmojiForEvent();
+					if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null && !isRemoteCustomEmoji.value) {
 						return;
 					}
 					noteEvents.emit(`reacted:${props.noteId}`, {
@@ -143,8 +155,8 @@ async function toggleReaction() {
 			noteId: props.noteId,
 			reaction: props.reaction,
 		}).then(() => {
-			const emoji = customEmojisMap.get(emojiName.value);
-			if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null) {
+			const emoji = getReactionEmojiForEvent();
+			if (emoji == null && getUnicodeEmojiOrNull(props.reaction) == null && !isRemoteCustomEmoji.value) {
 				return;
 			}
 
