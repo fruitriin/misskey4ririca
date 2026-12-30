@@ -153,19 +153,13 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 	private async compute(scope: 'user' | 'site', userId: string): Promise<ReactionStatsSnapshot> {
 		let rows: ReactionStatsRawRow[];
 		if (scope === 'site') {
+			// サーバー全体の統計は概算値として note_reaction のみを集計する
+			// (note 2,400万行との JOIN は重く statement_timeout に掛かるため)
 			rows = await this.db.query(`
-				SELECT normalized AS reaction, COUNT(*)::int AS count
-				FROM (
-					SELECT CASE
-						WHEN nr.reaction ~ '^:[^:@]+(@[^:]*)?:$' THEN ':' || substring(nr.reaction from '^:([^:@]+)') || ':'
-						ELSE nr.reaction
-					END AS normalized
-					FROM note_reaction nr
-					INNER JOIN note n ON n.id = nr."noteId"
-					WHERE n.visibility IN ('public', 'home')
-				) grouped
-				GROUP BY normalized
-				ORDER BY count DESC, normalized ASC
+				SELECT reaction, COUNT(*)::int AS count
+				FROM note_reaction
+				GROUP BY reaction
+				ORDER BY count DESC, reaction ASC
 			`) as ReactionStatsRawRow[];
 		} else {
 			rows = await this.db.query(`
