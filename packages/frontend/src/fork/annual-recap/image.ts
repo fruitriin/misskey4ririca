@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: AGPL-3.0-only
  */
 
+import { getCustomEmojiImagePath } from '@@/js/emoji-name.js';
+import { customEmojisMap } from '@/custom-emojis.js';
 import { forkText } from '@/fork/text.js';
 import type { AnnualRecapHighlight, AnnualRecapRanking, AnnualRecapStats } from './types.js';
 
@@ -74,23 +76,58 @@ function drawTextLines(ctx: CanvasRenderingContext2D, text: string, x: number, y
 	}
 }
 
-function drawRanking(ctx: CanvasRenderingContext2D, title: string, items: AnnualRecapRanking[], x: number, y: number, width: number): void {
+function getCustomEmojiUrl(name: string): string | null {
+	const match = /^:([^:@]+):$/.exec(name);
+	if (match == null) return null;
+	return customEmojisMap.get(match[1])?.url ?? getCustomEmojiImagePath(match[1], null);
+}
+
+function loadImage(url: string): Promise<HTMLImageElement | null> {
+	return new Promise(resolve => {
+		const image = new Image();
+		image.onload = () => resolve(image);
+		image.onerror = () => resolve(null);
+		image.src = url;
+	});
+}
+
+async function loadReactionImages(reactions: AnnualRecapRanking[]): Promise<Map<string, HTMLImageElement>> {
+	const images = new Map<string, HTMLImageElement>();
+	await Promise.all(reactions.slice(0, 5).map(async item => {
+		const url = getCustomEmojiUrl(item.name);
+		if (url == null) return;
+		const image = await loadImage(url);
+		if (image != null) images.set(item.name, image);
+	}));
+	return images;
+}
+
+function drawRanking(ctx: CanvasRenderingContext2D, title: string, items: AnnualRecapRanking[], x: number, y: number, width: number, images?: Map<string, HTMLImageElement>): void {
 	ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
-	ctx.font = `600 18px ${FONT}`;
+	ctx.font = `600 17px ${FONT}`;
 	ctx.fillText(title, x, y);
-	ctx.font = `500 20px ${FONT}`;
 	if (items.length === 0) {
 		ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
-		ctx.fillText(forkText('noData'), x, y + 34);
+		ctx.font = `500 18px ${FONT}`;
+		ctx.fillText(forkText('noData'), x, y + 30);
 		return;
 	}
 	for (const [i, item] of items.slice(0, 5).entries()) {
-		const rowY = y + 34 + i * 28;
-		ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-		ctx.fillText(truncateText(ctx, item.name, width - 90), x, rowY);
+		const rowY = y + 30 + i * 24;
+		const countText = String(item.count);
+		ctx.font = `500 18px ${FONT}`;
+		const countWidth = Math.ceil(ctx.measureText(countText).width);
+		const contentWidth = Math.max(32, width - countWidth - 10);
+		const image = images?.get(item.name);
+		if (image != null) {
+			ctx.drawImage(image, x, rowY - 16, 20, 20);
+		} else {
+			ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+			ctx.fillText(truncateText(ctx, item.name, contentWidth), x, rowY);
+		}
 		ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
 		ctx.textAlign = 'right';
-		ctx.fillText(String(item.count), x + width, rowY);
+		ctx.fillText(countText, x + width, rowY);
 		ctx.textAlign = 'left';
 	}
 }
@@ -135,6 +172,8 @@ export async function renderAnnualRecapImage(options: RenderOptions): Promise<Bl
 	canvas.height = HEIGHT;
 	const ctx = canvas.getContext('2d');
 	if (ctx == null) throw new Error('Canvas is not available');
+
+	const reactionImages = await loadReactionImages(stats.reactions);
 
 	const gradient = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
 	gradient.addColorStop(0, '#17112f');
@@ -214,8 +253,8 @@ export async function renderAnnualRecapImage(options: RenderOptions): Promise<Bl
 	}
 
 	panel(ctx, 784, 264, 448, 170);
-	drawRanking(ctx, forkText('topTags'), stats.topTags.map(x => ({ ...x, name: `#${x.name}` })), 802, 294, 180);
-	drawRanking(ctx, forkText('givenReactions'), stats.reactions, 1004, 294, 210);
+	drawRanking(ctx, forkText('topTags'), stats.topTags.map(x => ({ ...x, name: `#${x.name}` })), 802, 290, 198);
+	drawRanking(ctx, forkText('givenReactions'), stats.reactions, 1012, 290, 202, reactionImages);
 
 	// highlights
 	const hGap = 16;
