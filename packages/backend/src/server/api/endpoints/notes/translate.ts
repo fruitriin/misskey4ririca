@@ -15,10 +15,11 @@ import { RoleService } from '@/core/RoleService.js';
 import { MiMeta } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
 import { ApiLoggerService } from '../../ApiLoggerService.js';
-import { isForkTranslationProvidersEnabled } from '@/fork/translation/config.js';
+import { getActiveTranslationProvider, isForkTranslationProvidersEnabled, loadTranslationConfig } from '@/fork/translation/config.js';
 import { ForkTranslationProviderError } from '@/fork/translation/errors.js';
 import { translateNoteTextWithForkProvider } from '@/fork/translation/providers.js';
 import { consumeForkTranslationRateLimit } from '@/fork/translation/rate-limit.js';
+import { recordForkTranslationUsage } from '@/fork/translation/usage.js';
 import { ApiError } from '../../error.js';
 
 export const meta = {
@@ -140,6 +141,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					});
 				}
 				try {
+					const provider = getActiveTranslationProvider(await loadTranslationConfig(this.db));
 					const result = await translateNoteTextWithForkProvider({
 						db: this.db,
 						httpRequestService: this.httpRequestService,
@@ -148,6 +150,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 						targetLang: ps.targetLang,
 					});
 					if (result == null) throw new ApiError(meta.errors.unavailable);
+					await recordForkTranslationUsage(this.redisClient, provider, text.length);
 					return result;
 				} catch (err) {
 					if (err instanceof ApiError) throw err;

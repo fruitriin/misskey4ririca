@@ -66,6 +66,7 @@ export * as 'admin/meta' from './endpoints/admin/meta.js';
 export * as 'admin/fork/translation' from '../../fork/translation/admin-config.js';
 export * as 'admin/fork/translation/models' from '../../fork/translation/admin-models.js';
 export * as 'admin/fork/translation/update' from '../../fork/translation/admin-update.js';
+export * as 'admin/fork/translation/usage' from '../../fork/translation/admin-usage.js';
 export * as 'admin/fork/avatar-decorations/candidates' from '../../fork/avatar-decoration-import/candidates.js';
 export * as 'admin/fork/avatar-decorations/import' from '../../fork/avatar-decoration-import/import.js';
 export * as 'admin/fork/signup-ip/config' from '../../fork/security/admin-signup-config.js';
