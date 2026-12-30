@@ -32,7 +32,7 @@ describe('remote custom emoji reaction lookup', () => {
 	});
 
 	test('リモートユーザーは指定ホストまたは自分のホストだけを探す', () => {
-		expect(parseForkCustomEmojiReaction(':cat@b.example:', 'r.example', 'a.example', selfHost, toPuny)?.hosts).toEqual(['b.example']);
+		expect(parseForkCustomEmojiReaction(':cat@b.example:', 'r.example', 'a.example', selfHost, toPuny)?.hosts).toEqual(['b.example', 'r.example']);
 		expect(parseForkCustomEmojiReaction(':cat:', 'r.example', 'a.example', selfHost, toPuny)?.hosts).toEqual(['r.example']);
 	});
 

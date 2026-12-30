@@ -24,12 +24,14 @@ import { MfmService } from '@/core/MfmService.js';
 import { UserEntityService } from '@/core/entities/UserEntityService.js';
 import { DriveFileEntityService } from '@/core/entities/DriveFileEntityService.js';
 import type { MiUserKeypair } from '@/models/UserKeypair.js';
-import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, MiMeta } from '@/models/_.js';
+import type { UsersRepository, UserProfilesRepository, NotesRepository, DriveFilesRepository, PollsRepository, EmojisRepository, MiMeta } from '@/models/_.js';
 import { bindThis } from '@/decorators.js';
 import { CustomEmojiService } from '@/core/CustomEmojiService.js';
 import { IdService } from '@/core/IdService.js';
 import { UtilityService } from '@/core/UtilityService.js';
 import { escapeHtml } from '@/misc/escape-html.js';
+import { forkFlags } from '@/fork/flags.js';
+import { resolveForkOutboundCustomEmojiReaction } from '@/fork/remote-emoji-reaction/outbound.js';
 import { JsonLdService } from './JsonLdService.js';
 import { ApMfmService } from './ApMfmService.js';
 import { CONTEXT } from './misc/contexts.js';
@@ -58,6 +60,9 @@ export class ApRendererService {
 
 		@Inject(DI.pollsRepository)
 		private pollsRepository: PollsRepository,
+
+		@Inject(DI.emojisRepository)
+		private emojisRepository: EmojisRepository,
 
 		private customEmojiService: CustomEmojiService,
 		private userEntityService: UserEntityService,
@@ -314,7 +319,25 @@ export class ApRendererService {
 
 	@bindThis
 	public async renderLike(noteReaction: MiNoteReaction, note: { uri: string | null }): Promise<ILike> {
-		const reaction = noteReaction.reaction;
+		let reaction = noteReaction.reaction;
+		let tagEmoji: MiEmoji | null = null;
+
+		if (reaction.startsWith(':')) {
+			if (forkFlags.remote_custom_emoji_reaction) {
+				const localEmojis = await this.customEmojiService.localEmojisCache.fetch();
+				const resolved = await resolveForkOutboundCustomEmojiReaction(
+					reaction,
+					name => localEmojis.get(name),
+					host => this.utilityService.isSelfHost(host),
+					this.emojisRepository,
+				);
+				reaction = resolved.reaction;
+				tagEmoji = resolved.emoji;
+			} else {
+				const name = reaction.replaceAll(':', '');
+				tagEmoji = (await this.customEmojiService.localEmojisCache.fetch()).get(name) ?? null;
+			}
+		}
 
 		const object: ILike = {
 			type: 'Like',
@@ -325,12 +348,7 @@ export class ApRendererService {
 			_misskey_reaction: reaction,
 		};
 
-		if (reaction.startsWith(':')) {
-			const name = reaction.replaceAll(':', '');
-			const emoji = (await this.customEmojiService.localEmojisCache.fetch()).get(name);
-
-			if (emoji && !emoji.localOnly) object.tag = [this.renderEmoji(emoji)];
-		}
+		if (tagEmoji && !tagEmoji.localOnly) object.tag = [this.renderEmoji(tagEmoji)];
 
 		return object;
 	}

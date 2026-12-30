@@ -42,7 +42,7 @@ export function parseForkCustomEmojiReaction(
 			: [null, noteHost];
 	} else {
 		hostsToSearch = resolvedDeclaredHost !== undefined
-			? [resolvedDeclaredHost]
+			? [resolvedDeclaredHost, reacterHost]
 			: [reacterHost];
 	}
 
