@@ -57,6 +57,8 @@ export const FEATURE_UPSTREAM_FILES = new Set([
 	'packages/frontend/src/utility/get-note-menu.ts',
 	// ノートに付いているリモートカスタム絵文字リアクションの再送を許可（remote-emoji-reaction で追加）
 	'packages/backend/src/core/ReactionService.ts',
+	// 送信する Like にリモートカスタム絵文字の tag を付ける（remote-emoji-reaction で追加）
+	'packages/backend/src/core/activitypub/ApRendererService.ts',
 	// FxTwitter の動画を中継するメディアプロキシ（fxtwitter-embed で追加）
 	'packages/backend/src/server/FileServerService.ts',
 	// 高度なノート検索のフィルタ・検索構文を追加（advanced-note-search で追加）
