@@ -79,7 +79,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (ps.totalParts > ps.totalSize) throw new ApiError(meta.errors.tooManyParts);
 
 			const policies = await this.roleService.getUserPolicies(me.id);
-			if (ps.totalSize > FORK_MULTIPART_MAX_FILE_SIZE_BYTES) throw new ApiError(meta.errors.maxFileSizeExceeded);
+			const maxFileSize = Math.min(FORK_MULTIPART_MAX_FILE_SIZE_BYTES, 1024 * 1024 * policies.maxFileSizeMb);
+			if (ps.totalSize > maxFileSize) throw new ApiError(meta.errors.maxFileSizeExceeded);
 
 			const expired = await this.db.query('DELETE FROM fork_multipart_upload WHERE "expiresAt" < now() RETURNING id') as { id: string }[];
 			for (const row of expired) {

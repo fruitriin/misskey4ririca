@@ -22,7 +22,7 @@ type MultipartUploadResult = {
 };
 
 const MAX_STANDARD_UPLOAD_SIZE = 95 * 1024 * 1024;
-const MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024;
+export const FORK_MULTIPART_MAX_FILE_SIZE = 2 * 1024 * 1024 * 1024;
 
 function chunkSizeFor(fileSize: number): number {
 	if (fileSize <= 1024 * 1024 * 1024) return 20 * 1024 * 1024;
@@ -57,7 +57,7 @@ export function uploadFileMultipart(file: File | Blob, options: MultipartUploadO
 
 	const filePromise = (async () => {
 		if ($i == null) throw new Error('Not logged in');
-		if (file.size > MAX_FILE_SIZE) throw new Error('File too large');
+		if (file.size > FORK_MULTIPART_MAX_FILE_SIZE) throw new Error('File too large');
 		if (file.size <= MAX_STANDARD_UPLOAD_SIZE) throw new Error('Multipart upload requires a file larger than 95MB');
 
 		const name = options.name ?? (file instanceof File ? file.name : 'untitled');

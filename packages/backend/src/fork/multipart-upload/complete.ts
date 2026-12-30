@@ -16,6 +16,7 @@ import { RoleService } from '@/core/RoleService.js';
 import { createTemp } from '@/misc/create-temp.js';
 import { ApiError } from '@/server/api/error.js';
 import { MiForkMultipartUpload } from './entity.js';
+import { FORK_MULTIPART_MAX_FILE_SIZE_BYTES } from './constants.js';
 import { multipartPartPath, multipartUploadDir, removeMultipartUploadDir } from './staging.js';
 import type { Config } from '@/config.js';
 import type { MiMeta } from '@/models/Meta.js';
@@ -59,6 +60,11 @@ export const meta = {
 			code: 'NO_FREE_SPACE',
 			id: 'c6244ed2-a39a-4e1c-bf93-f0fbd7764fa6',
 		},
+		maxFileSizeExceeded: {
+			message: 'The file is larger than the maximum file size.',
+			code: 'MAX_FILE_SIZE_EXCEEDED',
+			id: '3dbbe575-faaf-458e-8aae-0a3a2f63e867',
+		},
 	},
 } as const;
 
@@ -87,6 +93,8 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			if (upload.expiresAt < new Date()) throw new ApiError(meta.errors.multipartUploadExpired);
 
 			const policies = await this.roleService.getUserPolicies(me.id);
+			const maxFileSize = Math.min(FORK_MULTIPART_MAX_FILE_SIZE_BYTES, 1024 * 1024 * policies.maxFileSizeMb);
+			if (upload.totalSize > maxFileSize) throw new ApiError(meta.errors.maxFileSizeExceeded);
 			const usage = await this.driveFileEntityService.calcDriveUsageOf(me.id);
 			if (policies.driveCapacityMb * 1024 * 1024 < usage + upload.totalSize) throw new ApiError(meta.errors.noFreeSpace);
 
@@ -132,7 +140,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					sensitive: upload.isSensitive,
 					requestIp: this.serverSettings.enableIpLogging ? ip ?? null : null,
 					requestHeaders: this.serverSettings.enableIpLogging ? headers ?? null : null,
-					forkMultipart: true,
 				});
 				await removeMultipartUploadDir(this.config.rootDir, upload.id);
 				return await this.driveFileEntityService.pack(driveFile, { self: true });

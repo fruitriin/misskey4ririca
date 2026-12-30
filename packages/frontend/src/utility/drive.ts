@@ -18,7 +18,7 @@ import { globalEvents } from '@/events.js';
 import { getProxiedImageUrl } from '@/utility/media-proxy.js';
 import { genId } from '@/utility/id.js';
 import { isForkFlagEnabled } from '@/fork/flags.js';
-import { uploadFileMultipart } from '@/fork/multipart/upload.js';
+import { FORK_MULTIPART_MAX_FILE_SIZE, uploadFileMultipart } from '@/fork/multipart/upload.js';
 
 type UploadReturnType = {
 	filePromise: Promise<Misskey.entities.DriveFile>;
@@ -38,7 +38,24 @@ export function uploadFile(file: File | Blob, options: {
 	caption?: string | null;
 	onProgress?: (ctx: { total: number; loaded: number; }) => void;
 } = {}): UploadReturnType {
-	if (isForkFlagEnabled('multipart_upload') && file.size > 95 * 1024 * 1024) {
+	const multipartEnabled = isForkFlagEnabled('multipart_upload');
+	const roleMaxFileSize = $i != null ? $i.policies.maxFileSizeMb * 1024 * 1024 : Number.POSITIVE_INFINITY;
+	const maxFileSize = Math.min(
+		instance.maxFileSize,
+		roleMaxFileSize,
+		...(multipartEnabled ? [FORK_MULTIPART_MAX_FILE_SIZE] : []),
+	);
+
+	if (file.size > maxFileSize) {
+		os.alert({
+			type: 'error',
+			title: i18n.ts.failedToUpload,
+			text: i18n.ts.cannotUploadBecauseExceedsFileSizeLimit,
+		});
+		return { filePromise: Promise.reject(), abort: () => {} };
+	}
+
+	if (multipartEnabled && file.size > 95 * 1024 * 1024) {
 		const multipart = uploadFileMultipart(file, options);
 		return {
 			filePromise: multipart.filePromise.catch(err => {
