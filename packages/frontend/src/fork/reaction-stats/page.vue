@@ -55,7 +55,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<div class="rank">{{ item.rank }}</div>
 				<div class="main">
 					<div class="rowTop">
-						<div class="reaction" :title="item.reaction">{{ item.reaction }}</div>
+						<div class="reaction" :title="item.reaction">
+							<MkReactionIcon :reaction="item.reaction" :withTooltip="true" />
+						</div>
 						<div class="metrics">
 							<span class="count">{{ item.count.toLocaleString() }}</span>
 							<span class="percent">{{ item.percentage }}%</span>
@@ -82,6 +84,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 import { onMounted, ref } from 'vue';
 import MkButton from '@/components/MkButton.vue';
 import MkInfo from '@/components/MkInfo.vue';
+import MkReactionIcon from '@/components/MkReactionIcon.vue';
 import MkLoading from '@/components/global/MkLoading.vue';
 import { definePage } from '@/page.js';
 import { forkApi } from '@/fork/api.js';
@@ -258,10 +261,20 @@ definePage(() => ({
 
 .reaction {
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 1.15em;
 	font-weight: 600;
+}
+
+.reaction :deep(img) {
+	height: 1.5em;
+	width: auto;
+}
+
+.reaction :deep(span) {
+	font-size: 1.15em;
 }
 
 .metrics {
