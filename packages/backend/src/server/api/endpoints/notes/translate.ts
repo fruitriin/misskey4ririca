@@ -15,10 +15,11 @@ import { RoleService } from '@/core/RoleService.js';
 import { MiMeta } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
 import { ApiLoggerService } from '../../ApiLoggerService.js';
-import { getActiveTranslationProvider, isForkTranslationProvidersEnabled, loadTranslationConfig } from '@/fork/translation/config.js';
+import { getActiveTranslationProvider, isForkTranslationProvidersEnabled, isTranslationProviderConfigured, loadTranslationConfig } from '@/fork/translation/config.js';
 import { ForkTranslationProviderError } from '@/fork/translation/errors.js';
 import { translateNoteTextWithForkProvider } from '@/fork/translation/providers.js';
 import { consumeForkTranslationRateLimit } from '@/fork/translation/rate-limit.js';
+import { cacheForkTranslationResult, getCachedForkTranslationResult } from '@/fork/translation/result-cache.js';
 import { recordForkTranslationUsage } from '@/fork/translation/usage.js';
 import { ApiError } from '../../error.js';
 
@@ -134,6 +135,20 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			if (isForkTranslationProvidersEnabled()) {
+				const config = await loadTranslationConfig(this.db);
+				const provider = getActiveTranslationProvider(config);
+				if (!isTranslationProviderConfigured(provider, config, this.serverSettings)) {
+					throw new ApiError(meta.errors.unavailable);
+				}
+				const cacheInput = {
+					provider,
+					config,
+					targetLang: ps.targetLang,
+					text,
+				};
+				const cached = await getCachedForkTranslationResult(this.redisClient, cacheInput);
+				if (cached != null) return cached;
+
 				const rateLimit = await consumeForkTranslationRateLimit(this.redisClient, me.id);
 				if (!rateLimit.allowed) {
 					throw new ApiError(meta.errors.rateLimitExceeded, {
@@ -141,7 +156,6 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					});
 				}
 				try {
-					const provider = getActiveTranslationProvider(await loadTranslationConfig(this.db));
 					const result = await translateNoteTextWithForkProvider({
 						db: this.db,
 						httpRequestService: this.httpRequestService,
@@ -151,6 +165,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 					});
 					if (result == null) throw new ApiError(meta.errors.unavailable);
 					await recordForkTranslationUsage(this.redisClient, provider, text.length);
+					await cacheForkTranslationResult(this.redisClient, cacheInput, result);
 					return result;
 				} catch (err) {
 					if (err instanceof ApiError) throw err;
