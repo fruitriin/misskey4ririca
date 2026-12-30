@@ -16,6 +16,7 @@ import {
 	type TranslationProvider,
 } from './config.js';
 import type { MiForkTranslationConfig } from './entity.js';
+import { classifyForkTranslationProviderError } from './errors.js';
 
 export type ForkTranslationResult = {
 	sourceLang: string;
@@ -254,11 +255,15 @@ export async function translateTextWithProvider(
 		targetLang: string;
 	},
 ): Promise<ForkTranslationResult> {
-	if (provider === 'deepl') return await translateWithDeepL(request.httpRequestService, request.meta, request.text, request.targetLang);
-	if (request.config == null) throw new Error('Translation provider is not configured');
-	if (provider === 'azure') return await translateWithAzure(request.httpRequestService, request.config, request.text, request.targetLang);
-	if (provider === 'plamo') return await translateWithPLaMo(request.httpRequestService, request.config, request.text, request.targetLang);
-	return await translateWithGemini(request.httpRequestService, request.config, request.text, request.targetLang);
+	try {
+		if (provider === 'deepl') return await translateWithDeepL(request.httpRequestService, request.meta, request.text, request.targetLang);
+		if (request.config == null) throw new Error('Translation provider is not configured');
+		if (provider === 'azure') return await translateWithAzure(request.httpRequestService, request.config, request.text, request.targetLang);
+		if (provider === 'plamo') return await translateWithPLaMo(request.httpRequestService, request.config, request.text, request.targetLang);
+		return await translateWithGemini(request.httpRequestService, request.config, request.text, request.targetLang);
+	} catch (err) {
+		throw classifyForkTranslationProviderError(err);
+	}
 }
 
 export async function translateNoteTextWithForkProvider(request: ForkTranslationRequest): Promise<ForkTranslationResult | null> {

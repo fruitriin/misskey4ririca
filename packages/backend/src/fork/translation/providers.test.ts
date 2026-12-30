@@ -5,7 +5,9 @@
 
 import { describe, expect, test, vi } from 'vitest';
 import type { HttpRequestService } from '@/core/HttpRequestService.js';
+import { StatusError } from '@/misc/status-error.js';
 import type { MiForkTranslationConfig } from './entity.js';
+import { ForkTranslationProviderError } from './errors.js';
 import {
 	getActiveTranslationProvider,
 	isTranslationProviderConfigured,
@@ -162,6 +164,33 @@ describe('translation providers', () => {
 		expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent');
 		expect(options.headers['x-goog-api-key']).toBe('gemini-key');
 		expect(JSON.parse(options.body).generationConfig.responseMimeType).toBe('application/json');
+	});
+
+	test('プロバイダのレート制限・枠切れは専用エラーに分類する', async () => {
+		const { http, send } = mockHttp({});
+		send.mockRejectedValueOnce(new StatusError('429 Too Many Requests', 429, 'Too Many Requests'));
+		await expect(translateTextWithProvider('gemini', {
+			httpRequestService: http,
+			meta: { deeplAuthKey: null, deeplIsPro: false },
+			text: 'こんにちは',
+			targetLang: 'en-US',
+			config: config(),
+		})).rejects.toMatchObject({
+			name: 'ForkTranslationProviderError',
+			kind: 'rateLimited',
+			statusCode: 429,
+		});
+
+		send.mockRejectedValueOnce(new StatusError('503 Service Unavailable', 503, 'Service Unavailable'));
+		const error = await translateTextWithProvider('azure', {
+			httpRequestService: http,
+			meta: { deeplAuthKey: null, deeplIsPro: false },
+			text: 'こんにちは',
+			targetLang: 'en-US',
+			config: config(),
+		}).catch(err => err);
+		expect(error).toBeInstanceOf(ForkTranslationProviderError);
+		expect(error).toMatchObject({ kind: 'unavailable', statusCode: 503 });
 	});
 
 	test('Gemini の JSON 外応答は本文をそのまま返す', async () => {

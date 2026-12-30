@@ -14,7 +14,9 @@ import { GetterService } from '@/server/api/GetterService.js';
 import { RoleService } from '@/core/RoleService.js';
 import { MiMeta } from '@/models/_.js';
 import { DI } from '@/di-symbols.js';
+import { ApiLoggerService } from '../../ApiLoggerService.js';
 import { isForkTranslationProvidersEnabled } from '@/fork/translation/config.js';
+import { ForkTranslationProviderError } from '@/fork/translation/errors.js';
 import { translateNoteTextWithForkProvider } from '@/fork/translation/providers.js';
 import { consumeForkTranslationRateLimit } from '@/fork/translation/rate-limit.js';
 import { ApiError } from '../../error.js';
@@ -50,6 +52,26 @@ export const meta = {
 			code: 'CANNOT_TRANSLATE_INVISIBLE_NOTE',
 			id: 'ea29f2ca-c368-43b3-aaf1-5ac3e74bbe5d',
 		},
+		rateLimitExceeded: {
+			message: 'Translation rate limit exceeded. Please try again later.',
+			code: 'RATE_LIMIT_EXCEEDED',
+			id: 'd5d34aa8-1277-478a-a4e9-352c710b5b63',
+			httpStatusCode: 429,
+		},
+		providerRateLimited: {
+			message: 'Translation provider is rate limited or its quota has been reached.',
+			code: 'TRANSLATION_PROVIDER_RATE_LIMITED',
+			id: '0b7e4146-776d-4be2-bb1c-4baedeb168dc',
+			kind: 'server',
+			httpStatusCode: 429,
+		},
+		providerUnavailable: {
+			message: 'Translation provider is temporarily unavailable.',
+			code: 'TRANSLATION_PROVIDER_UNAVAILABLE',
+			id: 'bc01aee4-bb5d-4823-b6f3-9b85dccfb2d1',
+			kind: 'server',
+			httpStatusCode: 503,
+		},
 	},
 } as const;
 
@@ -78,6 +100,7 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 		private getterService: GetterService,
 		private httpRequestService: HttpRequestService,
 		private roleService: RoleService,
+		private apiLoggerService: ApiLoggerService,
 	) {
 		super(meta, paramDef, async (ps, me) => {
 			const policies = await this.roleService.getUserPolicies(me.id);
@@ -110,18 +133,30 @@ export default class extends Endpoint<typeof meta, typeof paramDef> { // eslint-
 			}
 
 			if (isForkTranslationProvidersEnabled()) {
-				if (!(await consumeForkTranslationRateLimit(this.redisClient, me.id))) {
-					throw new ApiError(meta.errors.unavailable);
+				const rateLimit = await consumeForkTranslationRateLimit(this.redisClient, me.id);
+				if (!rateLimit.allowed) {
+					throw new ApiError(meta.errors.rateLimitExceeded, {
+						resetMs: Date.now() + rateLimit.retryAfterSeconds * 1000,
+					});
 				}
-				const result = await translateNoteTextWithForkProvider({
-					db: this.db,
-					httpRequestService: this.httpRequestService,
-					meta: this.serverSettings,
-					text,
-					targetLang: ps.targetLang,
-				});
-				if (result == null) throw new ApiError(meta.errors.unavailable);
-				return result;
+				try {
+					const result = await translateNoteTextWithForkProvider({
+						db: this.db,
+						httpRequestService: this.httpRequestService,
+						meta: this.serverSettings,
+						text,
+						targetLang: ps.targetLang,
+					});
+					if (result == null) throw new ApiError(meta.errors.unavailable);
+					return result;
+				} catch (err) {
+					if (err instanceof ApiError) throw err;
+					if (err instanceof ForkTranslationProviderError) {
+						this.apiLoggerService.logger.warn(`translation provider failed (${err.kind}, status=${err.statusCode ?? 'none'}): ${err.message}`);
+						throw new ApiError(err.kind === 'rateLimited' ? meta.errors.providerRateLimited : meta.errors.providerUnavailable);
+					}
+					throw err;
+				}
 			}
 
 			if (this.serverSettings.deeplAuthKey == null) {

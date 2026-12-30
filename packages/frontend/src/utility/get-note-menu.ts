@@ -25,11 +25,33 @@ import { genEmbedCode } from '@/utility/get-embed-code.js';
 import { prefer } from '@/preferences.js';
 import { getPluginHandlers } from '@/plugin.js';
 import { globalEvents } from '@/events.js';
+import { forkText } from '@/fork/text.js';
 
 const isInBrowserTranslationAvailable = (
 	'LanguageDetector' in window &&
 	'Translator' in window
 );
+
+function getTranslationErrorMessage(err: unknown): string {
+	const error = err as { code?: unknown; message?: unknown; info?: unknown } | null;
+	const code = typeof error?.code === 'string' ? error.code : null;
+
+	if (code === 'RATE_LIMIT_EXCEEDED') {
+		const info = error?.info as { resetMs?: unknown } | null | undefined;
+		const resetMs = typeof info?.resetMs === 'number' ? info.resetMs : null;
+		if (resetMs != null && resetMs > Date.now()) {
+			const minutes = Math.max(1, Math.ceil((resetMs - Date.now()) / 60000));
+			return forkText('translationRateLimitRetryAfter', { minutes });
+		}
+		return forkText('translationRateLimitExceeded');
+	}
+	if (code === 'TRANSLATION_PROVIDER_RATE_LIMITED') return forkText('translationProviderRateLimited');
+	if (code === 'TRANSLATION_PROVIDER_UNAVAILABLE') return forkText('translationProviderUnavailable');
+	if (code === 'UNAVAILABLE') return forkText('translationUnavailable');
+
+	const message = typeof error?.message === 'string' && error.message !== '' ? error.message : null;
+	return message != null ? forkText('translationFailedWithMessage', { message }) : forkText('translationFailed');
+}
 
 export async function getNoteClipMenu(props: {
 	note: Misskey.entities.Note;
@@ -344,12 +366,21 @@ export function getNoteMenu(props: {
 			}
 		} else if ($i?.policies.canUseTranslator && instance.translatorAvailable) {
 			props.translating.value = true;
-			const res = await misskeyApi('notes/translate', {
-				noteId: appearNote.id,
-				targetLang: miLocalStorage.getItem('lang') ?? navigator.language,
-			});
-			props.translating.value = false;
-			props.translation.value = res;
+			try {
+				const res = await misskeyApi('notes/translate', {
+					noteId: appearNote.id,
+					targetLang: miLocalStorage.getItem('lang') ?? navigator.language,
+				});
+				props.translation.value = res;
+			} catch (err) {
+				await os.alert({
+					type: 'error',
+					title: i18n.ts.translate,
+					text: getTranslationErrorMessage(err),
+				});
+			} finally {
+				props.translating.value = false;
+			}
 		}
 	}
 

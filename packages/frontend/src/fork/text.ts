@@ -101,6 +101,13 @@ const messages = {
 		avatarDecorationRefresh: '更新',
 		avatarDecorationLoading: '読み込み中...',
 		avatarDecorationImportHint: 'インポートすると全ユーザーが使えるようになります。',
+		translationRateLimitExceeded: '翻訳の利用回数が上限に達しました。しばらく待ってから再試行してください。',
+		translationRateLimitRetryAfter: '翻訳の利用回数が上限に達しました。約{minutes}分後に再試行してください。',
+		translationProviderRateLimited: '翻訳プロバイダーの利用上限またはレート制限に達しました。時間をおいて再試行してください。',
+		translationProviderUnavailable: '翻訳プロバイダーに接続できないか、一時的なエラーが発生しました。時間をおいて再試行してください。',
+		translationUnavailable: '現在、翻訳を利用できません。管理者に設定を確認してください。',
+		translationFailed: '翻訳に失敗しました。',
+		translationFailedWithMessage: '翻訳に失敗しました: {message}',
 	},
 	en: {
 		title: 'Year in Review',
@@ -197,6 +204,13 @@ const messages = {
 		avatarDecorationRefresh: 'Refresh',
 		avatarDecorationLoading: 'Loading...',
 		avatarDecorationImportHint: 'Imported decorations become available to all users.',
+		translationRateLimitExceeded: 'The translation limit has been reached. Please wait and try again later.',
+		translationRateLimitRetryAfter: 'The translation limit has been reached. Please try again in about {minutes} minutes.',
+		translationProviderRateLimited: 'The translation provider has reached its rate limit or quota. Please try again later.',
+		translationProviderUnavailable: 'The translation provider is temporarily unavailable. Please try again later.',
+		translationUnavailable: 'Translation is currently unavailable. Please ask the administrator to check the configuration.',
+		translationFailed: 'Translation failed.',
+		translationFailedWithMessage: 'Translation failed: {message}',
 	},
 } as const;
 
