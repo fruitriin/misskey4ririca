@@ -484,7 +484,7 @@ const keymap = {
 }
 
 .skipRenderMediaFirst {
-	contain-intrinsic-size: 0 600px;
+	contain-intrinsic-size: 0 450px;
 }
 
 .tip {

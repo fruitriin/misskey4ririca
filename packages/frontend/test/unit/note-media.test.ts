@@ -10,7 +10,9 @@ import { components } from '@/components/index.js';
 import { directives } from '@/directives/index.js';
 import { splitNoteMedia } from '@/utility/note-media.js';
 import MkMediaList from '@/components/MkMediaList.vue';
+import MkMediaImage from '@/components/MkMediaImage.vue';
 import MkNote from '@/components/MkNote.vue';
+import { preferState } from '../setup.unit.js';
 import 'intersection-observer';
 
 vi.stubGlobal('ResizeObserver', class {
@@ -101,6 +103,23 @@ describe('MkMediaList carousel', () => {
 	test('1枚だけ、またはカルーセルでなければ枚数を出さない', () => {
 		assert.notExists(renderList([image], true).queryByText('1/1'));
 		assert.notExists(renderList([image, file('image2', 'image/png')], false).queryByText('1/2'));
+	});
+});
+
+describe('MkMediaImage backdrop', () => {
+	const hasBackdrop = (isSensitive: boolean) => {
+		preferState.useBlurEffect = true;
+		preferState.nsfw = 'respect';
+		const { container } = render(MkMediaImage, {
+			props: { image: { ...image, isSensitive }, backdrop: true },
+			global: { directives, components },
+		});
+		return container.querySelector('img[aria-hidden="true"]') != null;
+	};
+
+	test('表示中の画像には敷き、隠しているセンシティブ画像には敷かない', () => {
+		assert.isTrue(hasBackdrop(false));
+		assert.isFalse(hasBackdrop(true));
 	});
 });
 

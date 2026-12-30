@@ -5,6 +5,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div :class="[hide ? $style.hidden : $style.visible, (image.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive]" @click="onClick" @contextmenu.stop="onContextmenu">
+	<!-- 隠している間はぼかしからも内容が推測できるので出さない -->
+	<img v-if="showBackdrop" :src="url" alt="" aria-hidden="true" draggable="false" :class="$style.backdrop"/>
 	<component
 		:is="disableImageLink ? 'div' : 'a'"
 		v-bind="disableImageLink ? {
@@ -42,7 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 			:src="url"
 			:alt="image.comment || image.name"
 			:title="image.comment || image.name"
-			:class="[$style.image, { [$style.imageCover]: cover }]"
+			:class="$style.image"
 			:data-marker="marker"
 		/>
 	</component>
@@ -84,6 +86,7 @@ const props = withDefaults(defineProps<{
 	image: Misskey.entities.DriveFile;
 	raw?: boolean;
 	cover?: boolean;
+	backdrop?: boolean; // 余白に、同じ画像をぼかしたものを敷く
 	large?: boolean; // 大きく表示するので、サムネイルではなく元の解像度で読み込む
 	disableImageLink?: boolean;
 	controls?: boolean;
@@ -109,6 +112,8 @@ const url = computed(() => (props.raw || prefer.s.loadRawImages || canUseLarge.v
 		? getStaticImageUrl(props.image.url)
 		: props.image.thumbnailUrl!,
 );
+
+const showBackdrop = computed(() => props.backdrop && !hide.value && prefer.s.useBlurEffect);
 
 async function onClick(ev: PointerEvent) {
 	if (!props.controls) {
@@ -232,7 +237,18 @@ html[data-color-scheme=light] .visible {
 	right: 0;
 }
 
+.backdrop {
+	position: absolute;
+	inset: -32px; // ぼかしで薄くなる縁を枠の外に追い出す
+	width: calc(100% + 64px);
+	height: calc(100% + 64px);
+	object-fit: cover;
+	filter: blur(24px) brightness(0.8);
+	pointer-events: none;
+}
+
 .imageContainer {
+	position: relative;
 	display: block;
 	overflow: hidden;
 	width: 100%;
@@ -269,9 +285,5 @@ html[data-color-scheme=light] .visible {
 	height: 100%;
 	object-fit: contain;
 	object-position: center;
-}
-
-.imageCover {
-	object-fit: cover;
 }
 </style>

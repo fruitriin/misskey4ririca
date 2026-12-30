@@ -45,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 					:class="$style.media"
 					:image="media"
 					:raw="raw"
-					:cover="carousel"
+					:backdrop="carousel"
 					:large="carousel && i <= furthestIndex + 1"
 					@mediaClick="onMediaClick(media)"
 				/>
@@ -330,7 +330,7 @@ defineExpose({
 .carousel {
 	display: flex;
 	width: 100%;
-	max-height: max(320px, min(80svh, 720px));
+	max-height: calc(100svh / 3); // 縦長の画像は切り抜かず、この高さに全体を収める
 	overflow: hidden;
 
 	// 1枚のときまでスクロール可能にすると、画像上でのタブ切り替えのスワイプが効かなくなる
