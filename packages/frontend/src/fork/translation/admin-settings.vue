@@ -53,27 +53,48 @@ SPDX-License-Identifier: AGPL-3.0-only
 				</template>
 
 				<template v-else-if="form.state.activeProvider === 'plamo'">
-					<MkInfo>PLaMo の API キーと翻訳モデルを設定します。トライアル版は 2027年1月31日まで利用できます。</MkInfo>
+					<MkInfo>PLaMo の API キーと翻訳モデルを設定します。トライアル版は 2027年1月31日まで利用できます。API キーを入力して「モデル一覧を取得」を押すと、現在利用できるモデルを選択できます（1時間キャッシュ）。</MkInfo>
 					<MkInput v-model="form.state.plamoApiKey" type="password" autocomplete="off">
 						<template #prefix><i class="ti ti-key"></i></template>
 						<template #label>API Key</template>
 					</MkInput>
-					<MkSelect v-model="form.state.plamoModel" :items="plamoItems">
+					<MkSelect v-if="plamoModelItems.length > 0" v-model="form.state.plamoModel" :items="plamoModelItems">
 						<template #label>Model</template>
 					</MkSelect>
+					<MkInput v-else v-model="form.state.plamoModel">
+						<template #prefix><i class="ti ti-cpu"></i></template>
+						<template #label>Model ID</template>
+					</MkInput>
+					<div class="modelTools">
+						<MkButton small :disabled="modelStates.plamo.loading || form.state.plamoApiKey.trim() === ''" @click="loadModels('plamo')">
+							{{ modelStates.plamo.loading ? '取得中...' : 'モデル一覧を取得' }}
+						</MkButton>
+						<span v-if="modelStates.plamo.error" class="modelError">{{ modelStates.plamo.error }}</span>
+						<span v-else-if="modelStates.plamo.loaded" class="modelCaption">{{ modelStates.plamo.cached ? 'キャッシュから取得しました（1時間保持）' : '取得しました（1時間キャッシュ）' }}</span>
+					</div>
 				</template>
 
 				<template v-else-if="form.state.activeProvider === 'gemini'">
-					<MkInfo>Gemini API の API キーとモデル ID を設定します。モデル ID は変更できます。</MkInfo>
+					<MkInfo>Gemini API の API キーとモデル ID を設定します。API キーを入力して「モデル一覧を取得」を押すと、現在利用できるモデルを選択できます（1時間キャッシュ）。</MkInfo>
 					<MkInput v-model="form.state.geminiApiKey" type="password" autocomplete="off">
 						<template #prefix><i class="ti ti-key"></i></template>
 						<template #label>API Key</template>
 					</MkInput>
-					<MkInput v-model="form.state.geminiModel">
+					<MkSelect v-if="geminiModelItems.length > 0" v-model="form.state.geminiModel" :items="geminiModelItems">
+						<template #label>Model</template>
+					</MkSelect>
+					<MkInput v-else v-model="form.state.geminiModel">
 						<template #prefix><i class="ti ti-cpu"></i></template>
 						<template #label>Model ID</template>
 						<template #caption>例: gemini-3.5-flash-lite</template>
 					</MkInput>
+					<div class="modelTools">
+						<MkButton small :disabled="modelStates.gemini.loading || form.state.geminiApiKey.trim() === ''" @click="loadModels('gemini')">
+							{{ modelStates.gemini.loading ? '取得中...' : 'モデル一覧を取得' }}
+						</MkButton>
+						<span v-if="modelStates.gemini.error" class="modelError">{{ modelStates.gemini.error }}</span>
+						<span v-else-if="modelStates.gemini.loaded" class="modelCaption">{{ modelStates.gemini.cached ? 'キャッシュから取得しました（1時間保持）' : '取得しました（1時間キャッシュ）' }}</span>
+					</div>
 				</template>
 			</div>
 		</MkFolder>
@@ -82,6 +103,8 @@ SPDX-License-Identifier: AGPL-3.0-only
 </template>
 
 <script lang="ts" setup>
+import { computed, reactive, watch } from 'vue';
+import MkButton from '@/components/MkButton.vue';
 import MkFolder from '@/components/MkFolder.vue';
 import MkFormFooter from '@/components/MkFormFooter.vue';
 import MkInfo from '@/components/MkInfo.vue';
@@ -96,6 +119,7 @@ import { forkApi } from '@/fork/api.js';
 import { isForkFlagEnabled } from '@/fork/flags.js';
 
 type TranslationProvider = 'deepl' | 'azure' | 'plamo' | 'gemini';
+type ModelProvider = 'plamo' | 'gemini';
 
 type TranslationConfig = {
 	activeProvider: TranslationProvider;
@@ -111,6 +135,15 @@ type TranslationConfig = {
 
 type TranslationFormState = TranslationConfig;
 
+type ModelOption = { id: string; label: string };
+type ModelListState = {
+	loading: boolean;
+	error: string | null;
+	models: ModelOption[];
+	cached: boolean;
+	loaded: boolean;
+};
+
 const defaultConfig: TranslationConfig = {
 	activeProvider: 'deepl',
 	deeplAuthKey: '',
@@ -123,12 +156,17 @@ const defaultConfig: TranslationConfig = {
 	geminiModel: 'gemini-3.5-flash-lite',
 };
 
-function errorMessage(err: unknown): string {
+const defaultPlamoModels: ModelOption[] = [
+	{ id: 'plamo-3.0-translate', label: 'plamo-3.0-translate（有料）' },
+	{ id: 'plamo-3.0-translate-trial', label: 'plamo-3.0-translate-trial（トライアル）' },
+];
+
+function errorMessage(err: unknown, fallback = '設定の読み込みに失敗しました'): string {
 	if (err instanceof Error) return err.message;
 	if (err != null && typeof err === 'object' && 'message' in err && typeof (err as { message: unknown }).message === 'string') {
 		return (err as { message: string }).message;
 	}
-	return '設定の読み込みに失敗しました';
+	return fallback;
 }
 
 const enabled = isForkFlagEnabled('translation_providers');
@@ -148,11 +186,6 @@ const providerOptions: { value: TranslationProvider; label: string }[] = [
 	{ value: 'azure', label: 'Azure AI Translator' },
 	{ value: 'plamo', label: 'PLaMo' },
 	{ value: 'gemini', label: 'Gemini API' },
-];
-
-const plamoItems: { value: string; label: string }[] = [
-	{ value: 'plamo-3.0-translate', label: 'plamo-3.0-translate（有料）' },
-	{ value: 'plamo-3.0-translate-trial', label: 'plamo-3.0-translate-trial（トライアル）' },
 ];
 
 const baseForm = useForm<TranslationFormState>({
@@ -180,17 +213,99 @@ const baseForm = useForm<TranslationFormState>({
 	await fetchInstance(true);
 });
 
+const modelStates = reactive<Record<ModelProvider, ModelListState>>({
+	plamo: { loading: false, error: null, models: defaultPlamoModels, cached: false, loaded: false },
+	gemini: { loading: false, error: null, models: [], cached: false, loaded: false },
+});
+
+function getApiKey(provider: ModelProvider): string {
+	return provider === 'plamo' ? form.state.plamoApiKey.trim() : form.state.geminiApiKey.trim();
+}
+
+function toModelItems(models: ModelOption[], current: string): { value: string; label: string }[] {
+	const items = models.map(model => ({ value: model.id, label: model.label }));
+	if (current !== '' && !items.some(item => item.value === current)) {
+		items.unshift({ value: current, label: current });
+	}
+	return items;
+}
+
+const plamoModelItems = computed(() => toModelItems(modelStates.plamo.models, form.state.plamoModel));
+const geminiModelItems = computed(() => toModelItems(modelStates.gemini.models, form.state.geminiModel));
+
+async function loadModels(provider: ModelProvider, refresh = false): Promise<void> {
+	const state = modelStates[provider];
+	if (state.loading) return;
+	const apiKey = getApiKey(provider);
+	if (apiKey === '') {
+		state.error = 'API Key を入力してください。';
+		return;
+	}
+	state.loading = true;
+	state.error = null;
+	try {
+		const result = await forkApi<{ models: ModelOption[]; cached: boolean }>('admin/fork/translation/models', {
+			provider,
+			apiKey,
+			refresh,
+		});
+		state.models = result.models;
+		state.cached = result.cached;
+		state.loaded = true;
+	} catch (err) {
+		state.error = errorMessage(err, 'モデル一覧の取得に失敗しました');
+	} finally {
+		state.loading = false;
+	}
+}
+
 const form = {
 	...baseForm,
 	async save() {
 		try {
 			await baseForm.save();
+			const provider = form.state.activeProvider;
+			if (provider === 'plamo' || provider === 'gemini') {
+				modelStates[provider].loaded = false;
+				modelStates[provider].cached = false;
+				await loadModels(provider);
+			}
 		} catch (err) {
 			await os.alert({
 				type: 'error',
-				text: errorMessage(err),
+				text: errorMessage(err, '保存に失敗しました'),
 			});
 		}
 	},
 };
+
+watch(() => form.state.activeProvider, (provider) => {
+	if (provider !== 'plamo' && provider !== 'gemini') return;
+	const state = modelStates[provider];
+	if (state.loaded || state.loading) return;
+	if (getApiKey(provider) !== '') void loadModels(provider);
+});
+
+if (initialConfig.activeProvider === 'plamo' || initialConfig.activeProvider === 'gemini') {
+	if (getApiKey(initialConfig.activeProvider) !== '') void loadModels(initialConfig.activeProvider);
+}
 </script>
+
+<style lang="scss" scoped>
+.modelTools {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+
+.modelCaption {
+	color: var(--MI_THEME-fgTransparentWeak);
+	font-size: 82%;
+}
+
+.modelError {
+	color: var(--MI_THEME-warn);
+	font-size: 82%;
+}
+</style>
