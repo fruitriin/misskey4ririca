@@ -4,16 +4,17 @@ SPDX-License-Identifier: AGPL-3.0-only
 -->
 
 <template>
-<div :class="$style.root">
+<div :class="[$style.root, { [$style.compact]: compact }]">
 	<div :class="[$style.seekbar]">
 		<MkMediaRange
 			v-model="rangePercent"
 			:buffer="bufferedDataRatio"
+			:label="i18n.ts._mediaControls.seek"
 		/>
 	</div>
 
 	<div :class="[$style.controlsChild, $style.controlsLeft]">
-		<button class="_button" :class="$style.controlButton" @click="togglePlayPause">
+		<button class="_button" :class="$style.controlButton" data-media-play-button :aria-label="isPlaying ? i18n.ts._mediaControls.pause : i18n.ts._mediaControls.play" @click="togglePlayPause">
 			<i v-if="isPlaying" class="ti ti-player-pause"></i>
 			<i v-else class="ti ti-player-play"></i>
 		</button>
@@ -23,13 +24,16 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div :class="[$style.controlsChild, $style.controlsCenter]">
 	</div>
 	<div :class="[$style.controlsChild, $style.controlsRight]">
-		<button class="_button" :class="$style.controlButton" @click="toggleMute">
+		<button class="_button" :class="$style.controlButton" :aria-label="volume === 0 ? i18n.ts.unmute : i18n.ts.mute" @click="toggleMute">
 			<i v-if="volume === 0" class="ti ti-volume-3"></i>
 			<i v-else class="ti ti-volume"></i>
 		</button>
-		<MkMediaRange v-model="volume"/>
-		<button class="_button" :class="$style.controlButton" @click="showMenu">
+		<div :class="$style.volume"><MkMediaRange v-model="volume" :label="i18n.ts.volume"/></div>
+		<button class="_button" :class="$style.controlButton" :aria-label="i18n.ts.settings" @click="showMenu">
 			<i class="ti ti-settings"></i>
+		</button>
+		<button v-if="expandable" class="_button" :class="$style.controlButton" :title="i18n.ts._mediaControls.expand" :aria-label="i18n.ts._mediaControls.expand" @click="emit('expand')">
+			<i class="ti ti-maximize"></i>
 		</button>
 	</div>
 </div>
@@ -48,9 +52,19 @@ import MkMediaRange from '@/components/MkMediaRange.vue';
 const props = withDefaults(defineProps<{
 	/** 音量をメディア要素に適用しない（ビジュアライザー用） */
 	externalVolumeControl?: boolean;
+	/** ノートの中など、狭い場所に置くときの表示にする */
+	compact?: boolean;
+	/** ビューアーで開くボタンを出す */
+	expandable?: boolean;
 }>(), {
 	externalVolumeControl: false,
+	compact: false,
+	expandable: false,
 });
+
+const emit = defineEmits<{
+	(ev: 'expand'): void;
+}>();
 
 const volume = defineModel<number>('volume', { required: true });
 
@@ -340,6 +354,8 @@ function init() {
 			if (signal.aborted) return;
 			if (!had) {
 				el.loop = el.muted = true;
+				// ノート内では、判定を待っている間に一時停止されたものを勝手に再開しない
+				if (props.compact && el.paused && !el.ended) return;
 				el.play().catch(err => {
 					if (_DEV_) console.warn('Failed to play media:', err);
 				});
@@ -438,7 +454,8 @@ defineExpose({
 	}
 
 	&:focus-visible {
-		outline: none;
+		outline: solid 2px var(--MI_THEME-focus);
+		outline-offset: -2px;
 	}
 }
 
@@ -448,5 +465,35 @@ defineExpose({
 
 .seekbar {
 	grid-area: seekbar;
+}
+
+.compact {
+	gap: 0 4px;
+
+	.controlsChild {
+		gap: 0;
+	}
+
+	.controlButton {
+		min-width: 32px;
+		min-height: 32px;
+	}
+
+	.controlsTime {
+		padding-left: 4px;
+		white-space: nowrap;
+	}
+}
+
+@container (max-width: 450px) {
+	.compact .volume {
+		display: none;
+	}
+}
+
+@container (max-width: 260px) {
+	.compact .controlsTime {
+		display: none;
+	}
 }
 </style>

@@ -5,7 +5,6 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div
-	ref="playerEl"
 	:class="[
 		$style.root,
 		(audio.isSensitive && prefer.s.highlightSensitiveMedia) && $style.sensitive,
@@ -22,12 +21,10 @@ SPDX-License-Identifier: AGPL-3.0-only
 	<div
 		v-else
 		v-panel
-		role="button"
-		tabindex="0"
 		:class="$style.audioRoot"
-		@click="emit('mediaClick', $event)"
-		@keydown.enter.prevent="emit('mediaClick', $event)"
-		@keydown.space.prevent="emit('mediaClick', $event)"
+		@click="started && togglePlay()"
+		@keydown.enter.stop
+		@keydown.space.stop
 	>
 		<div :class="$style.audioRootSkelton"></div>
 		<svg version="1.1" viewBox="0 0 2911.5 735.42" xmlns="http://www.w3.org/2000/svg" :class="$style.audioWave">
@@ -64,40 +61,70 @@ SPDX-License-Identifier: AGPL-3.0-only
 			<path d="m1684 374.67h-19.72v-8.45h19.72zm30.59-8.45h-19.72v8.45h19.72zm30.59 0h-19.72v8.45h19.72z"/>
 			<path d="m1867.6 415.21h-19.72v-89.53h19.72zm61.18-48.99h-19.72v8.45h19.72zm-30.59 0h-19.72v8.45h19.72z"/>
 		</svg>
-		<div :class="$style.audioText">
+		<div v-if="!started" :class="$style.audioText">
 			<i class="ti ti-music"></i> {{ i18n.ts.audio }}
 		</div>
-		<div :class="$style.playIconWrapper">
-			<div :class="$style.playIcon">
+		<button v-if="!started" class="_button" :class="[$style.playIconWrapper, $style.playButton]" :aria-label="i18n.ts._mediaControls.play" @click.stop="start">
+			<span :class="$style.playIcon">
+				<i class="ti ti-player-play"></i>
+			</span>
+		</button>
+		<div v-else :class="$style.playIconWrapper">
+			<MkLoading v-if="isBuffering"/>
+			<div v-else-if="!isPlaying && !prefer.s.useNativeUiForVideoAudioPlayer" :class="$style.playIcon">
 				<i class="ti ti-player-play"></i>
 			</div>
 		</div>
-		<button :class="[$style.menu, $style.menuBottom]" class="_button" @click.stop="showMenu" @keydown.stop><i class="ti ti-dots" style="vertical-align: middle;" aria-hidden="true"></i></button>
-		<button :class="[$style.menu, $style.menuTop]" class="_button" @click.stop="hide = true" @keydown.stop><i class="ti ti-eye-off" style="vertical-align: middle;" aria-hidden="true"></i></button>
+		<audio v-if="started" ref="audioEl" :src="audio.url" :class="$style.nativeAudio" :controls="prefer.s.useNativeUiForVideoAudioPlayer" @click.stop></audio>
+		<div v-if="started && !prefer.s.useNativeUiForVideoAudioPlayer" :class="$style.controls" @click.stop>
+			<XControl v-model:volume="volume" compact expandable @expand="expand"/>
+		</div>
+		<button v-if="!started" :class="[$style.menu, $style.menuBottom]" class="_button" :aria-label="i18n.ts.menu" @click.stop="showMenu" @keydown.stop><i class="ti ti-dots" style="vertical-align: middle;" aria-hidden="true"></i></button>
+		<button v-if="started && prefer.s.useNativeUiForVideoAudioPlayer" :class="[$style.menu, $style.menuTopLeft]" class="_button" :aria-label="i18n.ts._mediaControls.expand" @click.stop="expand" @keydown.stop><i class="ti ti-maximize" style="vertical-align: middle;" aria-hidden="true"></i></button>
+		<button :class="[$style.menu, $style.menuTop]" class="_button" :aria-label="i18n.ts.hide" @click.stop="hide = true" @keydown.stop><i class="ti ti-eye-off" style="vertical-align: middle;" aria-hidden="true"></i></button>
 	</div>
 </div>
 </template>
 
 <script lang="ts" setup>
-import { ref } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 import * as Misskey from 'misskey-js';
 import bytes from '@/filters/bytes.js';
 import { i18n } from '@/i18n.js';
 import { prefer } from '@/preferences.js';
 import * as os from '@/os.js';
+import type { MediaComponentExposes } from '@/types/media-component.js';
 import { getFileMenu } from '@/utility/get-file-menu.js';
 import { shouldHideFileByDefault, canRevealFile } from '@/utility/sensitive-file.js';
+import { useInlineMediaPlayer } from '@/composables/use-inline-media-player.js';
+import XControl from '@/components/MkLightbox.item.controls.vue';
 
 const props = defineProps<{
 	audio: Misskey.entities.DriveFile;
 }>();
 
 const emit = defineEmits<{
-	(event: 'mediaClick', ev: PointerEvent | KeyboardEvent): void;
+	(event: 'mediaClick'): void; // ビューアーで開く
 }>();
 
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss
 const hide = ref(shouldHideFileByDefault(props.audio));
+const volume = ref(0.25);
+const audioEl = useTemplateRef('audioEl');
+const {
+	started,
+	isPlaying,
+	isBuffering,
+	start,
+	togglePlay,
+	pause,
+	getCurrentTime,
+} = useInlineMediaPlayer(audioEl, { hide, pauseWhenOffscreen: false });
+
+function expand() {
+	pause();
+	emit('mediaClick');
+}
 
 async function reveal() {
 	if (!(await canRevealFile(props.audio))) {
@@ -114,6 +141,12 @@ function showMenu(ev: PointerEvent) {
 function onContextmenu(ev: PointerEvent) {
 	os.contextMenu(getFileMenu(props.audio, (newHide) => { hide.value = newHide; }), ev);
 }
+
+defineExpose<MediaComponentExposes>({
+	isRevealed: () => !hide.value,
+	pause,
+	getCurrentTime,
+});
 </script>
 
 <style lang="scss" module>
@@ -175,6 +208,7 @@ function onContextmenu(ev: PointerEvent) {
 	width: 100%;
 	height: 100%;
 	object-fit: contain;
+	cursor: pointer;
 }
 
 .audioRootSkelton {
@@ -250,5 +284,40 @@ function onContextmenu(ev: PointerEvent) {
 	border-radius: 0 8px 0 8px;
 	top: 0;
 	right: 0;
+}
+
+.menuTopLeft {
+	border-radius: 8px 0 8px 0;
+	top: 0;
+	left: 0;
+}
+
+.playButton {
+	color: inherit;
+
+	&:focus-visible {
+		outline: solid 2px var(--MI_THEME-focus);
+		outline-offset: -2px;
+	}
+}
+
+.controls {
+	position: absolute;
+	z-index: 1;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	padding: 0 6px 2px;
+	background: color(from var(--MI_THEME-panel) srgb r g b / 0.9); // 黒い映像の上でも読めるよう濃いめにする
+	color: var(--MI_THEME-fg);
+	font-size: 12px;
+	cursor: default;
+}
+
+.nativeAudio {
+	position: absolute;
+	left: 0;
+	bottom: 0;
+	width: 100%;
 }
 </style>

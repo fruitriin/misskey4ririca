@@ -5,4 +5,7 @@
 
 export type MediaComponentExposes = {
 	isRevealed: () => boolean;
+	/** その場での再生に対応しているもののみ */
+	pause?: () => void;
+	getCurrentTime?: () => number;
 };

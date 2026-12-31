@@ -12270,6 +12270,22 @@ export interface Locale extends ILocale {
     };
     "_mediaControls": {
         /**
+         * 再生
+         */
+        "play": string;
+        /**
+         * 一時停止
+         */
+        "pause": string;
+        /**
+         * 再生位置
+         */
+        "seek": string;
+        /**
+         * 大きく表示
+         */
+        "expand": string;
+        /**
          * ピクチャインピクチャ
          */
         "pip": string;

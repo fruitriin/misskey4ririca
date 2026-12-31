@@ -26,6 +26,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 				<XAudio
 					v-if="media.type.startsWith('audio')"
 					:key="`audio:${media.id}`"
+					:ref="(comp) => { mediaComponents.set(media.id, comp as InstanceType<typeof XAudio> | null); }"
 					:class="$style.media"
 					:audio="media"
 					@mediaClick="onMediaClick(media)"
@@ -209,6 +210,10 @@ async function openGallery(id?: string) {
 		return markRaw(found);
 	};
 
+	for (const component of mediaComponents.values()) {
+		component?.pause?.();
+	}
+
 	const contents = medias.value.previewable.map<Content>(media => ({
 		id: media.id,
 		type: getType(media.type),
@@ -219,6 +224,7 @@ async function openGallery(id?: string) {
 		filename: media.name,
 		file: media,
 		sourceElement: getElementByMarker(`${markerId}:${media.id}`),
+		initialTime: mediaComponents.get(media.id)?.getCurrentTime?.(),
 	}));
 
 	const initiallyRevealedContentIds = contents

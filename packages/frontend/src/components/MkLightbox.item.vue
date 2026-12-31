@@ -168,6 +168,7 @@ export type Content = {
 	filename?: string | null;
 	file?: Misskey.entities.DriveFile;
 	sourceElement?: HTMLElement | null;
+	initialTime?: number; // 動画・音声の再生を始める位置（秒）
 };
 
 export function calculateSourceTransform({
@@ -212,6 +213,7 @@ import { makeDoubleTapDetector } from '@/utility/double-tap.js';
 import { deviceKind } from '@/utility/device-kind.js';
 import { isTouchUsing } from '@/utility/touch.js';
 import { getFileMenu } from '@/utility/get-file-menu.js';
+import { registerExclusivePlayback } from '@/utility/exclusive-playback.js';
 
 const props = withDefaults(defineProps<{
 	content: Content;
@@ -258,6 +260,21 @@ const mediaEl = computed<HTMLVideoElement | HTMLAudioElement | null>(() => {
 });
 
 provide(DI.mkLightboxItemMediaEl, mediaEl);
+
+let isInitialTimeApplied = false;
+
+watch(mediaEl, (el, _, onCleanup) => {
+	if (el == null) return;
+	if (props.content.initialTime && !isInitialTimeApplied) {
+		isInitialTimeApplied = true;
+		el.currentTime = props.content.initialTime;
+	}
+	onCleanup(registerExclusivePlayback(el));
+});
+
+onBeforeUnmount(() => {
+	mediaEl.value?.pause();
+});
 
 const originalContentLoaded = ref(false);
 const thumbnailContentLoaded = ref(false);

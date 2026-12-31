@@ -3266,6 +3266,10 @@ _urlPreviewSetting:
   summaryProxyDescription2: "プロキシには下記パラメータがクエリ文字列として連携されます。プロキシ側がこれらをサポートしない場合、設定値は無視されます。"
 
 _mediaControls:
+  play: "再生"
+  pause: "一時停止"
+  seek: "再生位置"
+  expand: "大きく表示"
   pip: "ピクチャインピクチャ"
   playbackRate: "再生速度"
   loop: "ループ再生"
