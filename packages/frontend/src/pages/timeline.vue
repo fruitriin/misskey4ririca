@@ -42,6 +42,7 @@ import { deviceKind } from '@/utility/device-kind.js';
 import { deepMerge } from '@/utility/merge.js';
 import { availableBasicTimelines, hasWithReplies, isAvailableBasicTimeline, isBasicTimeline, basicTimelineIconClass } from '@/timelines.js';
 import { prefer } from '@/preferences.js';
+import { DI } from '@/di.js';
 
 const tlComponent = useTemplateRef('tlComponent');
 
@@ -100,6 +101,12 @@ const withSensitive = computed<boolean>({
 	get: () => store.r.tl.value.filter.withSensitive,
 	set: (x) => saveTlFilter('withSensitive', x),
 });
+
+const remoteMediaFirst = computed<boolean>({
+	get: () => store.r.tl.value.filter.remoteMediaFirst,
+	set: (x) => saveTlFilter('remoteMediaFirst', x),
+});
+provide(DI.remoteMediaFirst, remoteMediaFirst);
 
 const showFixedPostForm = prefer.model('showFixedPostForm');
 
@@ -169,6 +176,11 @@ const headerActions = computed<PageHeaderItem[]>(() => {
 				disabled: isBasicTimeline(src.value) && hasWithReplies(src.value) ? withReplies : false,
 			}, {
 				type: 'divider',
+			}, {
+				type: 'switch',
+				icon: 'ti ti-world',
+				text: i18n.ts.showRemoteNotesMediaFirst,
+				ref: remoteMediaFirst,
 			}, {
 				type: 'switch',
 				text: i18n.ts.showFixedPostForm,

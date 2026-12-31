@@ -4949,6 +4949,10 @@ export interface Locale extends ILocale {
      */
     "fileAttachedOnly": string;
     /**
+     * リモート投稿も添付ファイルを中心に表示する
+     */
+    "showRemoteNotesMediaFirst": string;
+    /**
      * TLに他の人への返信を含める
      */
     "showRepliesToOthersInTimeline": string;

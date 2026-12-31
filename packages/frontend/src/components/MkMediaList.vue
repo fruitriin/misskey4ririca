@@ -5,7 +5,9 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <template>
 <div :class="$style.root">
-	<XBanner v-for="media in medias.nonPreviewable" :key="media.id" :media="media"/>
+	<div v-if="medias.nonPreviewable.length > 0" :class="$style.files">
+		<XBanner v-for="media in medias.nonPreviewable" :key="media.id" :media="media"/>
+	</div>
 	<div v-if="count > 0" :class="$style.container">
 		<div
 			ref="gallery"
@@ -241,6 +243,16 @@ defineExpose({
 <style lang="scss" module>
 .root {
 	container-type: inline-size;
+}
+
+.files {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+	gap: 8px;
+
+	& + .container {
+		margin-top: 8px;
+	}
 }
 
 .container {

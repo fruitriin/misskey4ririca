@@ -8,7 +8,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 	v-if="!hardMuted && !hideByPlugin && muted === false"
 	ref="rootEl"
 	v-hotkey="keymap"
-	:class="[$style.root, { [$style.showActionsOnlyHover]: prefer.s.showNoteActionsOnlyHover, [$style.skipRender]: prefer.s.skipNoteRender, [$style.skipRenderMediaFirst]: prefer.s.skipNoteRender && mediaFirst }]"
+	:class="[$style.root, { [$style.showActionsOnlyHover]: prefer.s.showNoteActionsOnlyHover, [$style.skipRender]: prefer.s.skipNoteRender, [$style.skipRenderMediaFirst]: prefer.s.skipNoteRender && media.main.length > 0 }]"
 	tabindex="0"
 >
 	<MkNoteSub v-if="appearNote.replyId && !renoteCollapsed" :note="appearNote?.reply ?? null" :class="$style.replyTo"/>
@@ -70,8 +70,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</template>
 				<template #media>
-					<div v-show="appearNote.cw == null || showContent" :class="$style.media">
+					<div v-if="media.main.length > 0" v-show="appearNote.cw == null || showContent" :class="$style.media">
 						<MkMediaList ref="galleryEl" :mediaList="media.main" :user="appearNote.user" :carousel="useCarousel"/>
+					</div>
+					<div v-if="media.rest.length > 0" v-show="appearNote.cw == null || showContent" :class="$style.mediaRest">
+						<MkMediaList ref="restGalleryEl" :mediaList="media.rest" :user="appearNote.user"/>
 					</div>
 				</template>
 				<template #body>
@@ -101,7 +104,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<Mfm :text="translation.text" :author="appearNote.user" :nyaize="'respect'" :emojiUrls="appearNote.emojis" class="_selectable"/>
 								</div>
 							</div>
-							<div v-if="media.rest.length > 0" style="margin-top: 8px;">
+							<div v-if="!mediaFirst && media.rest.length > 0" style="margin-top: 8px;">
 								<MkMediaList ref="restGalleryEl" :mediaList="media.rest" :user="appearNote.user"/>
 							</div>
 							<MkPoll
@@ -265,6 +268,7 @@ provide(DI.mock, props.mock);
 const inTimeline = inject<boolean>('inTimeline', false);
 const tl_withSensitive = inject<Ref<boolean>>('tl_withSensitive', ref(true));
 const inChannel = inject(DI.inChannel, null);
+const remoteMediaFirst = inject(DI.remoteMediaFirst, ref(false));
 const currentClip = inject<Ref<Misskey.entities.Clip> | null>('currentClip', null);
 const currentAntenna = inject<Ref<Misskey.entities.Antenna | null> | null>('currentAntenna', null);
 
@@ -328,10 +332,10 @@ const {
 provide(DI.mfmEmojiReactCallback, reactViaMfmEmoji);
 
 // MkNote固有
-const media = splitNoteMedia(appearNote);
-const mediaFirst = media.main.length > 0;
+const media = computed(() => splitNoteMedia(appearNote, remoteMediaFirst.value));
+const mediaFirst = computed(() => media.value.mediaFirst);
 // グリッド表示を選んでいる人には、複数枚のときはその設定を優先する
-const useCarousel = media.main.length === 1 || !prefer.s.showMediaListByGridInWideArea;
+const useCarousel = computed(() => media.value.main.length === 1 || !prefer.s.showMediaListByGridInWideArea);
 const hasCaption = appearNote.isHidden || appearNote.replyId != null || !!appearNote.text;
 const showSoftWordMutedWord = computed(() => prefer.s.showSoftWordMutedWord);
 
@@ -388,7 +392,7 @@ const keymap = {
 			renoteCollapsed.value = false;
 		} else if (appearNote.cw != null) {
 			showContent.value = !showContent.value;
-		} else if (mediaFirst) {
+		} else if (mediaFirst.value) {
 			if (captionEl.value != null && 'toggle' in captionEl.value) captionEl.value.toggle();
 		} else if (isLong) {
 			collapsed.value = !collapsed.value;
@@ -859,7 +863,7 @@ const keymap = {
 	}
 }
 
-// 画像が主体のノート
+// 添付ファイルが主体のノート
 .mediaFirst {
 	padding-top: 14px;
 	padding-bottom: 14px;
@@ -885,6 +889,10 @@ const keymap = {
 	.media {
 		// 記事の余白を打ち消して端まで広げる
 		margin: 0 calc(var(--article-px) * -1);
+	}
+
+	.media + .mediaRest {
+		margin-top: 8px;
 	}
 
 	.cw {

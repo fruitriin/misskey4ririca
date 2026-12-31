@@ -93,8 +93,11 @@ SPDX-License-Identifier: AGPL-3.0-only
 					</div>
 				</template>
 				<template #media>
-					<div v-show="appearNote.cw == null || showContent" :class="$style.media">
+					<div v-if="media.main.length > 0" v-show="appearNote.cw == null || showContent" :class="$style.media">
 						<MkMediaList ref="galleryEl" :mediaList="media.main" :user="appearNote.user" :carousel="useCarousel"/>
+					</div>
+					<div v-if="media.rest.length > 0" v-show="appearNote.cw == null || showContent" :class="$style.mediaRest">
+						<MkMediaList ref="restGalleryEl" :mediaList="media.rest" :user="appearNote.user"/>
 					</div>
 				</template>
 				<template #body>
@@ -121,7 +124,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 									<Mfm :text="translation.text" :author="appearNote.user" :nyaize="'respect'" :emojiUrls="appearNote.emojis" class="_selectable"/>
 								</div>
 							</div>
-							<div v-if="media.rest.length > 0">
+							<div v-if="!mediaFirst && media.rest.length > 0">
 								<MkMediaList ref="restGalleryEl" :mediaList="media.rest" :user="appearNote.user"/>
 							</div>
 							<MkPoll
@@ -353,7 +356,7 @@ provide(DI.mfmEmojiReactCallback, reactViaMfmEmoji);
 
 // MkNoteDetailed固有
 const media = splitNoteMedia(appearNote);
-const mediaFirst = media.main.length > 0;
+const mediaFirst = media.mediaFirst;
 // グリッド表示を選んでいる人には、複数枚のときはその設定を優先する
 const useCarousel = media.main.length === 1 || !prefer.s.showMediaListByGridInWideArea;
 const tab = ref(props.initialTab);
@@ -598,6 +601,10 @@ const keymap = {
 
 .media {
 	margin: 0 calc(var(--article-px) * -1) 4px;
+}
+
+.mediaRest {
+	margin: 8px 0 4px;
 }
 
 .caption {

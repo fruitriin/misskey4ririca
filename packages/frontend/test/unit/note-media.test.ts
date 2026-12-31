@@ -4,11 +4,13 @@
  */
 
 import { afterEach, assert, describe, test, vi } from 'vitest';
+import { nextTick, ref } from 'vue';
 import { cleanup, render } from '@testing-library/vue';
 import * as Misskey from 'misskey-js';
 import { components } from '@/components/index.js';
 import { directives } from '@/directives/index.js';
 import { splitNoteMedia } from '@/utility/note-media.js';
+import { DI } from '@/di.js';
 import MkMediaList from '@/components/MkMediaList.vue';
 import MkMediaImage from '@/components/MkMediaImage.vue';
 import MkNote from '@/components/MkNote.vue';
@@ -74,7 +76,7 @@ afterEach(() => {
 });
 
 describe('splitNoteMedia', () => {
-	test('ローカルの投稿は画像と動画だけを主体にする', () => {
+	test('ローカルの投稿は画像と動画だけを大きく見せる側に入れる', () => {
 		const { main, rest } = splitNoteMedia(note(null, [zip, image, audio, video]));
 		assert.deepEqual(main.map(f => f.id), ['image', 'video']);
 		assert.deepEqual(rest.map(f => f.id), ['zip', 'audio']);
@@ -84,6 +86,12 @@ describe('splitNoteMedia', () => {
 		const { main, rest } = splitNoteMedia(note('remote.example', [image, video]));
 		assert.lengthOf(main, 0);
 		assert.lengthOf(rest, 2);
+	});
+
+	test('includeRemoteを指定するとリモートの投稿も対象になる', () => {
+		const { main, rest } = splitNoteMedia(note('remote.example', [zip, image]), true);
+		assert.deepEqual(main.map(f => f.id), ['image']);
+		assert.deepEqual(rest.map(f => f.id), ['zip']);
 	});
 });
 
@@ -124,12 +132,13 @@ describe('MkMediaImage backdrop', () => {
 });
 
 describe('MkNote', () => {
-	const mediaIsBeforeText = (host: string | null) => {
-		const { container } = render(MkNote, {
-			props: { note: note(host, [image]), mock: true },
-			global: { directives, components },
-		});
-		const media = container.querySelector('[title="image.bin"]');
+	const renderNote = (host: string | null, remoteMediaFirst = ref(false), files = [image]) => render(MkNote, {
+		props: { note: note(host, files), mock: true },
+		global: { directives, components, provide: { [DI.remoteMediaFirst as symbol]: remoteMediaFirst } },
+	}).container;
+
+	const mediaIsBeforeText = (container: Element, title = 'image.bin') => {
+		const media = container.querySelector(`[title="${title}"]`);
 		const text = [...container.querySelectorAll('._selectable')].find(el => el.textContent?.includes('caption text'));
 		assert.exists(media);
 		assert.exists(text);
@@ -137,10 +146,32 @@ describe('MkNote', () => {
 	};
 
 	test('ローカルの投稿は画像が本文より前', () => {
-		assert.isTrue(mediaIsBeforeText(null));
+		assert.isTrue(mediaIsBeforeText(renderNote(null)));
+	});
+
+	test('画像以外のファイルも、画像の有無によらず本文より前', () => {
+		assert.isTrue(mediaIsBeforeText(renderNote(null, ref(false), [zip]), 'zip.bin'));
+		assert.isTrue(mediaIsBeforeText(renderNote(null, ref(false), [zip, image]), 'zip.bin'));
+		assert.isTrue(mediaIsBeforeText(renderNote('remote.example', ref(true), [zip]), 'zip.bin'));
+		assert.isFalse(mediaIsBeforeText(renderNote('remote.example', ref(false), [zip]), 'zip.bin'));
+	});
+
+	test('ファイルのないノートは対象外', () => {
+		assert.isFalse(splitNoteMedia(note(null, [])).mediaFirst);
 	});
 
 	test('リモートの投稿は本文が画像より前', () => {
-		assert.isFalse(mediaIsBeforeText('remote.example'));
+		assert.isFalse(mediaIsBeforeText(renderNote('remote.example')));
+	});
+
+	test('スイッチを切り替えると、表示中のリモートの投稿の並びも変わる', async () => {
+		const remoteMediaFirst = ref(false);
+		const container = renderNote('remote.example', remoteMediaFirst);
+		remoteMediaFirst.value = true;
+		await nextTick();
+		assert.isTrue(mediaIsBeforeText(container));
+		remoteMediaFirst.value = false;
+		await nextTick();
+		assert.isFalse(mediaIsBeforeText(container));
 	});
 });
