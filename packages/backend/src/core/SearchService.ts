@@ -5,7 +5,7 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 import { In } from 'typeorm';
-import type { SelectQueryBuilder } from 'typeorm';
+import type { DataSource, QueryRunner, SelectQueryBuilder } from 'typeorm';
 import { DI } from '@/di-symbols.js';
 import { type Config, FulltextSearchProvider } from '@/config.js';
 import { bindThis } from '@/decorators.js';
@@ -126,15 +126,144 @@ function compileQuery(q: Q): string {
 	}
 }
 
+export const PGROONGA_CANDIDATE_THRESHOLD = 10000;
+export const PGROONGA_FALLBACK_CANDIDATE_LIMIT = 200000;
+export const PGROONGA_ORDERED_SCAN_WINDOW_ROWS = 2000;
+export const PGROONGA_HYDRATION_BATCH_SIZE = 100;
+export const PGROONGA_PATH_B_MAX_WINDOWS = 30;
+export const PGROONGA_PATH_B_BUDGET_MS = 3500;
+export const PGROONGA_SEARCH_TOTAL_BUDGET_MS = 8000;
+export const PGROONGA_HIGH_FREQUENCY_CACHE_TTL_MS = 5 * 60 * 1000;
+export const PGROONGA_HIGH_FREQUENCY_CACHE_MAX = 1000;
+
+export class SearchTimeoutError extends Error {
+	constructor() {
+		super('Note search timed out');
+		this.name = 'SearchTimeoutError';
+	}
+}
+
+export type PgroongaTextCondition = {
+	positiveQueries: string[];
+	operator: 'and' | 'or';
+	excludeQueries: string[];
+};
+
+export type PgroongaPredicate = {
+	sql: string;
+	params: Record<string, string>;
+};
+
+function quoteGroongaTerm(term: string): string {
+	return `"${term.replace(/[\\"]/g, '\\$&')}"`;
+}
+
+export function compilePgroongaTextCondition(q: string, opts: SearchOpts): PgroongaTextCondition {
+	if (!hasAdvancedSearchOptions(opts)) {
+		if (q.trim() === '') {
+			return { positiveQueries: [], operator: 'and', excludeQueries: [] };
+		}
+		// 通常検索は従来どおりクエリ文字列をそのまま &@~ に渡す
+		return { positiveQueries: [q], operator: 'and', excludeQueries: [] };
+	}
+
+	const { terms, excludeWords } = parseAdvancedTerms(q, opts);
+	const operator = opts.searchOperator === 'or' ? 'or' : 'and';
+	let positiveQueries: string[] = [];
+	if (terms.length > 0) {
+		const quotedTerms = terms.map(quoteGroongaTerm);
+		// AND は Groonga クエリの空白区切り AND にまとめる。
+		// OR は PGroonga のバージョン差を避けるため SQL 側で OR 結合する。
+		positiveQueries = operator === 'or' ? quotedTerms : [quotedTerms.join(' ')];
+	}
+	const excludeQueries = excludeWords.map(quoteGroongaTerm);
+	return { positiveQueries, operator, excludeQueries };
+}
+
+export function pgroongaConditionCacheKey(condition: PgroongaTextCondition): string {
+	return JSON.stringify([condition.positiveQueries, condition.operator, condition.excludeQueries]);
+}
+
+export function buildPgroongaIndexPredicate(
+	condition: PgroongaTextCondition,
+	column = 'note.text',
+): PgroongaPredicate | null {
+	const parts: string[] = [];
+	const params: Record<string, string> = {};
+
+	if (condition.positiveQueries.length > 0) {
+		const conditions = condition.positiveQueries.map((query, index) => {
+			const name = `pgPos${index}`;
+			params[name] = query;
+			return `${column} &@~ :${name}`;
+		});
+		parts.push(
+			condition.operator === 'or' && conditions.length > 1
+				? `(${conditions.join(' OR ')})`
+				: `(${conditions.join(' AND ')})`,
+		);
+	}
+
+	condition.excludeQueries.forEach((query, index) => {
+		const name = `pgExc${index}`;
+		params[name] = query;
+		parts.push(`(${column} IS NULL OR NOT (${column} &@~ :${name}))`);
+	});
+
+	if (parts.length === 0) return null;
+	return { sql: `(${parts.join(' AND ')})`, params };
+}
+
+export function buildPgroongaSequentialPredicate(
+	condition: PgroongaTextCondition,
+	column: string,
+	indexNameParam = 'pgroongaIndexName',
+): PgroongaPredicate | null {
+	const parts: string[] = [];
+	const params: Record<string, string> = {};
+
+	if (condition.positiveQueries.length > 0) {
+		const conditions = condition.positiveQueries.map((query, index) => {
+			const name = `pgPos${index}`;
+			params[name] = query;
+			return `${column} &@~ pgroonga_condition(:${name}, index_name => :${indexNameParam})`;
+		});
+		parts.push(
+			condition.operator === 'or' && conditions.length > 1
+				? `(${conditions.join(' OR ')})`
+				: `(${conditions.join(' AND ')})`,
+		);
+	}
+
+	condition.excludeQueries.forEach((query, index) => {
+		const name = `pgExc${index}`;
+		params[name] = query;
+		parts.push(`(${column} IS NULL OR NOT (${column} &@~ pgroonga_condition(:${name}, index_name => :${indexNameParam})))`);
+	});
+
+	if (parts.length === 0) return null;
+	return { sql: `(${parts.join(' AND ')})`, params };
+}
+
+type SearchSqlContext = {
+	runner: QueryRunner;
+	deadline: number;
+};
+
 @Injectable()
 export class SearchService {
 	private readonly meilisearchIndexScope: 'local' | 'global' | string[] = 'local';
 	private readonly meilisearchNoteIndex: Index | null = null;
 	private readonly provider: FulltextSearchProvider;
+	private pgroongaIndexNamePromise: Promise<string | null> | null = null;
+	private readonly pgroongaHighFrequencyCache = new Map<string, number>();
 
 	constructor(
 		@Inject(DI.config)
 		private config: Config,
+
+		@Inject(DI.db)
+		private db: DataSource,
 
 		@Inject(DI.meilisearch)
 		private meilisearch: Meilisearch | null,
@@ -240,11 +369,11 @@ export class SearchService {
 			return this.searchNoteByLike(q, me, opts, pagination);
 		}
 		switch (this.provider) {
-			case 'sqlLike':
-			case 'sqlPgroonga': {
-				// ほとんど内容に差がないのでsqlLikeとsqlPgroongaを同じ処理にしている.
-				// 今後の拡張で差が出る用であれば関数を分ける.
+			case 'sqlLike': {
 				return this.searchNoteByLike(q, me, opts, pagination);
+			}
+			case 'sqlPgroonga': {
+				return this.searchNoteByPgroonga(q, me, opts, pagination);
 			}
 			case 'meilisearch': {
 				return this.searchNoteByMeilisearch(q, me, opts, pagination);
@@ -326,6 +455,320 @@ export class SearchService {
 			} else {
 				query.andWhere(`LOWER(COALESCE(note.text, '')) NOT LIKE :exclude${index}`, { [`exclude${index}`]: `%${sqlLikeEscape(word.toLowerCase())}%` });
 			}
+		});
+	}
+
+	@bindThis
+	private applyIdBounds(
+		query: SelectQueryBuilder<MiNote>,
+		opts: SearchOpts,
+		sinceId?: MiNote['id'],
+		untilId?: MiNote['id'],
+	): void {
+		if (sinceId) {
+			query.andWhere('note.id > :sinceId', { sinceId });
+		}
+		if (untilId) {
+			query.andWhere('note.id < :untilId', { untilId });
+		}
+		if (opts.rangeStartAt != null) {
+			query.andWhere('note.id > :rangeStartAt', { rangeStartAt: this.idService.gen(opts.rangeStartAt - 1) });
+		}
+		if (opts.rangeEndAt != null) {
+			query.andWhere('note.id < :rangeEndAt', { rangeEndAt: this.idService.gen(opts.rangeEndAt + 1) });
+		}
+	}
+
+	private async fetchPgroongaIndexName(): Promise<string | null> {
+		try {
+			const rows = await this.db.query(`
+				SELECT quote_ident(index_class.relname) AS "indexName"
+				FROM pg_class AS note_table
+				INNER JOIN pg_namespace AS note_schema ON note_schema.oid = note_table.relnamespace
+				INNER JOIN pg_index AS index_info ON index_info.indrelid = note_table.oid
+				INNER JOIN pg_class AS index_class ON index_class.oid = index_info.indexrelid
+				INNER JOIN pg_am AS access_method ON access_method.oid = index_class.relam
+				INNER JOIN pg_opclass AS operator_class ON operator_class.oid = index_info.indclass[0]
+				INNER JOIN pg_attribute AS text_attribute ON text_attribute.attrelid = note_table.oid AND text_attribute.attnum = ANY(index_info.indkey)
+				WHERE note_schema.nspname = current_schema()
+					AND note_table.relname = 'note'
+					AND access_method.amname = 'pgroonga'
+					AND operator_class.opcname IN ('pgroonga_text_full_text_search_ops', 'pgroonga_text_full_text_search_ops_v2')
+					AND index_info.indnkeyatts = 1
+					AND text_attribute.attname = 'text'
+				ORDER BY index_class.relname
+				LIMIT 1
+			`) as { indexName: string }[];
+			return rows[0]?.indexName ?? null;
+		} catch {
+			return null;
+		}
+	}
+
+	private getPgroongaIndexName(): Promise<string | null> {
+		if (this.pgroongaIndexNamePromise == null) {
+			this.pgroongaIndexNamePromise = this.fetchPgroongaIndexName();
+		}
+		return this.pgroongaIndexNamePromise;
+	}
+
+	private async withSearchQueryRunner<T>(fn: (ctx: SearchSqlContext) => Promise<T>): Promise<T> {
+		const runner = this.db.createQueryRunner('master');
+		try {
+			await runner.connect();
+			await runner.startTransaction();
+			const ctx: SearchSqlContext = {
+				runner,
+				deadline: Date.now() + PGROONGA_SEARCH_TOTAL_BUDGET_MS,
+			};
+			return await fn(ctx);
+		} finally {
+			try {
+				if (runner.isTransactionActive) await runner.rollbackTransaction();
+			} catch {
+				// ignore rollback errors
+			}
+			try {
+				if (!runner.isReleased) await runner.release();
+			} catch {
+				// ignore release errors
+			}
+		}
+	}
+
+	private async setStatementTimeout(ctx: SearchSqlContext): Promise<void> {
+		const remaining = ctx.deadline - Date.now();
+		if (remaining <= 0) throw new SearchTimeoutError();
+		await ctx.runner.query('SELECT set_config(\'statement_timeout\', $1, true)', [String(Math.max(1, Math.floor(remaining)))]);
+	}
+
+	private async rawManyWithTimeout<T>(ctx: SearchSqlContext, query: SelectQueryBuilder<any>): Promise<T[]> {
+		await this.setStatementTimeout(ctx);
+		return await query.getRawMany<T>();
+	}
+
+	private async getManyWithTimeout(ctx: SearchSqlContext, query: SelectQueryBuilder<MiNote>): Promise<MiNote[]> {
+		await this.setStatementTimeout(ctx);
+		return await query.getMany();
+	}
+
+	private isHighFrequencyCached(key: string): boolean {
+		const expiresAt = this.pgroongaHighFrequencyCache.get(key);
+		if (expiresAt == null) return false;
+		if (expiresAt <= Date.now()) {
+			this.pgroongaHighFrequencyCache.delete(key);
+			return false;
+		}
+		return true;
+	}
+
+	private storeHighFrequencyCache(key: string): void {
+		const now = Date.now();
+		for (const [k, expiresAt] of this.pgroongaHighFrequencyCache) {
+			if (expiresAt <= now) {
+				this.pgroongaHighFrequencyCache.delete(k);
+			}
+		}
+		while (this.pgroongaHighFrequencyCache.size >= PGROONGA_HIGH_FREQUENCY_CACHE_MAX) {
+			const oldest = this.pgroongaHighFrequencyCache.keys().next().value;
+			if (oldest == null) break;
+			this.pgroongaHighFrequencyCache.delete(oldest);
+		}
+		this.pgroongaHighFrequencyCache.set(key, now + PGROONGA_HIGH_FREQUENCY_CACHE_TTL_MS);
+	}
+
+	private async hydratePgroongaNotes(
+		ctx: SearchSqlContext,
+		candidateIds: string[],
+		me: MiUser | null,
+		opts: SearchOpts,
+		limit: number,
+	): Promise<MiNote[]> {
+		const notes: MiNote[] = [];
+		for (let offset = 0; offset < candidateIds.length && notes.length < limit; offset += PGROONGA_HYDRATION_BATCH_SIZE) {
+			const chunk = candidateIds.slice(offset, offset + PGROONGA_HYDRATION_BATCH_SIZE);
+			const query = this.notesRepository.createQueryBuilder('note', ctx.runner)
+				.innerJoinAndSelect('note.user', 'user')
+				.leftJoinAndSelect('note.reply', 'reply')
+				.leftJoinAndSelect('note.renote', 'renote')
+				.leftJoinAndSelect('reply.user', 'replyUser')
+				.leftJoinAndSelect('renote.user', 'renoteUser')
+				.where('note.id IN (:...noteIds)', { noteIds: chunk });
+			this.applyNoteSearchOptionFilters(query, opts);
+			this.queryService.generateVisibilityQuery(query, me);
+			if (me == null) this.queryService.generateUgcVisibilityQueryForVisitor(query);
+			this.queryService.generateBaseNoteFilteringQuery(query, me);
+			const rows = await this.getManyWithTimeout(ctx, query);
+			const byId = new Map(rows.map(note => [note.id, note]));
+			for (const id of chunk) {
+				const note = byId.get(id);
+				if (note != null) {
+					notes.push(note);
+					if (notes.length >= limit) break;
+				}
+			}
+		}
+		return notes;
+	}
+
+	private async extractPgroongaCandidateIds(
+		ctx: SearchSqlContext,
+		condition: PgroongaTextCondition,
+		opts: SearchOpts,
+		sinceId: string | undefined,
+		untilId: string | undefined,
+		direction: 'ASC' | 'DESC',
+		limit: number,
+	): Promise<string[]> {
+		const predicate = buildPgroongaIndexPredicate(condition);
+		if (predicate == null) return [];
+
+		const candidateQuery = this.notesRepository.createQueryBuilder('note', ctx.runner)
+			.select('note.id', 'id')
+			.andWhere(predicate.sql, predicate.params);
+		this.applyIdBounds(candidateQuery, opts, sinceId, untilId);
+		candidateQuery.limit(limit + 1);
+
+		const outer = ctx.runner.manager.createQueryBuilder()
+			.addCommonTableExpression(candidateQuery, 'pgroonga_candidates', { materialized: true })
+			.select('pgroonga_candidates.id', 'id')
+			.from('pgroonga_candidates', 'pgroonga_candidates')
+			.orderBy('pgroonga_candidates.id', direction);
+		const rows = await this.rawManyWithTimeout<{ id: string }>(ctx, outer);
+		return rows.map(row => row.id);
+	}
+
+	private async searchPgroongaByOrderedScan(
+		ctx: SearchSqlContext,
+		condition: PgroongaTextCondition,
+		indexName: string,
+		me: MiUser | null,
+		opts: SearchOpts,
+		pagination: SearchPagination,
+		direction: 'ASC' | 'DESC',
+	): Promise<{ notes: MiNote[]; exhausted: boolean }> {
+		const sequentialPredicate = buildPgroongaSequentialPredicate(condition, 'bounded_note.text');
+		if (sequentialPredicate == null) return { notes: [], exhausted: true };
+
+		const notes: MiNote[] = [];
+		const pathBDeadline = Math.min(ctx.deadline, Date.now() + PGROONGA_PATH_B_BUDGET_MS);
+		let sinceId = pagination.sinceId;
+		let untilId = pagination.untilId;
+		let windows = 0;
+
+		while (notes.length < pagination.limit && windows < PGROONGA_PATH_B_MAX_WINDOWS) {
+			if (Date.now() >= pathBDeadline) return { notes, exhausted: false };
+
+			const windowQuery = this.notesRepository.createQueryBuilder('note', ctx.runner)
+				.select('note.id', 'id')
+				.addSelect('note.text', 'text');
+			this.applyIdBounds(windowQuery, opts, sinceId, untilId);
+			windowQuery.orderBy('note.id', direction).limit(PGROONGA_ORDERED_SCAN_WINDOW_ROWS);
+
+			const outer = ctx.runner.manager.createQueryBuilder()
+				.addCommonTableExpression(windowQuery, 'bounded_note', { materialized: true })
+				.select('bounded_note.id', 'id')
+				.addSelect(`COALESCE((${sequentialPredicate.sql}), FALSE)`, 'matched')
+				.from('bounded_note', 'bounded_note')
+				.orderBy('bounded_note.id', direction)
+				.setParameters({ ...sequentialPredicate.params, pgroongaIndexName: indexName });
+			const rows = await this.rawManyWithTimeout<{ id: string; matched: boolean }>(ctx, outer);
+			windows++;
+
+			if (rows.length === 0) return { notes, exhausted: true };
+
+			const matchedIds = rows.filter(row => row.matched === true).map(row => row.id);
+			if (matchedIds.length > 0) {
+				const hydrated = await this.hydratePgroongaNotes(ctx, matchedIds, me, opts, pagination.limit - notes.length);
+				notes.push(...hydrated);
+				if (notes.length >= pagination.limit) {
+					return { notes: notes.slice(0, pagination.limit), exhausted: true };
+				}
+			}
+
+			const cursor = rows[rows.length - 1].id;
+			if (direction === 'ASC') {
+				sinceId = cursor;
+			} else {
+				untilId = cursor;
+			}
+			if (rows.length < PGROONGA_ORDERED_SCAN_WINDOW_ROWS) {
+				return { notes, exhausted: true };
+			}
+		}
+
+		return { notes, exhausted: false };
+	}
+
+	private async fallbackPgroongaCandidates(
+		ctx: SearchSqlContext,
+		condition: PgroongaTextCondition,
+		me: MiUser | null,
+		opts: SearchOpts,
+		pagination: SearchPagination,
+		direction: 'ASC' | 'DESC',
+	): Promise<MiNote[]> {
+		if (condition.positiveQueries.length === 0) {
+			// 除外語のみの検索は全文索引で候補を絞れないため、打ち切りを明示する
+			throw new SearchTimeoutError();
+		}
+		const candidateIds = await this.extractPgroongaCandidateIds(
+			ctx,
+			condition,
+			opts,
+			pagination.sinceId,
+			pagination.untilId,
+			direction,
+			PGROONGA_FALLBACK_CANDIDATE_LIMIT,
+		);
+		if (candidateIds.length > PGROONGA_FALLBACK_CANDIDATE_LIMIT) {
+			throw new SearchTimeoutError();
+		}
+		return await this.hydratePgroongaNotes(ctx, candidateIds, me, opts, pagination.limit);
+	}
+
+	@bindThis
+	private async searchNoteByPgroonga(
+		q: string,
+		me: MiUser | null,
+		opts: SearchOpts,
+		pagination: SearchPagination,
+	): Promise<MiNote[]> {
+		const condition = compilePgroongaTextCondition(q, opts);
+		const hasPositive = condition.positiveQueries.length > 0;
+		const hasExclude = condition.excludeQueries.length > 0;
+		if (!hasPositive && !hasExclude) {
+			return this.searchNoteByLike(q, me, opts, pagination);
+		}
+
+		const direction: 'ASC' | 'DESC' = pagination.sinceId != null && pagination.untilId == null ? 'ASC' : 'DESC';
+		const cacheKey = pgroongaConditionCacheKey(condition);
+		const cachedHigh = hasPositive && this.isHighFrequencyCached(cacheKey);
+		const indexName = await this.getPgroongaIndexName();
+
+		return await this.withSearchQueryRunner(async ctx => {
+			if (hasPositive && !cachedHigh) {
+				const candidateIds = await this.extractPgroongaCandidateIds(
+					ctx,
+					condition,
+					opts,
+					pagination.sinceId,
+					pagination.untilId,
+					direction,
+					PGROONGA_CANDIDATE_THRESHOLD,
+				);
+				if (candidateIds.length <= PGROONGA_CANDIDATE_THRESHOLD) {
+					return await this.hydratePgroongaNotes(ctx, candidateIds, me, opts, pagination.limit);
+				}
+				this.storeHighFrequencyCache(cacheKey);
+			}
+
+			if (indexName != null) {
+				const scan = await this.searchPgroongaByOrderedScan(ctx, condition, indexName, me, opts, pagination, direction);
+				if (scan.exhausted) return scan.notes;
+			}
+
+			return await this.fallbackPgroongaCandidates(ctx, condition, me, opts, pagination, direction);
 		});
 	}
 
