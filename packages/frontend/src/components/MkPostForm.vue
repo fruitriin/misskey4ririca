@@ -15,6 +15,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div :class="$style.headerLeft">
 			<button v-if="!fixed" :class="$style.cancel" class="_button" @click="cancel"><i class="ti ti-x"></i></button>
 			<button v-click-anime v-tooltip="i18n.ts.switchAccount" :class="$style.account" class="_button" @click="openAccountMenu">
+				<MkStandaloneServerIcon stacked/>
 				<MkAvatar :user="postAccount ?? $i" :class="$style.avatar"/>
 			</button>
 		</div>
@@ -155,6 +156,7 @@ import { misskeyApi } from '@/utility/misskey-api.js';
 import { selectFiles } from '@/utility/select-file.js';
 import { store } from '@/store.js';
 import MkInfo from '@/components/MkInfo.vue';
+import MkStandaloneServerIcon from '@/components/MkStandaloneServerIcon.vue';
 import { i18n } from '@/i18n.js';
 import { instance } from '@/instance.js';
 import { ensureSignin, notesCount, incNotesCount } from '@/i.js';
@@ -1376,6 +1378,11 @@ defineExpose({
 	display: inline-flex;
 	vertical-align: bottom;
 	flex: 0 1 50px;
+}
+
+.account {
+	display: flex;
+	align-items: center;
 }
 
 .avatar {
