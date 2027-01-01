@@ -18,7 +18,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 		<div v-if="narrow && !isRoot" :class="$style.header">
 			<img :src="instance.iconUrl || '/favicon.ico'" alt="" :class="$style.headerIcon"/>
 			<MkA to="/" :class="$style.headerTitle">{{ instanceName }}</MkA>
-			<MkButton primary rounded :class="$style.headerButton" @click="goHome">{{ i18n.ts.signup }}</MkButton>
+			<MkButton v-if="!isStandaloneServing" primary rounded :class="$style.headerButton" @click="goHome">{{ i18n.ts.signup }}</MkButton>
 		</div>
 		<div :class="$style.content">
 			<RouterView/>
@@ -30,7 +30,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { onMounted, provide, ref, computed } from 'vue';
-import { instanceName } from '@@/js/config.js';
+import { instanceName, url } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import type { PageMetadata } from '@/page.js';
 import * as os from '@/os.js';
@@ -41,6 +41,8 @@ import MkVisitorDashboard from '@/components/MkVisitorDashboard.vue';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
 import MkButton from '@/components/MkButton.vue';
+
+const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
 
 const isRoot = computed(() => mainRouter.currentRoute.value.name === 'index');
 
