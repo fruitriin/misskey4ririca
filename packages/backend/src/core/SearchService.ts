@@ -132,6 +132,7 @@ export const PGROONGA_ORDERED_SCAN_WINDOW_ROWS = 2000;
 export const PGROONGA_HYDRATION_BATCH_SIZE = 100;
 export const PGROONGA_PATH_B_MAX_WINDOWS = 30;
 export const PGROONGA_PATH_B_BUDGET_MS = 3500;
+export const PGROONGA_PROBE_BUDGET_MS = 2000;
 export const PGROONGA_SEARCH_TOTAL_BUDGET_MS = 8000;
 export const PGROONGA_HIGH_FREQUENCY_CACHE_TTL_MS = 5 * 60 * 1000;
 export const PGROONGA_HIGH_FREQUENCY_CACHE_MAX = 1000;
@@ -182,6 +183,13 @@ export function compilePgroongaTextCondition(q: string, opts: SearchOpts): Pgroo
 
 export function pgroongaConditionCacheKey(condition: PgroongaTextCondition): string {
 	return JSON.stringify([condition.positiveQueries, condition.operator, condition.excludeQueries]);
+}
+
+function isStatementTimeoutError(err: unknown): boolean {
+	if (err instanceof SearchTimeoutError) return true;
+	if (typeof err !== 'object' || err == null) return false;
+	const e = err as { code?: unknown; driverError?: { code?: unknown } };
+	return e.code === '57014' || e.driverError?.code === '57014';
 }
 
 export function buildPgroongaIndexPredicate(
@@ -386,7 +394,7 @@ export class SearchService {
 	}
 
 	@bindThis
-	private applyNoteSearchOptionFilters(query: SelectQueryBuilder<MiNote>, opts: SearchOpts): void {
+	private applyNoteSearchColumnFilters(query: SelectQueryBuilder<MiNote>, opts: SearchOpts): void {
 		if (opts.userId) {
 			query.andWhere('note.userId = :userId', { userId: opts.userId });
 		} else if (opts.channelId) {
@@ -422,6 +430,11 @@ export class SearchService {
 				query.andWhere('note.userHost = :host', { host: opts.host });
 			}
 		}
+	}
+
+	@bindThis
+	private applyNoteSearchOptionFilters(query: SelectQueryBuilder<MiNote>, opts: SearchOpts): void {
+		this.applyNoteSearchColumnFilters(query, opts);
 		if (opts.rangeStartAt != null) {
 			const date = this.idService.gen(opts.rangeStartAt - 1);
 			query.andWhere('note.id > :rangeStartAt', { rangeStartAt: date });
@@ -512,14 +525,17 @@ export class SearchService {
 		return this.pgroongaIndexNamePromise;
 	}
 
-	private async withSearchQueryRunner<T>(fn: (ctx: SearchSqlContext) => Promise<T>): Promise<T> {
+	private async withSearchQueryRunner<T>(
+		fn: (ctx: SearchSqlContext) => Promise<T>,
+		deadline?: number,
+	): Promise<T> {
 		const runner = this.db.createQueryRunner('master');
 		try {
 			await runner.connect();
 			await runner.startTransaction();
 			const ctx: SearchSqlContext = {
 				runner,
-				deadline: Date.now() + PGROONGA_SEARCH_TOTAL_BUDGET_MS,
+				deadline: deadline ?? Date.now() + PGROONGA_SEARCH_TOTAL_BUDGET_MS,
 			};
 			return await fn(ctx);
 		} finally {
@@ -614,6 +630,7 @@ export class SearchService {
 	private async extractPgroongaCandidateIds(
 		ctx: SearchSqlContext,
 		condition: PgroongaTextCondition,
+		me: MiUser | null,
 		opts: SearchOpts,
 		sinceId: string | undefined,
 		untilId: string | undefined,
@@ -627,6 +644,8 @@ export class SearchService {
 			.select('note.id', 'id')
 			.andWhere(predicate.sql, predicate.params);
 		this.applyIdBounds(candidateQuery, opts, sinceId, untilId);
+		this.applyNoteSearchColumnFilters(candidateQuery, opts);
+		if (me == null) this.queryService.generateUgcVisibilityQueryForVisitor(candidateQuery);
 		candidateQuery.limit(limit + 1);
 
 		const outer = ctx.runner.manager.createQueryBuilder()
@@ -663,6 +682,7 @@ export class SearchService {
 				.select('note.id', 'id')
 				.addSelect('note.text', 'text');
 			this.applyIdBounds(windowQuery, opts, sinceId, untilId);
+			if (me == null) this.queryService.generateUgcVisibilityQueryForVisitor(windowQuery);
 			windowQuery.orderBy('note.id', direction).limit(PGROONGA_ORDERED_SCAN_WINDOW_ROWS);
 
 			const outer = ctx.runner.manager.createQueryBuilder()
@@ -715,6 +735,7 @@ export class SearchService {
 		const candidateIds = await this.extractPgroongaCandidateIds(
 			ctx,
 			condition,
+			me,
 			opts,
 			pagination.sinceId,
 			pagination.untilId,
@@ -745,31 +766,49 @@ export class SearchService {
 		const cacheKey = pgroongaConditionCacheKey(condition);
 		const cachedHigh = hasPositive && this.isHighFrequencyCached(cacheKey);
 		const indexName = await this.getPgroongaIndexName();
+		const overallDeadline = Date.now() + PGROONGA_SEARCH_TOTAL_BUDGET_MS;
 
-		return await this.withSearchQueryRunner(async ctx => {
-			if (hasPositive && !cachedHigh) {
-				const candidateIds = await this.extractPgroongaCandidateIds(
-					ctx,
-					condition,
-					opts,
-					pagination.sinceId,
-					pagination.untilId,
-					direction,
-					PGROONGA_CANDIDATE_THRESHOLD,
+		if (hasPositive && !cachedHigh) {
+			let candidateIds: string[] | null = null;
+			const probeDeadline = Math.min(overallDeadline, Date.now() + PGROONGA_PROBE_BUDGET_MS);
+			try {
+				candidateIds = await this.withSearchQueryRunner(
+					ctx => this.extractPgroongaCandidateIds(
+						ctx,
+						condition,
+						me,
+						opts,
+						pagination.sinceId,
+						pagination.untilId,
+						direction,
+						PGROONGA_CANDIDATE_THRESHOLD,
+					),
+					probeDeadline,
 				);
+			} catch (err) {
+				if (!isStatementTimeoutError(err)) throw err;
+				// フィルタとの組み合わせで候補抽出が時間内に終わらない場合は高頻度として扱う
+				this.storeHighFrequencyCache(cacheKey);
+			}
+			if (candidateIds != null) {
 				if (candidateIds.length <= PGROONGA_CANDIDATE_THRESHOLD) {
-					return await this.hydratePgroongaNotes(ctx, candidateIds, me, opts, pagination.limit);
+					return await this.withSearchQueryRunner(
+						ctx => this.hydratePgroongaNotes(ctx, candidateIds!, me, opts, pagination.limit),
+						overallDeadline,
+					);
 				}
 				this.storeHighFrequencyCache(cacheKey);
 			}
+		}
 
+		return await this.withSearchQueryRunner(async ctx => {
 			if (indexName != null) {
 				const scan = await this.searchPgroongaByOrderedScan(ctx, condition, indexName, me, opts, pagination, direction);
 				if (scan.exhausted) return scan.notes;
 			}
 
 			return await this.fallbackPgroongaCandidates(ctx, condition, me, opts, pagination, direction);
-		});
+		}, overallDeadline);
 	}
 
 	@bindThis
