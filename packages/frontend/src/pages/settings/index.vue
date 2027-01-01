@@ -46,6 +46,7 @@ import { searchIndexes } from '@/utility/settings-search-index.js';
 import { enableAutoBackup, getPreferencesProfileMenu } from '@/preferences/utility.js';
 import { store } from '@/store.js';
 import { signout } from '@/signout.js';
+import { isStandaloneServing, activeRiricaTokenKind } from '@/utility/ririca-bridge.js';
 
 const SETTING_INDEX = searchIndexes; // TODO: lazy load
 
@@ -224,7 +225,10 @@ watch(router.currentRef, (to) => {
 	}
 });
 
-const emailNotConfigured = computed(() => instance.enableEmail && $i && ($i.email == null || !$i.emailVerified));
+// ririca: サードパーティトークン（MiAuth・手動）では /api/i にメール情報が含まれず
+// 常に「未設定」に見えてしまうため、standalone ではネイティブトークンのときだけ警告する
+const emailNotConfigured = computed(() => $i && instance.enableEmail && ($i.email == null || !$i.emailVerified)
+	&& !(isStandaloneServing && activeRiricaTokenKind() !== 'native'));
 
 provideMetadataReceiver((metadataGetter) => {
 	const info = metadataGetter();

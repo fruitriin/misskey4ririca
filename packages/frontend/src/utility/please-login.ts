@@ -8,6 +8,7 @@ import { $i } from '@/i.js';
 import { instance } from '@/instance.js';
 import { i18n } from '@/i18n.js';
 import { popup } from '@/os.js';
+import { openRiricaLauncher } from '@/utility/ririca-bridge.js';
 
 export type OpenOnRemoteOptions = {
 	/**
@@ -51,6 +52,9 @@ export async function pleaseLogin(opts: {
 	openOnRemote?: OpenOnRemoteOptions;
 } = {}) {
 	if ($i) return;
+
+	// このベースの pleaseLogin は未ログイン時に throw して呼び出し元を止める作りなので、シェルに委ねたときも同じく止める
+	if (openRiricaLauncher()) throw new Error('signin required');
 
 	let _openOnRemote: OpenOnRemoteOptions | undefined = undefined;
 

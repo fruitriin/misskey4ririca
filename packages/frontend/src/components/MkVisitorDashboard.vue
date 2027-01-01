@@ -83,6 +83,7 @@ import { miLocalStorage } from '@/local-storage.js';
 import MkNumber from '@/components/MkNumber.vue';
 import XActiveUsersChart from '@/components/MkVisitorDashboard.ActiveUsersChart.vue';
 import { openInstanceMenu } from '@/ui/_common_/common.js';
+import { openRiricaLauncher } from '@/utility/ririca-bridge.js';
 import type { MenuItem } from '@/types/menu.js';
 
 const kawaiiMode = miLocalStorage.getItem('kawaii') === 'true';
@@ -95,6 +96,7 @@ misskeyApiGet('stats').then((res) => {
 });
 
 function signin() {
+	if (openRiricaLauncher()) return;
 	os.popup(XSigninDialog, {
 		autoSet: true,
 	}, {}, 'closed');
