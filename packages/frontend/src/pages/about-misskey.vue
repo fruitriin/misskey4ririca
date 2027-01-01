@@ -40,7 +40,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 							{{ i18n.ts._aboutMisskey.translation }}
 							<template #suffix>Crowdin</template>
 						</FormLink>
-						<FormLink to="https://www.patreon.com/syuilo" external>
+						<FormLink v-if="!isStandaloneServing" to="https://www.patreon.com/syuilo" external>
 							<template #icon><i class="ti ti-pig-money"></i></template>
 							{{ i18n.ts._aboutMisskey.donate }}
 							<template #suffix>Patreon</template>
@@ -131,7 +131,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, computed } from 'vue';
-import { version } from '@@/js/config.js';
+import { url, version } from '@@/js/config.js';
 import FormLink from '@/components/form/link.vue';
 import FormSection from '@/components/form/section.vue';
 import MkButton from '@/components/MkButton.vue';
@@ -147,6 +147,8 @@ import { $i } from '@/i.js';
 import { prefer } from '@/preferences.js';
 
 const kawaiiMode = miLocalStorage.getItem('kawaii') === 'true';
+
+const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
 
 const patronsWithIcon = [{
 	name: 'カイヤン',

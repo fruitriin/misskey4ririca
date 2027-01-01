@@ -28,7 +28,7 @@ SPDX-License-Identifier: AGPL-3.0-only
 
 <script lang="ts" setup>
 import { onMounted, provide, ref, computed } from 'vue';
-import { instanceName } from '@@/js/config.js';
+import { instanceName, url } from '@@/js/config.js';
 import XCommon from './_common_/common.vue';
 import type { PageMetadata } from '@/page.js';
 import * as os from '@/os.js';
@@ -38,6 +38,8 @@ import { i18n } from '@/i18n.js';
 import MkVisitorDashboard from '@/components/MkVisitorDashboard.vue';
 import { mainRouter } from '@/router.js';
 import { DI } from '@/di.js';
+
+const isStandaloneServing = url !== window.location.origin && '__ririca' in window;
 
 const isRoot = computed(() => mainRouter.currentRoute.value.name === 'index');
 
