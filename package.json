@@ -1,6 +1,6 @@
 {
   "name": "misskey",
-  "version": "2025.4.1-sylph.patch.1",
+  "version": "2025.4.1-sylph.patch.1-ririca.0",
   "basedOn": "2025.4.1-hotomoe.2",
   "codename": "sakamoto",
   "repository": {
